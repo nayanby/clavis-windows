@@ -1,8 +1,9 @@
 # Clinical Notes Library — Windows desktop app
 
 A portable Windows app built from `assets/app.html` (your Clinical Notes Library
-export, served verbatim — never modified). Double-click the exe; it scans the
-`data\files` folder on every launch and re-reads every `.docx` when you open it.
+export, plus the four desktop edits listed under *Rebuilding*). Double-click the
+exe; it scans the `data\files` folder on every launch and re-reads every `.docx`
+when you open it.
 
 ## Run it
 
@@ -45,12 +46,19 @@ subject folders are managed in Explorer, never by the app.
 |---|---|
 | `AI Notes` folder card | delete every note in it (moves them to `data\trash`; the folder itself stays) |
 | `AI Notes` note cards | rename (renames the real `.docx`) or delete (moves it to `data\trash`) |
-| any note, reader view | ⇩ menu → **Word document (.docx)** or **PDF (.pdf)** into `data\exports` |
-| AI poster | **Save as PDF** or **Save as image** (PNG) into `data\exports` |
+| any note, reader view | ⋯ menu → the snapshot icon (PNG), **Word document (.docx)** or **PDF (.pdf)** into `data\exports` |
+| AI poster | **Save as PDF**, then an icon-only button that saves a PNG, into `data\exports` |
 
 - Rename/delete buttons appear **only on `AI Notes` cards**, and only while the
   pointer is over the card or one of them holds keyboard focus. Cards in other
   subjects show no controls at all.
+- Both PNG exports are **icon-only** — a small picture glyph with no words on it,
+  26 × 23 px on the poster's toolbar and a 200 × 31 px row in the reader's menu.
+  Their names survive as the tooltip and the accessible label: *Save as image
+  (.png)* on the poster's button, *Snapshot (.png)* on the menu row, whose tooltip
+  goes further and explains that picking a heading in the outline first narrows the
+  note to that one section. Neither can report progress by rewriting its own label,
+  which an icon-only button has none of, so a toast carries the result instead.
 - The reader's top bar no longer shows the **Gemini** button or the AI note's
   **Save DOCX** button. API keys and the provider choice are still set from the
   home screen's AI settings panel; an AI-generated note now lives only in the
@@ -114,7 +122,7 @@ Three groups, left to right:
 - **Right** — the app's reader toolbar, now led by the **☰ Contents** toggle. That
   button used to sit at the far left next to Back and Home; it has moved to the
   right-hand end and opens the outline as a panel sliding in from the right, which
-  is the side it appears on. Read aloud, Poster, Flashcards, Quiz and the ⇩ save
+  is the side it appears on. Read aloud, Poster, Flashcards, Quiz and the ⋯ save
   menu follow it in the app's own order.
 
 Below **1000 px** the centred **Aa** drops back to sit beside ⌂ Home instead. The
@@ -131,7 +139,7 @@ choices:
 
 | | |
 |---|---|
-| **Mode** | *Compact* is the app's own rendering, unchanged: a 680 px (18 cm) page. *Relaxed* is a calmer layout on a narrower 650 px page: 9.5 pt body at 1.55 line-height, larger headings, tighter paragraph spacing, three bullet indent levels. Both shrink with the window instead of overflowing it. |
+| **Mode** | *Compact* is the app's own rendering on a 680 px (18 cm) page. This build changes only two things about it — the shared cell padding and the page colour, both described below. *Relaxed* is a calmer layout on a narrower 650 px page: 9.5 pt body at 1.55 line-height, larger headings, tighter paragraph spacing, three bullet indent levels. Both shrink with the window instead of overflowing it. |
 | **Font** | *Averia Serif Libre* or *Inter*. Each mode keeps its own face and both start in Averia, so you can move Relaxed to Inter for a session without touching Compact. Relaxed tables always stay in Averia at 8.5 pt whichever face the body uses. |
 
 The reader opens in **Relaxed with Averia Serif Libre** on a first run. Every
@@ -168,8 +176,23 @@ than added to it, and a table whose columns you have dragged to a saved width do
 not grow when the mode changes. A table with no saved widths does grow, by 14 px per
 column, but both modes cap a table at `max-width:100%` of the page, so the growth
 stops at the margin and the columns give the room back instead of running off the
-edge. This is the single deliberate change to Compact's own rendering — everything
-else about Compact is still exactly the app's.
+edge. This is one of only two deliberate changes to Compact's own rendering; the
+page colour below is the other, and everything else about Compact is still exactly
+the app's.
+
+The page colour is not a mode choice. The sheet a note sits on is tinted
+**#EDF2F9** in Compact and Relaxed alike, from `--cnl-sheet` in
+`html_transform.py`, which carries no mode gate — switching mode does not
+change it. That token was split out of a single `--cnl-page:#FCFCFC` that had
+painted four surfaces at once; the flashcard front, the quiz options and the
+modal dialogs keep the near-white value on `--cnl-page` of their own, because
+the ask was for the note's page and not for every surface in the app. The tint
+is **screen only**: `cnlNoteTarget()` in `save_js.py` forces `background:#fff`
+on `html`, `body` and `.paper` for every note PDF and PNG, so a printed note
+stays white whatever the sheet looks like on screen. Poster exports are
+deliberately the opposite — `cnlPosterTarget()` sets `print-color-adjust:exact`,
+so a poster's own tints, the section banding included, do carry into its PDF and
+PNG.
 
 Relaxed also tightens the gap under a heading. When a **BoldSide 1, 2 or 3**
 paragraph directly follows an **H1**, an **H2** or a higher BoldSide, the space
@@ -220,11 +243,12 @@ the PDF and the PNG.
 
 ## PDF and image exports
 
-`Save as PDF`, `Save as image` and the note's PDF option are rendered by a
-**headless Microsoft Edge** that ships with Windows, driven on a throwaway temp
-page. That means exports match the screen exactly (same engine, same fonts), need
-no internet and add no dependency. If Edge is ever missing the buttons say so
-instead of producing a broken file.
+All four exports — the poster's **Save as PDF** and the icon-only image button
+beside it, plus the ⋯ menu's **PDF (.pdf)** and its snapshot icon — are rendered
+by a **headless Microsoft Edge** that ships with Windows, driven on a throwaway
+temp page. That means exports match the screen exactly (same engine, same fonts),
+need no internet and add no dependency. If Edge is ever missing the buttons say
+so instead of producing a broken file.
 
 PDF and PNG exports follow the mode and font you have selected — a Relaxed note
 prints as Relaxed, a Compact note as Compact.
@@ -269,7 +293,7 @@ Refresh Files, Select Folder Manually, Select Save Directory, Save Formatted
 Copy, Save Standalone HTML, Create Folder and Upload New Document are hidden —
 the desktop app owns `data\files`, so folder pickers and upload have nothing to
 act on. The reader's original one-click DOCX download is also hidden, replaced by
-the ⇩ menu above (its Word option still calls the app's own DOCX builder, which
+the ⋯ menu above (its Word option still calls the app's own DOCX builder, which
 is the highest-fidelity path available).
 
 ## Security notes
@@ -299,14 +323,22 @@ is the highest-fidelity path available).
 build.bat            # or: python -m PyInstaller ClinicalNotesDesktop.spec --noconfirm
 ```
 
-- Source lives in `src\cnl_desktop\`; `assets\app.html` is your HTML export plus a
-  small number of desktop hooks — `cnlAutoSaveFirstPoster` and
-  `window.cnlOpenSavedPosterByRef` inside the AI block — so replacing it with a
-  newer export means re-applying those two. Substitutions (offline JSZip/fonts,
-  icon) assert exact match counts, so an incompatible export fails the build
-  loudly instead of silently reverting to CDNs.
-- The desktop-only behaviour lives in three places, none of which edits the HTML
-  on disk: `html_transform.py` (CSS policy, injected before `</head>`),
+- Source lives in `src\cnl_desktop\`. `assets\app.html` is your HTML export plus
+  four desktop edits, so replacing it with a newer export means re-applying all
+  four rather than just the two AI hooks: `cnlAutoSaveFirstPoster` and
+  `window.cnlOpenSavedPosterByRef` inside the AI block; `readerDocLabel`, a
+  module-level record declared beside `currentSubject`, written by
+  `renderDocumentBlob` and read back in `setAppView`'s reader branch, which is
+  what lets the breadcrumb name the folder *and* the file — `getCurrentReaderDocument()`
+  is still empty at the moment that branch runs; and the poster's alternating
+  section banding, moved off `#E8EFF8` and `var(--poster-neutral)` onto the
+  literals `#EDF2F9` and `#F2EEF0`. The banding had to become a literal instead of
+  a retint of the token because `--poster-neutral` is shared with the even table
+  rows, which keep `#E7E1E4`. Substitutions (offline JSZip/fonts, icon) assert
+  exact match counts, so an incompatible export fails the build loudly instead of
+  silently reverting to CDNs.
+- Everything else that is desktop-only lives in three places, none of which edits
+  the HTML on disk: `html_transform.py` (CSS policy, injected before `</head>`),
   `view_modes.py` (the Compact/Relaxed and font stylesheets) and `save_js.py`
   (the save/rename/delete and view-picker JavaScript, spliced *inside* the app's
   own outer IIFE so it can reach `pendingDocuments`). The splice anchor is the
@@ -407,9 +439,11 @@ build.bat            # or: python -m PyInstaller ClinicalNotesDesktop.spec --noc
   (1,4,2) against the spec's (1,2,3), so it wins on specificity before order.
   The margin is the ordinary case: equal
   specificity and later in the served sheet, the mechanism the tight-pair rules use.
-- `COMPACT_TABLE_CSS` is the one place this build changes Compact's own rendering,
-  and it exists because the 8 px / 10 px cell padding was asked for in both modes.
-  It cannot be folded into a single ungated rule: `body.cnl-reading-view #paper
+- `COMPACT_TABLE_CSS` is one of two places this build changes Compact's own
+  rendering; the other is `.paper{background:var(--cnl-sheet)!important}` in
+  `html_transform.py`, which carries no mode gate. This one exists because the
+  8 px / 10 px cell padding was asked for in both modes, and it cannot be folded
+  into a single ungated rule: `body.cnl-reading-view #paper
   .doc-root table td` is (1,2,3) while the scoped spec's cell rule is (1,3,3), so
   an ungated value would *lose* in Relaxed and take effect only in Compact. Gating
   each half on its own mode class puts both at (1,3,3). In Compact it outranks the
