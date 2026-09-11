@@ -1,0 +1,739 @@
+"""Local HTTP server the app already knows how to talk to.
+
+Only explicit routes are served. This deliberately does not subclass
+SimpleHTTPRequestHandler with a directory argument, which would expose the whole
+application tree (including the WebView2 profile, where API keys live) over HTTP.
+
+Logging never touches stdout/stderr: in a --windowed PyInstaller build both are
+None, so a single stray write raises AttributeError on every request.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import logging
+import math
+import mimetypes
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from . import ai_notes, html_transform, library, paths, posters, render
+
+log = logging.getLogger("cnl_desktop.server")
+
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+MASTER_NAME = "Clinical Notes Library"
+
+VENDOR_MIME = {
+    ".js": "application/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".woff2": "font/woff2",
+    ".ico": "image/x-icon",
+    ".svg": "image/svg+xml; charset=utf-8",
+}
+
+# Kept as documentation; every response sets Content-Type explicitly so the
+# Windows registry cannot influence it.
+mimetypes.add_type(DOCX_MIME, ".docx")
+
+# A layout record is a handful of numbers per note, so these caps sit far above
+# anything a real note needs. They exist to bound what one POST can write to disk
+# and to keep a clamped column width inside a range the reader can still render.
+_MAX_LAYOUT_TABLES = 200
+_MAX_LAYOUT_COLUMNS = 40
+_MAX_LAYOUT_MOVES = 500
+_MIN_COLUMN_PX = 20
+_MAX_COLUMN_PX = 4000
+_MAX_LAYOUT_INDEX = 100000
+
+
+def _layout_index(value) -> int | None:
+    """Coerce one document-order index, or None if it is not a usable one."""
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number if 0 <= number <= _MAX_LAYOUT_INDEX else None
+
+
+def _clean_layout(payload) -> dict:
+    """Reduce a posted layout to exactly what the reader knows how to apply.
+
+    Anything unrecognised is dropped rather than rejected: the record is the
+    user's own reading preference, and losing one malformed entry is better than
+    failing the whole save.
+    """
+    if not isinstance(payload, dict):
+        return {}
+    cleaned: dict = {}
+
+    columns = payload.get("columns")
+    if isinstance(columns, dict):
+        widths_by_table: dict = {}
+        for raw_table, raw_widths in columns.items():
+            table = _layout_index(raw_table)
+            if table is None or not isinstance(raw_widths, list):
+                continue
+            widths = []
+            for raw_width in raw_widths[:_MAX_LAYOUT_COLUMNS]:
+                try:
+                    px = round(float(raw_width))
+                except (TypeError, ValueError):
+                    continue
+                widths.append(min(max(px, _MIN_COLUMN_PX), _MAX_COLUMN_PX))
+            if widths:
+                widths_by_table[str(table)] = widths
+            if len(widths_by_table) >= _MAX_LAYOUT_TABLES:
+                break
+        if widths_by_table:
+            cleaned["columns"] = widths_by_table
+
+    moves = payload.get("images")
+    if isinstance(moves, list):
+        image_moves = []
+        for entry in moves[:_MAX_LAYOUT_MOVES]:
+            if not isinstance(entry, dict):
+                continue
+            image = _layout_index(entry.get("image"))
+            before = _layout_index(entry.get("before"))
+            if image is None or before is None:
+                continue
+            image_moves.append({"image": image, "before": before})
+        if image_moves:
+            cleaned["images"] = image_moves
+
+    return cleaned
+
+
+# The reader's three type controls and the poster's three are one system now: a
+# percentage of the designed size, stepped, drawn from one of two ladders. Text size
+# steps 1% at a time between 99 and 105; the four spacing scales keep a coarser 5%
+# run and reach down to the 70 the reader used to be missing. These bound a posted
+# preference to something the UI can offer.
+_VIEW_FONTS = ("averia", "inter")
+_MIN_TEXT_SCALE = 99.0
+_MAX_TEXT_SCALE = 105.0
+_MIN_SPACE_SCALE = 70.0
+_MAX_SPACE_SCALE = 120.0
+
+# The scheduler's five live settings, as the same five menus the client offers. They
+# are choices rather than ranges: unlike a percentage, a retention or an interval the
+# menu never listed moves every deck in the library in a way nothing on screen would
+# have predicted, so an unlisted value is dropped and the stored one kept.
+_FSRS_RETENTION = (0.9, 0.91, 0.92)
+_FSRS_NEW_PER_DAY = (20.0, 30.0, 40.0)
+_FSRS_MAX_INTERVAL = (90.0, 180.0, 365.0)
+_FSRS_RELEARNING = (5.0, 10.0, 20.0, 30.0)
+_FSRS_MAX_REVIEWS = (100.0, 200.0, 500.0, 9999.0)
+_FSRS_FIELDS = (
+    ("desiredRetention", _FSRS_RETENTION),
+    ("newCardsPerDay", _FSRS_NEW_PER_DAY),
+    ("maxIntervalDays", _FSRS_MAX_INTERVAL),
+    ("relearningMinutes", _FSRS_RELEARNING),
+    ("maxReviewsPerDay", _FSRS_MAX_REVIEWS),
+)
+
+
+def _prefs_choice(value, allowed) -> str | None:
+    """Return the value only if it is one of the known choices."""
+    return str(value) if value in allowed else None
+
+
+def _prefs_choice_number(value, allowed) -> int | float | None:
+    """Return a posted number only if the menu actually offers it.
+
+    Not clamped first, unlike _prefs_number: these are choices rather than ranges,
+    and clamping would quietly turn a posted 5000 reviews/day into the 9999 the
+    client labels Unlimited. Returned as an int when whole, so four of the five land
+    in the stored record as the counts they are rather than as 30.0.
+    """
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(number) or number not in allowed:
+        return None
+    return int(number) if number.is_integer() else number
+
+
+def _prefs_number(value, low: float, high: float) -> float | None:
+    """Clamp one posted number, or None if it is not a finite number at all.
+
+    NaN has to be rejected before json.dumps, which would serialise it as the
+    bare word NaN and hand the app a body it cannot parse.
+    """
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(number):
+        return None
+    return round(min(max(number, low), high), 2)
+
+
+def _clean_prefs(payload) -> dict:
+    """Reduce posted preferences to the values the reader, poster and scheduler use.
+
+    Unrecognised keys are dropped rather than rejected, and the caller merges the
+    result over what is already on disk, so one malformed field costs that field
+    alone instead of resetting everything the user had chosen. Because that merge
+    keeps stored keys, the caller is also what retires the two an older build wrote
+    for a reading mode this one no longer has.
+    """
+    if not isinstance(payload, dict):
+        return {}
+    cleaned: dict = {}
+
+    font = _prefs_choice(payload.get("font"), _VIEW_FONTS)
+    if font:
+        cleaned["font"] = font
+
+    for key, low, high in (("textScale", _MIN_TEXT_SCALE, _MAX_TEXT_SCALE),
+                           ("lineScale", _MIN_SPACE_SCALE, _MAX_SPACE_SCALE),
+                           ("paraScale", _MIN_SPACE_SCALE, _MAX_SPACE_SCALE),
+                           ("posterText", _MIN_TEXT_SCALE, _MAX_TEXT_SCALE),
+                           ("posterSpace", _MIN_SPACE_SCALE, _MAX_SPACE_SCALE),
+                           ("posterLine", _MIN_SPACE_SCALE, _MAX_SPACE_SCALE)):
+        scale = _prefs_number(payload.get(key), low, high)
+        if scale is not None:
+            cleaned[key] = scale
+
+    fsrs = payload.get("fsrs")
+    if isinstance(fsrs, dict):
+        scheduler = {}
+        for key, allowed in _FSRS_FIELDS:
+            number = _prefs_choice_number(fsrs.get(key), allowed)
+            if number is not None:
+                scheduler[key] = number
+        if scheduler:
+            cleaned["fsrs"] = scheduler
+
+    return cleaned
+
+
+class AppServer(ThreadingHTTPServer):
+    """Threaded because the app fans out many parallel poster requests.
+
+    block_on_close is inherited as True, which joins handler threads on shutdown
+    and can hang exit while keep-alive sockets are still open.
+    """
+
+    daemon_threads = True
+    block_on_close = False
+    allow_reuse_address = True
+
+    # socketserver defaults the listen backlog to 5. The app fans out one
+    # /api/poster request per heading with Promise.all, so bursts of 50+
+    # simultaneous connections are normal and anything past the backlog is
+    # refused or reset. Queue them in the kernel instead.
+    request_queue_size = 256
+
+    def __init__(self, data_root: Path, host: str = "127.0.0.1", port: int = 0):
+        self.data_root = Path(data_root)
+        self.files_root = paths.files_dir(self.data_root)
+        self.study_root = paths.study_dir(self.data_root)
+        self.resource_root = paths.resource_root()
+        self._html_cache: str | None = None
+
+        paths.ensure_data_tree(self.data_root)
+        super().__init__((host, port), Handler)
+
+    @property
+    def port(self) -> int:
+        return self.server_address[1]
+
+    def app_html(self) -> str:
+        if self._html_cache is None:
+            raw = (self.resource_root / "app.html").read_text(encoding="utf-8")
+            self._html_cache = html_transform.transform_html(raw)
+        return self._html_cache
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "ClinicalNotesDesktop/1.0"
+
+    # Silence the default stderr access log entirely.
+    def log_message(self, fmt, *args):
+        log.debug("%s - %s", self.address_string(), fmt % args)
+
+    def log_error(self, fmt, *args):
+        log.warning("%s - %s", self.address_string(), fmt % args)
+
+    @property
+    def app(self) -> AppServer:
+        return self.server  # type: ignore[return-value]
+
+    def end_headers(self):
+        # Notes are edited in Word while the app is open; never serve a stale copy.
+        self.send_header("Cache-Control", "no-store, max-age=0")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        super().end_headers()
+
+    # ---- response helpers -------------------------------------------------
+
+    def _send(self, status: int, body: bytes, content_type: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        # HTTP/1.1 keep-alive depends on an accurate length on every response.
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _send_json(self, status: int, payload) -> None:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self._send(status, body, "application/json; charset=utf-8")
+
+    def _send_file(self, path: Path, content_type: str) -> None:
+        try:
+            body = path.read_bytes()
+        except OSError:
+            log.warning("could not read %s", path)
+            self._send_json(404, {"error": "File not found."})
+            return
+        self._send(200, body, content_type)
+
+    # ---- routing ----------------------------------------------------------
+
+    def do_GET(self) -> None:  # noqa: N802
+        parsed = urllib.parse.urlparse(self.path)
+        route = parsed.path
+        query = urllib.parse.parse_qs(parsed.query)
+
+        try:
+            if route in ("/", "/index.html", "/app.html"):
+                self._serve_app()
+            elif route == "/api/library":
+                self._serve_library()
+            elif route == "/api/posters":
+                self._serve_posters()
+            elif route == "/api/performance":
+                self._serve_performance()
+            elif route.startswith("/files/"):
+                self._serve_docx(route[len("/files/") :])
+            elif route == "/api/poster":
+                self._serve_poster_get(query)
+            elif route == "/api/layout":
+                self._serve_layout_get(query)
+            elif route == "/api/prefs":
+                self._serve_prefs_get()
+            elif route == "/app.ico":
+                self._serve_icon()
+            elif route.startswith("/vendor/"):
+                self._serve_vendor(route)
+            else:
+                self._send_json(404, {"error": f"No such endpoint: {route}"})
+        except html_transform.TransformError as err:
+            log.error("HTML rewrite failed: %s", err)
+            self._send_json(500, {"error": str(err)})
+        except Exception:  # keep one bad request from killing the thread
+            log.exception("unhandled error on GET %s", self.path)
+            self._send_json(500, {"error": "Internal server error."})
+
+    def do_HEAD(self) -> None:  # noqa: N802
+        self.do_GET()
+
+    def do_POST(self) -> None:  # noqa: N802
+        parsed = urllib.parse.urlparse(self.path)
+        try:
+            if parsed.path == "/api/poster":
+                self._serve_poster_post()
+            elif parsed.path == "/api/layout":
+                self._serve_layout_post()
+            elif parsed.path == "/api/prefs":
+                self._serve_prefs_post()
+            elif parsed.path == "/api/ai-note":
+                self._serve_ai_note_post()
+            elif parsed.path == "/api/export":
+                self._serve_export_post()
+            else:
+                self._send_json(404, {"error": f"No such endpoint: {parsed.path}"})
+        except (ai_notes.AiNotesError, posters.PosterError, render.RenderError) as err:
+            # These carry wording written for the user, not a stack trace.
+            self._send_json(400, {"error": str(err)})
+        except Exception:
+            log.exception("unhandled error on POST %s", self.path)
+            self._send_json(500, {"error": "Internal server error."})
+
+    # ---- handlers ---------------------------------------------------------
+
+    def _serve_app(self) -> None:
+        html = self.app.app_html()
+        self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
+
+    def _serve_library(self) -> None:
+        payload = library.scan_library(self.app.files_root, MASTER_NAME)
+        log.info("library scan: %d document(s)", len(payload["documents"]))
+        self._send_json(200, payload)
+
+    def _serve_posters(self) -> None:
+        """List every saved poster, grouped the way the library is.
+
+        Derived from a library scan rather than a walk of study-data so each
+        poster carries the exact doc string the app saved it under and can be
+        reopened with it. The home screen waits on this, so it is served fresh
+        but never caches: a poster saved a moment ago has to show up.
+        """
+        documents = library.scan_library(self.app.files_root, MASTER_NAME)["documents"]
+        payload = posters.scan_posters(self.app.study_root, documents)
+        log.info(
+            "poster scan: %d subject(s), %d read and %d reviewed today",
+            len(payload["subjects"]),
+            payload["today"]["read"],
+            payload["today"]["reviewed"],
+        )
+        self._send_json(200, payload)
+
+    def _serve_performance(self) -> None:
+        """Quiz and flashcard results across the whole library.
+
+        Scanned fresh on every call for the same reason the poster listing does: the
+        Performance tab is what a user opens after finishing a quiz, so it has to show
+        the attempt that was written a moment ago rather than one from launch.
+        """
+        documents = library.scan_library(self.app.files_root, MASTER_NAME)["documents"]
+        payload = posters.scan_performance(self.app.study_root, documents)
+        log.info(
+            "performance scan: %d quiz attempt(s) over %d note(s), %d deck(s), %d card(s)",
+            payload["quiz"]["attempts"],
+            payload["quiz"]["notes"],
+            payload["flashcards"]["deckCount"],
+            payload["flashcards"]["cards"],
+        )
+        self._send_json(200, payload)
+
+    def _serve_docx(self, relative: str) -> None:
+        target = library.resolve_docx(self.app.files_root, relative)
+        if target is None:
+            self._send_json(403, {"error": "Forbidden."})
+            return
+        self._send_file(target, DOCX_MIME)
+
+    def _poster_key(self, params: dict):
+        return (
+            (params.get("doc") or "").strip(),
+            (params.get("documentKey") or "").strip(),
+            (params.get("scope") or "").strip(),
+        )
+
+    def _serve_poster_get(self, query: dict) -> None:
+        doc, key, scope = self._poster_key(
+            {k: v[0] if v else "" for k, v in query.items()}
+        )
+        if not doc:
+            self._send_json(400, {"error": "Missing 'doc' parameter."})
+            return
+
+        payload = posters.read_poster(self.app.study_root, doc, key, scope)
+        if payload is None:
+            # 404 means "nothing saved yet" to the app; it is not a failure.
+            self._send_json(404, {"error": "Not found."})
+            return
+        self._send_json(200, payload)
+
+    def _read_json(self, limit: int):
+        """Parse a JSON request body, or send the 400 and return None."""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0 or length > limit:
+            self._send_json(400, {"error": "Missing or oversized request body."})
+            return None
+
+        raw = self.rfile.read(length)
+        try:
+            return json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            self._send_json(400, {"error": "Request body is not valid JSON."})
+            return None
+
+    def _serve_poster_post(self) -> None:
+        body = self._read_json(64 * 1024 * 1024)
+        if body is None:
+            return
+
+        # No op field means save. The poster body is what makes a request a save,
+        # and it carries no op, so the operation is read here rather than required.
+        op = str(body.get("op") or "save")
+        if op == "rename":
+            self._serve_poster_rename(body)
+            return
+        if op == "delete":
+            self._serve_poster_delete(body)
+            return
+        if op == "quiz":
+            self._serve_quiz_record(body)
+            return
+        if op != "save":
+            self._send_json(400, {"error": f"Unknown poster operation: {op}"})
+            return
+
+        doc = str(body.get("doc") or "")
+        key = str(body.get("documentKey") or "")
+        scope = str(body.get("scope") or "")
+        if "poster" not in body:
+            self._send_json(400, {"error": "Missing 'poster' field."})
+            return
+
+        saved = posters.write_poster(self.app.study_root, doc, key, scope, body["poster"])
+        if saved is None:
+            self._send_json(400, {"error": "Could not resolve a storage path for that document."})
+            return
+
+        log.info("saved study data: %s", saved.name)
+        self._send_json(200, {"saved": True, "path": saved.relative_to(self.app.study_root).as_posix()})
+
+    def _poster_ref(self, body: dict) -> tuple[str, str, str]:
+        """The triple that identifies one saved poster, as the listing reports it."""
+        return (
+            str(body.get("doc") or "").strip(),
+            str(body.get("documentKey") or "").strip(),
+            str(body.get("scope") or "").strip(),
+        )
+
+    def _serve_poster_rename(self, body: dict) -> None:
+        doc, key, scope = self._poster_ref(body)
+        if not doc:
+            self._send_json(400, {"error": "Missing 'doc' field."})
+            return
+
+        title = str(body.get("title") or "")
+        renamed = posters.rename_poster(self.app.study_root, doc, key, scope, title)
+        if renamed is None:
+            self._send_json(400, {"error": "Could not resolve a storage path for that document."})
+            return
+
+        self._send_json(200, {"renamed": True, "title": title.strip()})
+
+    def _serve_poster_delete(self, body: dict) -> None:
+        doc, key, scope = self._poster_ref(body)
+        if not doc:
+            self._send_json(400, {"error": "Missing 'doc' field."})
+            return
+
+        moved = posters.delete_poster(
+            self.app.study_root, paths.trash_dir(self.app.data_root), doc, key, scope
+        )
+        if moved is None:
+            self._send_json(400, {"error": "Could not resolve a storage path for that document."})
+            return
+
+        self._send_json(200, {"deleted": True, "trash": moved.name})
+
+    def _serve_quiz_record(self, body: dict) -> None:
+        """Append one finished quiz to the note's result record.
+
+        Shares /api/poster rather than getting a route of its own because the
+        containment that makes doc and documentKey safe to turn into a path already
+        lives here, and a second route would need a second copy of it.
+
+        No scope is read from the request. There is one quiz record per note and its
+        name is fixed in the store, so this op cannot be aimed at any other file in
+        the tree however the request is written - which is why the two components it
+        does take are the only thing the boundary has to hold.
+        """
+        doc = str(body.get("doc") or "").strip()
+        key = str(body.get("documentKey") or "").strip()
+        if not doc:
+            self._send_json(400, {"error": "Missing 'doc' field."})
+            return
+
+        saved = posters.record_quiz_result(self.app.study_root, doc, key, body.get("attempt"))
+        if saved is None:
+            self._send_json(400, {"error": "Could not resolve a storage path for that document."})
+            return
+
+        self._send_json(
+            200,
+            {"recorded": True, "path": saved.relative_to(self.app.study_root).as_posix()},
+        )
+
+    def _serve_layout_get(self, query: dict) -> None:
+        params = {k: v[0] if v else "" for k, v in query.items()}
+        doc = str(params.get("doc") or "").strip()
+        key = str(params.get("documentKey") or "").strip()
+        if not doc:
+            self._send_json(400, {"error": "Missing 'doc' parameter."})
+            return
+
+        payload = posters.read_layout(self.app.study_root, doc, key)
+        if payload is None:
+            # As for posters: 404 means "nothing saved yet", not a failure.
+            self._send_json(404, {"error": "Not found."})
+            return
+        self._send_json(200, payload)
+
+    def _serve_layout_post(self) -> None:
+        # A layout record is column widths and image moves, so it is tiny; the
+        # poster route's 64 MiB allowance is for embedded images and would let one
+        # request write an unbounded file here.
+        body = self._read_json(1024 * 1024)
+        if body is None:
+            return
+
+        doc = str(body.get("doc") or "").strip()
+        key = str(body.get("documentKey") or "").strip()
+        if not doc:
+            self._send_json(400, {"error": "Missing 'doc' field."})
+            return
+        if "layout" not in body:
+            self._send_json(400, {"error": "Missing 'layout' field."})
+            return
+
+        layout = _clean_layout(body["layout"])
+        saved = posters.write_layout(self.app.study_root, doc, key, layout)
+        if saved is None:
+            self._send_json(400, {"error": "Could not resolve a storage path for that document."})
+            return
+
+        log.info("saved note layout: %s", saved.name)
+        self._send_json(200, {"saved": True, "layout": layout})
+
+    def _serve_prefs_get(self) -> None:
+        payload = posters.read_prefs(self.app.study_root)
+        if payload is None:
+            # 404 means "nothing chosen yet", so the client keeps its own defaults.
+            self._send_json(404, {"error": "Not found."})
+            return
+        self._send_json(200, payload)
+
+    def _serve_prefs_post(self) -> None:
+        # Six numbers, one short string and a five-key nested record; the layout
+        # route's 1 MiB is generous enough and nothing here needs more.
+        body = self._read_json(1024 * 1024)
+        if body is None:
+            return
+        if "prefs" not in body:
+            self._send_json(400, {"error": "Missing 'prefs' field."})
+            return
+
+        stored = posters.read_prefs(self.app.study_root)
+        merged = dict(stored) if isinstance(stored, dict) else {}
+        # A record saved while the reader still had two modes. Nothing reads either
+        # key now, and dropping them here is what stops them being merged forward
+        # forever.
+        merged.pop("mode", None)
+        merged.pop("fonts", None)
+
+        cleaned = _clean_prefs(body["prefs"])
+        # fsrs is the one nested record, so the shallow update below would replace
+        # all five settings whenever one of them posted badly. Merging it here keeps
+        # the promise the flat keys already make: one bad field costs that field.
+        if isinstance(merged.get("fsrs"), dict) and isinstance(cleaned.get("fsrs"), dict):
+            cleaned["fsrs"] = {**merged["fsrs"], **cleaned["fsrs"]}
+        merged.update(cleaned)
+        saved = posters.write_prefs(self.app.study_root, merged)
+
+        log.info("saved preferences: %s", saved.name)
+        self._send_json(200, {"saved": True, "prefs": merged})
+
+    def _decode_docx(self, body: dict):
+        """Validate an uploaded .docx payload, or send the 400 and return None."""
+        try:
+            blob = base64.b64decode(str(body.get("base64") or ""), validate=True)
+        except ValueError:
+            self._send_json(400, {"error": "Payload is not valid base64."})
+            return None
+        if not blob.startswith(b"PK\x03\x04"):
+            self._send_json(400, {"error": "Payload is not a .docx container."})
+            return None
+        return blob
+
+    def _serve_ai_note_post(self) -> None:
+        """Save, rename or delete inside data\\files\\AI Notes.
+
+        This is the only route that can write into the notes tree. It never
+        builds a path itself - every name goes through ai_notes, which sanitises
+        and containment-checks it, so the rest of data\\files stays read-only.
+        """
+        body = self._read_json(64 * 1024 * 1024)
+        if body is None:
+            return
+
+        op = str(body.get("op") or "").strip().lower()
+        ai_root = paths.ai_notes_dir(self.app.data_root)
+        trash_root = paths.trash_dir(self.app.data_root)
+
+        if op == "save":
+            blob = self._decode_docx(body)
+            if blob is None:
+                return
+            saved = ai_notes.save_note(ai_root, str(body.get("name") or ""), blob)
+            self._send_json(200, {"saved": True, "name": saved.name})
+        elif op == "rename":
+            renamed = ai_notes.rename_note(
+                ai_root, str(body.get("name") or ""), str(body.get("newName") or "")
+            )
+            self._send_json(200, {"renamed": True, "name": renamed.name})
+        elif op == "delete":
+            moved = ai_notes.delete_note(ai_root, trash_root, str(body.get("name") or ""))
+            self._send_json(200, {"deleted": True, "movedTo": moved.name})
+        elif op == "delete-folder":
+            count = ai_notes.delete_folder(ai_root, trash_root)
+            self._send_json(200, {"deleted": count})
+        else:
+            self._send_json(400, {"error": "Unknown or missing 'op'."})
+
+    def _serve_export_post(self) -> None:
+        """Render posted HTML to a PDF or a PNG with headless Edge.
+
+        The HTML comes from our own page (a poster or a note already on screen)
+        and is rendered from a temp file, so nothing here is written into data.
+        """
+        body = self._read_json(32 * 1024 * 1024)
+        if body is None:
+            return
+
+        html = str(body.get("html") or "")
+        want = str(body.get("format") or "").strip().lower()
+
+        if want == "pdf":
+            self._send(200, render.to_pdf(html), "application/pdf")
+        elif want == "png":
+            png = render.to_png(
+                html, body.get("width"), body.get("height"), body.get("scale") or 2
+            )
+            self._send(200, png, "image/png")
+        else:
+            self._send_json(400, {"error": "format must be 'pdf' or 'png'."})
+
+    def _serve_icon(self) -> None:
+        icon = self.app.resource_root / "app.ico"
+        if not icon.is_file():
+            self._send_json(404, {"error": "Icon not bundled."})
+            return
+        self._send_file(icon, "image/x-icon")
+
+    def _serve_vendor(self, route: str) -> None:
+        relative = urllib.parse.unquote(route[len("/vendor/") :])
+        vendor_root = (self.app.resource_root / "vendor").resolve()
+        target = (vendor_root / relative).resolve()
+
+        if not target.is_relative_to(vendor_root) or not target.is_file():
+            self._send_json(404, {"error": "No such asset."})
+            return
+
+        suffix = target.suffix.lower()
+        content_type = VENDOR_MIME.get(suffix, "application/octet-stream")
+
+        # Every vendored stylesheet is verbatim Google Fonts CSS still pointing at
+        # fonts.gstatic.com; rewrite them the same way the HTML is rewritten.
+        if suffix == ".css":
+            css = html_transform.transform_font_css(target.read_text(encoding="utf-8"))
+            self._send(200, css.encode("utf-8"), content_type)
+            return
+
+        self._send_file(target, content_type)
+
+
+def start_server(data_root: Path | None = None, port: int = 0) -> AppServer:
+    """Bind a loopback port and return the unstarted server.
+
+    ``port=0`` lets the OS choose, which is what the packaged app wants; pass a
+    number to hold a fixed address for browser-based verification.
+    """
+    return AppServer(data_root or paths.data_dir(), port=port)

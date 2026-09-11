@@ -1,0 +1,10 @@
+# PyInstaller output and intermediates
+build/
+dist/
+
+# Runtime data: development library, exports, WebView2 profile, logs
+data/
+
+# Python
+__pycache__/
+*.py[cod]
