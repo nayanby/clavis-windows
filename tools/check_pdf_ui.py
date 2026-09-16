@@ -50,12 +50,39 @@ def structure(page: str) -> None:
     ):
         check(f"{needle} is injected", needle in page)
 
+    print("\nthe notebook is in the page")
+    for needle in (
+        "cnlNbSection",
+        "cnlNbRender",
+        "cnlNbAddPage",
+        "cnlNbTurn",
+        "create-notebook",
+        "delete-notebook",
+        "add-page",
+    ):
+        check(f"{needle} is injected", needle in page)
+
+    print("\nthe ink layer can take a notebook page")
+    check("the surface is chosen, not hardcoded", "function cnlInkSurface" in page)
+    check("the override exists", "function cnlInkSetOverride" in page)
+    check(
+        "attach no longer reaches straight for #paper",
+        "const paper = cnlInkSurface();" in page,
+    )
+    check(
+        "a note re-rendering cannot steal the pen",
+        "if (cnlInkOverride) return;" in page,
+    )
+
     print("\nits styles are in the page")
     for rule in (
         ".cnl-pdf-column",
         ".cnl-pdf-page",
         ".cnl-pdf-outline",
         ".cnl-pdf-zoom",
+        ".cnl-nb-sheet",
+        ".cnl-nb-ruled",
+        ".cnl-nb-stage",
         '[data-cnl-home="pdf"]',
     ):
         check(f"{rule} is styled", rule in page)

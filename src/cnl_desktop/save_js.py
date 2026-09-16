@@ -3558,7 +3558,8 @@ const CNL_PDF_A4 = 1.414;
 const CNL_PDF_MAX_WIDTH = 4000;
 
 const cnlPdfState = {
-  shelf: [],          // every row from /api/paper
+  shelf: [],          // every PDF row from /api/paper
+  notebooks: [],      // and every notebook, which the same answer carries
   fetchedAt: 0,
   doc: null,          // the open PDF's row, or null on the shelf
   pages: 0,
@@ -3648,12 +3649,15 @@ function cnlInstallPdfShelf() {
 }
 
 function cnlPdfBack() {
+  if (cnlNbState.open) { cnlNbLeave(); cnlPdfRender(); return; }
   if (cnlPdfState.doc) { cnlPdfLeave(); cnlPdfRender(); return; }
   cnlSetHomeMode(CNL_HOME_LANDING);
 }
 
-/* Drop the open PDF and everything drawn for it. */
+/* Drop the open PDF and everything drawn for it. Also puts the pen down, because
+   leaving the mode altogether comes through here and a notebook may be open. */
 function cnlPdfLeave() {
+  cnlNbLeave();
   if (cnlPdfState.observer) {
     cnlPdfState.observer.disconnect();
     cnlPdfState.observer = null;
@@ -3678,16 +3682,20 @@ async function cnlPdfFetch(force) {
     if (!res.ok) throw new Error('Request failed (' + res.status + ').');
     const data = await res.json();
     cnlPdfState.shelf = Array.isArray(data.pdfs) ? data.pdfs : [];
+    cnlPdfState.notebooks = Array.isArray(data.notebooks) ? data.notebooks : [];
     cnlPdfState.fetchedAt = Date.now();
   } catch (error) {
     cnlToast('Could not read the PDF folder.');
   }
-  if (!cnlPdfState.doc) cnlPdfRender();
+  // Neither repaint while something is open: the shelf is behind them, and
+  // redrawing it would tear down a page column or a sheet being written on.
+  if (!cnlPdfState.doc && !cnlNbState.open) cnlPdfRender();
 }
 
 function cnlPdfRender() {
   const body = cnl$('#cnlPdfBody');
   if (!body) return;
+  if (cnlNbState.open) { cnlNbRender(); return; }
   if (cnlPdfState.doc) { cnlPdfOpenRender(); return; }
 
   const path = cnl$('#cnlPdfPath');
@@ -3700,10 +3708,21 @@ function cnlPdfRender() {
     return;
   }
 
+  const shelf = document.createElement('div');
+  shelf.className = 'cnl-rapid-list';
+  cnlNbSection(shelf);
+
+  const head = document.createElement('div');
+  head.className = 'cnl-pdf-group';
+  head.textContent = 'PDFs';
+  shelf.appendChild(head);
+
   if (!cnlPdfState.shelf.length) {
-    body.appendChild(cnlEmptyPanel(
-      'No PDFs yet',
-      'Drop one into the PDFs folder beside your notes, then press refresh.'));
+    const hint = document.createElement('div');
+    hint.className = 'cnl-rapid-item-meta cnl-nb-empty';
+    hint.textContent = 'None yet. Drop one into the PDFs folder beside your notes, then refresh.';
+    shelf.appendChild(hint);
+    body.appendChild(shelf);
     return;
   }
 
@@ -3717,24 +3736,287 @@ function cnlPdfRender() {
     groups.get(key).push(row);
   });
 
-  const list = document.createElement('div');
-  list.className = 'cnl-rapid-list';
-
   Array.from(groups.keys()).sort((a, b) => {
     if (!a) return -1;
     if (!b) return 1;
     return a.toLowerCase().localeCompare(b.toLowerCase());
   }).forEach(name => {
     if (name) {
-      const head = document.createElement('div');
-      head.className = 'cnl-pdf-group';
-      head.textContent = name;
-      list.appendChild(head);
+      const sub = document.createElement('div');
+      sub.className = 'cnl-pdf-group cnl-pdf-subgroup';
+      sub.textContent = name;
+      shelf.appendChild(sub);
     }
-    groups.get(name).forEach(row => list.appendChild(cnlPdfShelfRow(row)));
+    groups.get(name).forEach(row => shelf.appendChild(cnlPdfShelfRow(row)));
   });
 
-  body.appendChild(list);
+  body.appendChild(shelf);
+}
+
+/* ---------- notebooks --------------------------------------------------------
+
+   Blank paper filed beside the PDFs, because /api/paper hands back both in one
+   answer and the two are the same question: what is there to read or write on that
+   is not a note.
+
+   A notebook opens one page at a time rather than as a scrolling column. The ink
+   controller holds one stroke list for one surface, and a column of twenty writable
+   pages would mean twenty of them; turning a page saves and reloads, which is also
+   what the paper it is imitating does. */
+
+// A4 in portrait, which is what the phone's notebook pages are and what a page
+// exported from one should line up with.
+const CNL_NB_ASPECT = 1.414;
+
+const cnlNbState = { open: null, page: 0 };
+
+function cnlNbSection(list) {
+  const head = document.createElement('div');
+  head.className = 'cnl-pdf-group cnl-nb-head';
+
+  const label = document.createElement('span');
+  label.textContent = 'Notebooks';
+
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'cnl-nb-new';
+  add.textContent = '+ New notebook';
+  add.addEventListener('click', cnlNbCreate);
+
+  head.append(label, add);
+  list.appendChild(head);
+
+  const books = cnlPdfState.notebooks || [];
+  if (!books.length) {
+    const hint = document.createElement('div');
+    hint.className = 'cnl-rapid-item-meta cnl-nb-empty';
+    hint.textContent = 'None yet. Start one to write on blank paper.';
+    list.appendChild(hint);
+    return;
+  }
+  books.forEach(row => list.appendChild(cnlNbRow(row)));
+}
+
+function cnlNbRow(row) {
+  const item = document.createElement('button');
+  item.type = 'button';
+  item.className = 'cnl-rapid-item';
+
+  const name = document.createElement('span');
+  name.className = 'cnl-rapid-item-name';
+  name.textContent = row.name || 'Notebook';
+
+  const meta = document.createElement('span');
+  meta.className = 'cnl-rapid-item-meta';
+  const bits = [cnlCount(row.pages, 'page'), row.ruled ? 'ruled' : 'blank'];
+  const day = row.createdAt ? cnlDayOf(row.createdAt) : '';
+  if (day) bits.push('started ' + day);
+  meta.textContent = bits.join('  \u00b7  ');
+
+  item.append(name, meta);
+  item.addEventListener('click', () => cnlNbOpen(row));
+
+  const actions = document.createElement('div');
+  actions.className = 'cnl-rapid-actions';
+  actions.append(
+    cnlNbAction('\u270e', 'Rename', () => cnlNbRename(row)),
+    cnlNbAction('\u2715', 'Delete', () => cnlNbDelete(row))
+  );
+
+  const wrap = document.createElement('div');
+  wrap.className = 'cnl-rapid-row';
+  wrap.append(item, actions);
+  return wrap;
+}
+
+function cnlNbAction(glyph, title, handler) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'icon-btn';
+  button.textContent = glyph;
+  button.title = title;
+  button.addEventListener('click', event => {
+    // The row behind it opens the notebook, which is not what a rename means.
+    event.stopPropagation();
+    handler();
+  });
+  return button;
+}
+
+async function cnlNbPost(payload) {
+  const reply = await cnlPostJson('/api/paper', payload);
+  // Re-read rather than patching the row in place: create, delete and add-page all
+  // change what the list is, and the server is the one that knows the result.
+  await cnlPdfFetch(true);
+  return reply;
+}
+
+async function cnlNbCreate() {
+  const name = window.prompt('What is this notebook for?', 'Notebook');
+  if (name === null) return;
+  const ruled = window.confirm('Ruled paper?  OK for ruled, Cancel for blank.');
+  try {
+    const reply = await cnlNbPost({ action: 'create-notebook', name: name, ruled: ruled });
+    if (reply && reply.notebook) cnlNbOpen(reply.notebook);
+  } catch (error) {
+    cnlToast(error.message || 'Could not start that notebook.');
+  }
+}
+
+async function cnlNbRename(row) {
+  const name = window.prompt('Rename this notebook', row.name || '');
+  if (name === null || !name.trim()) return;
+  try {
+    await cnlNbPost({ action: 'rename-notebook', id: row.id, name: name });
+  } catch (error) {
+    cnlToast(error.message || 'Could not rename that notebook.');
+  }
+}
+
+async function cnlNbDelete(row) {
+  if (!window.confirm(`Delete "${row.name || 'this notebook'}" and everything written in it?`)) return;
+  try {
+    await cnlNbPost({ action: 'delete-notebook', id: row.id });
+  } catch (error) {
+    cnlToast(error.message || 'Could not delete that notebook.');
+  }
+}
+
+function cnlNbOpen(row) {
+  cnlNbState.open = row;
+  cnlNbState.page = 0;
+  // The PDF reader and the notebook share one panel, so opening one closes the
+  // other rather than leaving a page column mounted behind it.
+  cnlPdfState.doc = null;
+  cnlNbRender();
+}
+
+/* Put the pen down and leave the notebook. */
+function cnlNbLeave() {
+  if (!cnlNbState.open) return;
+  cnlInkSetOverride(null, null);
+  cnlInkDetachLayers();
+  cnlNbState.open = null;
+  cnlNbState.page = 0;
+}
+
+function cnlNbRender() {
+  const body = cnl$('#cnlPdfBody');
+  const path = cnl$('#cnlPdfPath');
+  const row = cnlNbState.open;
+  if (!body || !row) return;
+
+  const zoom = cnl$('#cnlPdfZoom');
+  const out = cnl$('#cnlPdfOutlineBtn');
+  if (zoom) zoom.hidden = true;
+  if (out) out.hidden = true;
+
+  const pages = Math.max(1, Number(row.pages) || 1);
+  const page = Math.min(Math.max(0, cnlNbState.page), pages - 1);
+  cnlNbState.page = page;
+
+  if (path) path.textContent = ['PDFs', row.name || 'Notebook'].join('  \u203a  ');
+
+  body.textContent = '';
+
+  const bar = document.createElement('div');
+  bar.className = 'cnl-nb-bar';
+
+  const prev = document.createElement('button');
+  prev.type = 'button';
+  prev.className = 'icon-btn';
+  prev.textContent = '\u2039';
+  prev.title = 'Previous page';
+  prev.disabled = page === 0;
+  prev.addEventListener('click', () => cnlNbTurn(-1));
+
+  const count = document.createElement('span');
+  count.className = 'cnl-nb-count';
+  count.textContent = `Page ${page + 1} of ${pages}`;
+
+  const next = document.createElement('button');
+  next.type = 'button';
+  next.className = 'icon-btn';
+  next.textContent = '\u203a';
+  next.title = 'Next page';
+  next.disabled = page >= pages - 1;
+  next.addEventListener('click', () => cnlNbTurn(1));
+
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'cnl-nb-new';
+  add.textContent = '+ Add page';
+  add.addEventListener('click', cnlNbAddPage);
+
+  bar.append(prev, count, next, add);
+
+  const sheet = document.createElement('div');
+  sheet.id = 'cnlNbSheet';
+  sheet.className = 'cnl-nb-sheet' + (row.ruled ? ' cnl-nb-ruled' : '');
+  // The sheet is the ink host, so it has to be a positioned box with a real height
+  // before the canvases are sized against it.
+  sheet.style.aspectRatio = '1 / ' + CNL_NB_ASPECT;
+
+  const stage = document.createElement('div');
+  stage.className = 'cnl-nb-stage';
+  stage.appendChild(sheet);
+
+  body.append(bar, stage);
+
+  // After the sheet is in the document and has a measurable size: the controller
+  // sizes its canvases off the host's own box, which is zero until it is laid out.
+  requestAnimationFrame(() => {
+    if (cnlNbState.open !== row || !sheet.isConnected) return;
+    cnlInkSetOverride(sheet, cnlNbInkDoc(row, page));
+    cnlInkOnSurface();
+  });
+}
+
+/* What one notebook page's ink is filed under.
+
+   Mirrors paper.notebook_ink_key on the server, which is itself the phone's format.
+   Built here rather than fetched because it is derived from two things the view
+   already holds, and a round trip per page turn to be told a string it could have
+   written is a page turn that waits on the network. */
+function cnlNbInkDoc(row, page) {
+  return 'nb:' + row.id + ':' + page;
+}
+
+/* Attach and load, the part of cnlInkOnRender that is not about the reader. */
+function cnlInkOnSurface() {
+  if (!cnlInkAttach()) return;
+  const doc = cnlInkDoc();
+  if (doc === cnlInkState.doc) { cnlInkRepaint(); return; }
+  cnlInkState.doc = doc;
+  cnlInkLoad(doc);
+}
+
+function cnlNbTurn(direction) {
+  const row = cnlNbState.open;
+  if (!row) return;
+  const pages = Math.max(1, Number(row.pages) || 1);
+  const next = cnlNbState.page + direction;
+  if (next < 0 || next >= pages) return;
+  // Saved by cnlInkSetOverride on the way into the next page, so a stroke drawn a
+  // moment before the arrow is not lost to the debounce.
+  cnlNbState.page = next;
+  cnlNbRender();
+}
+
+async function cnlNbAddPage() {
+  const row = cnlNbState.open;
+  if (!row) return;
+  try {
+    const reply = await cnlPostJson('/api/paper', { action: 'add-page', id: row.id });
+    if (reply && reply.notebook) {
+      cnlNbState.open = reply.notebook;
+      cnlNbState.page = Math.max(0, (Number(reply.notebook.pages) || 1) - 1);
+      cnlNbRender();
+      cnlPdfFetch(true);
+    }
+  } catch (error) {
+    cnlToast(error.message || 'Could not add a page.');
+  }
 }
 
 function cnlPdfShelfRow(row) {
@@ -4448,7 +4730,35 @@ function cnlInkWidthFor(id) {
   return family ? cnlInkTips()[family] : tool.width;
 }
 
+/* The surface the ink is being drawn on, and what it is filed under.
+
+   Normally the open note, and the two are read off the reader. A notebook page sets
+   this instead: it is a sheet of paper with nothing rendered on it, but it is the
+   same two canvases over the same host, saved through the same route, so pointing
+   the controller at a different element is the whole of what it needs rather than a
+   second drawing stack that would have to be kept agreeing with this one.
+
+   One surface at a time is deliberate. The controller holds one stroke list, so a
+   notebook shows one page at a time and turning the page saves and reloads - which
+   is also how the thing it is imitating works. */
+let cnlInkOverride = null;
+
+function cnlInkSetOverride(element, doc) {
+  // Whatever is unsaved belongs to the surface being left, not the one arriving.
+  cnlInkSave();
+  cnlInkOverride = element && doc ? { el: element, doc: String(doc) } : null;
+  cnlInkState.doc = null;
+}
+
+function cnlInkSurface() {
+  if (cnlInkOverride) {
+    return cnlInkOverride.el && cnlInkOverride.el.isConnected ? cnlInkOverride.el : null;
+  }
+  return cnl$('#paper');
+}
+
 function cnlInkDoc() {
+  if (cnlInkOverride) return cnlInkOverride.doc;
   // The same record the layout and snapshot routes resolve against, so a note's ink
   // is filed under the path the rest of its study data already uses.
   let record = null;
@@ -4513,7 +4823,7 @@ function cnlInkLayer(cls) {
 }
 
 function cnlInkAttach() {
-  const paper = cnl$('#paper');
+  const paper = cnlInkSurface();
   if (!paper) return false;
 
   if (cnlInkState.host === paper && cnlInkState.pen && cnlInkState.pen.isConnected) {
@@ -5169,6 +5479,10 @@ function cnlInstallPenMenu() {
 
 /* Called after every render, which is also every time the note changes. */
 function cnlInkOnRender() {
+  // A note rendering behind a notebook must not drag the pen back onto it. The
+  // reader is not on screen while a notebook is open, but it still re-renders on a
+  // type change, and that would otherwise move the ink mid-page.
+  if (cnlInkOverride) return;
   if (!cnlInkAttach()) return;
   const doc = cnlInkDoc();
   if (doc === cnlInkState.doc) {

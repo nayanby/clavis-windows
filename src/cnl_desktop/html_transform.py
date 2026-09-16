@@ -1040,6 +1040,46 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
 }
 .cnl-pdf-failed{background:#fdf1f0}
 
+/* ---- Notebooks: blank paper filed beside the PDFs --------------------------
+   The shelf rows are the PDF shelf's, so the two lists read as one. What is new is
+   the sheet: one page at a time, A4, and the host the ink controller draws on. */
+.cnl-nb-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cnl-pdf-subgroup{padding-left:2px;opacity:.85}
+.cnl-nb-empty{padding:2px 2px 6px}
+.cnl-nb-new{
+  padding:5px 11px;border:1px solid var(--cnl-line,#dde1ef);border-radius:7px;
+  background:#fff;cursor:pointer;color:var(--cnl-ink,#292664);
+  font:600 12px/1 "Inter",system-ui,sans-serif;letter-spacing:.02em;
+  text-transform:none;
+}
+.cnl-nb-new:hover{border-color:var(--cnl-coral,#e9a8a3)}
+.cnl-nb-bar{
+  display:flex;align-items:center;gap:9px;margin:0 0 13px;
+}
+.cnl-nb-count{
+  font:600 13px/1 "Inter",system-ui,sans-serif;color:#5c627a;
+  font-variant-numeric:tabular-nums;min-width:112px;
+}
+.cnl-nb-stage{
+  display:flex;justify-content:center;overflow:auto;padding:0 0 26px;
+  height:calc(100vh - 290px);min-height:320px;background:#f3f4f8;border-radius:9px;
+}
+/* The ink controller measures its canvases off this box, so it has to be the
+   positioned ancestor and it has to have a height before they are sized. The
+   aspect-ratio is set inline by the view; the width here is what gives it one. */
+.cnl-nb-sheet{
+  position:relative;width:min(780px,100%);height:auto;margin:14px 0;background:#fff;
+  box-shadow:0 2px 12px rgba(41,38,100,.15);flex:0 0 auto;align-self:flex-start;
+}
+/* Ruled paper drawn rather than an image: it scales with the sheet at any width and
+   costs nothing to ship. 30px is close enough to the phone's line pitch that a page
+   written on one and opened on the other still sits on its lines. */
+.cnl-nb-ruled{
+  background-image:repeating-linear-gradient(
+    to bottom,transparent 0,transparent 29px,#dfe3f0 29px,#dfe3f0 30px);
+  background-position:0 14px;
+}
+
 /* ---- Performance: the quiz and flashcard report ----------------------------
    The bar is Rapid Revision's, so the title sits where a title sits and the way out
    of the tab is the switcher above it rather than a second back arrow.
