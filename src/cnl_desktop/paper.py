@@ -203,7 +203,12 @@ def list_pdfs(data_root: Path) -> list:
             log.info("dropped %d PDF row(s) whose file is gone", len(rows) - len(alive))
             _write_index(data_root, PDFS_INDEX, alive)
     alive.sort(key=lambda r: (-r["addedAt"], r["name"].lower()))
-    return alive
+
+    # The path is derived rather than stored, and folder_name() can change the
+    # folder on the way through, so the view cannot rebuild it from the name it is
+    # shown. It is handed over already made: it is what every later request about
+    # this PDF - pages, outline, ink - is keyed on.
+    return [dict(row, path=_relative_of(row)) for row in alive]
 
 
 def adopt_pdfs(data_root: Path) -> int:

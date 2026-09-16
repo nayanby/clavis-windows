@@ -907,7 +907,7 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
 #homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) .cnl-home-stats,
 #homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) .cnl-home-mode-sub{display:none!important}
 #homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) .cnl-home-modes{
-  grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;max-width:520px;
+  grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;max-width:640px;
 }
 #homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) .cnl-home-mode{
   min-height:0;padding:6px 10px;border-radius:7px;box-shadow:none;align-items:center;
@@ -934,6 +934,7 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
 #homeScreen[data-cnl-home]:not([data-cnl-home="deep"]) > #subjectGrid,
 #homeScreen[data-cnl-home]:not([data-cnl-home="deep"]) > .home-actions,
 #homeScreen[data-cnl-home]:not([data-cnl-home="rapid"]) > #cnlRapidRevision,
+#homeScreen[data-cnl-home]:not([data-cnl-home="pdf"]) > #cnlPdfShelf,
 #homeScreen[data-cnl-home]:not([data-cnl-home="performance"]) > #cnlPerformance{
   display:none!important;
 }
@@ -982,6 +983,62 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
 }
 .cnl-rapid-row:hover .cnl-rapid-actions,
 .cnl-rapid-row:focus-within .cnl-rapid-actions{opacity:1;pointer-events:auto}
+
+/* ---- PDFs: the shelf and the reader ----------------------------------------
+   The shelf borrows Rapid Revision's bar and rows outright, so a list of books
+   reads the same as a list of snapshots. Only the reader below is new.
+
+   The reader scrolls in its own box rather than in the page. The column has to be
+   the scroll container for the page observer to have something to measure against,
+   and a viewer whose toolbar scrolls away with the pages would put the zoom out of
+   reach exactly when it is wanted. */
+.cnl-pdf-group{
+  margin:6px 0 -4px;font:700 12px/1.4 "Inter",system-ui,sans-serif;
+  letter-spacing:.09em;text-transform:uppercase;color:#7b819c;
+}
+.cnl-pdf-zoom{display:flex;align-items:center;gap:4px}
+.cnl-pdf-zoom-level{
+  min-width:44px;text-align:center;font:600 12px/1 "Inter",system-ui,sans-serif;
+  color:#5c627a;font-variant-numeric:tabular-nums;
+}
+/* Fixed against the viewport rather than sized by content: the column is a scroller
+   and a scroller with no height of its own grows to fit every page instead. */
+.cnl-pdf-split{display:flex;gap:14px;height:calc(100vh - 250px);min-height:340px}
+.cnl-pdf-outline{
+  flex:0 0 250px;overflow:auto;padding-right:4px;
+  border-right:1px solid var(--cnl-line,#dde1ef);
+}
+.cnl-pdf-outline[hidden]{display:none}
+.cnl-pdf-outline-list{display:flex;flex-direction:column;gap:1px}
+.cnl-pdf-outline-item{
+  padding:7px 10px;text-align:left;border:0;border-radius:6px;background:none;
+  cursor:pointer;font:500 13px/1.35 "Inter",system-ui,sans-serif;
+  color:var(--cnl-ink,#292664);
+}
+.cnl-pdf-outline-item:hover{background:rgba(233,168,163,.16)}
+.cnl-pdf-column{
+  flex:1 1 auto;min-width:0;overflow:auto;display:flex;flex-direction:column;
+  align-items:center;gap:14px;padding:2px 2px 30px;background:#f3f4f8;
+  border-radius:9px;
+}
+/* padding-top carries the page's aspect, so the slot stands at its full height
+   before its image exists and the scrollbar does not move as pages arrive. */
+.cnl-pdf-page{
+  position:relative;width:100%;height:0;background:#fff;
+  box-shadow:0 2px 10px rgba(41,38,100,.13);
+}
+.cnl-pdf-image{
+  position:absolute;inset:0;width:100%;height:100%;display:block;
+  opacity:0;transition:opacity .18s ease;
+}
+.cnl-pdf-page.cnl-on .cnl-pdf-image{opacity:1}
+/* The number shows through an undrawn page and is covered by a drawn one, which is
+   what makes an unrendered slot read as "page 40, coming" and not as a blank. */
+.cnl-pdf-number{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font:600 13px/1 "Inter",system-ui,sans-serif;color:#9aa0b8;
+}
+.cnl-pdf-failed{background:#fdf1f0}
 
 /* ---- Performance: the quiz and flashcard report ----------------------------
    The bar is Rapid Revision's, so the title sits where a title sits and the way out

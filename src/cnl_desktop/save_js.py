@@ -2703,6 +2703,7 @@ function cnlTagCards() {
 const CNL_HOME_LANDING = 'landing';
 const CNL_HOME_DEEP = 'deep';
 const CNL_HOME_RAPID = 'rapid';
+const CNL_HOME_PDF = 'pdf';
 const CNL_HOME_PERFORMANCE = 'performance';
 
 // What the header says while each home state is showing. setAppView writes
@@ -2713,6 +2714,7 @@ const CNL_HOME_BREADCRUMB = {
   landing: 'Library',
   deep: 'Deep Dive',
   rapid: 'Snapshots',
+  pdf: 'PDFs',
   performance: 'Performance'
 };
 
@@ -2745,6 +2747,7 @@ function cnlSetHomeMode(mode) {
   // chosen, so each one has to say whether it is the current mode.
   [[cnl$('#cnlHomeDeepDive'), CNL_HOME_DEEP],
    [cnl$('#cnlHomeRapidRevision'), CNL_HOME_RAPID],
+   [cnl$('#cnlHomePdfs'), CNL_HOME_PDF],
    [cnl$('#cnlHomePerformance'), CNL_HOME_PERFORMANCE]].forEach(pair => {
     if (pair[0]) pair[0].classList.toggle('cnl-active', mode === pair[1]);
   });
@@ -2756,6 +2759,11 @@ function cnlSetHomeMode(mode) {
   cnlPaintHomeBreadcrumb();
 
   if (mode === CNL_HOME_RAPID) cnlRapidRender();
+  // Leaving the mode tears the page column down. It holds a decoded bitmap per
+  // page, and a long PDF left mounted behind another tab is tens of megabytes of
+  // images nobody is looking at.
+  if (mode !== CNL_HOME_PDF) cnlPdfLeave();
+  if (mode === CNL_HOME_PDF) cnlPdfRender();
   if (mode === CNL_HOME_PERFORMANCE) {
     // Paint first, then fetch. This is the tab a user opens straight after finishing
     // a quiz, so it has to show the attempt they just made rather than whatever the
@@ -2849,6 +2857,7 @@ function cnlInstallHomeLanding() {
     cnlHomeModeCard('cnlHomeBack', 'HOME', 'Back to the home screen'),
     cnlHomeModeCard('cnlHomeDeepDive', 'DEEP DIVE', 'Long form notes, flashcards and quiz'),
     cnlHomeModeCard('cnlHomeRapidRevision', 'SNAPSHOTS', 'Concise notes'),
+    cnlHomeModeCard('cnlHomePdfs', 'PDFS', 'Books and papers, read in the app'),
     cnlHomeModeCard('cnlHomePerformance', 'PERFORMANCE', 'How your quizzes and flashcards are going')
   );
 
@@ -3515,15 +3524,503 @@ function cnlInstallCredit() {
 
 let cnlHomeInstalled = false;
 
+/* ---------- PDFs: the shelf and the reader ---------------------------------
+
+   Two screens behind one home mode. The shelf lists what is in data/PDFs, and
+   opening a row swaps the same panel over to the reader, because the two are
+   never wanted at once and a second panel would be a second thing to keep hidden.
+
+   Pages are images the server draws, not a PDF engine running in the page. The
+   app already has MuPDF on the Python side for the phone's sake, and asking it for
+   a PNG per page costs one request each and renders identically to what an export
+   would produce - whereas shipping a JS renderer would mean a second engine that
+   has to be kept agreeing with the first about what a page looks like. */
+
+// What a page is drawn at, as a multiple of the column's own width. The column is
+// the width of the panel, so 1 is "fits the window" and the rungs above it are the
+// zoom. Held as a multiplier rather than a percentage of the paper's real size
+// because the paper's real size is not something the reader can see.
+const CNL_PDF_ZOOMS = [1, 1.25, 1.5, 2, 3];
+
+// Pages either side of the viewport that are drawn before they are scrolled to.
+// One screen's worth: enough that an ordinary scroll never waits, and little
+// enough that opening a 900-page book does not fetch 900 images.
+const CNL_PDF_MARGIN = '150% 0px';
+
+// Until a page has been drawn once, its placeholder is sized at A4. Every page of
+// a book is the same shape as its neighbours, so the first page's real aspect is
+// used for the rest as soon as it is known and the column stops shifting.
+const CNL_PDF_A4 = 1.414;
+
+// The column is never asked for more pixels than this however far it is zoomed.
+// The server refuses a width outside its own range, and a wide monitor at 3x would
+// otherwise ask for one and get an error instead of a page.
+const CNL_PDF_MAX_WIDTH = 4000;
+
+const cnlPdfState = {
+  shelf: [],          // every row from /api/paper
+  fetchedAt: 0,
+  doc: null,          // the open PDF's row, or null on the shelf
+  pages: 0,
+  aspect: CNL_PDF_A4,
+  zoom: 0,            // an index into CNL_PDF_ZOOMS
+  outline: null,
+  observer: null,
+  slots: []
+};
+
+function cnlPdfPath(row) {
+  return row && (row.path || row.file) ? String(row.path || row.file) : '';
+}
+
+/* The panel, built once and then swapped between its two screens. */
+function cnlInstallPdfShelf() {
+  const home = cnl$('#homeScreen');
+  if (!home || cnl$('#cnlPdfShelf')) return;
+
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.id = 'cnlPdfBack';
+  back.className = 'icon-btn';
+  back.textContent = '\u2190';
+  back.title = 'Back';
+
+  const path = document.createElement('div');
+  path.id = 'cnlPdfPath';
+  path.className = 'cnl-rapid-path';
+
+  // Only meaningful with a PDF open, so it is hidden on the shelf rather than
+  // sitting there dead. Same for the outline toggle beside it.
+  const zoom = document.createElement('div');
+  zoom.id = 'cnlPdfZoom';
+  zoom.className = 'cnl-pdf-zoom';
+  zoom.hidden = true;
+
+  const out = document.createElement('button');
+  out.type = 'button';
+  out.id = 'cnlPdfOutlineBtn';
+  out.className = 'icon-btn';
+  out.textContent = '\u2630';
+  out.title = 'Contents';
+  out.hidden = true;
+
+  const refresh = document.createElement('button');
+  refresh.type = 'button';
+  refresh.id = 'cnlPdfRefresh';
+  refresh.className = 'icon-btn';
+  refresh.textContent = '\u27f3';
+  refresh.title = 'Look for new PDFs';
+
+  const bar = document.createElement('div');
+  bar.className = 'cnl-rapid-bar';
+  bar.append(back, path, zoom, out, refresh);
+
+  const body = document.createElement('div');
+  body.id = 'cnlPdfBody';
+  body.className = 'cnl-rapid-body';
+
+  const panel = document.createElement('section');
+  panel.id = 'cnlPdfShelf';
+  panel.className = 'cnl-rapid';
+  panel.append(bar, body);
+  home.appendChild(panel);
+
+  back.addEventListener('click', cnlPdfBack);
+  refresh.addEventListener('click', () => {
+    if (cnlPdfState.doc) cnlPdfPaintPages();
+    else cnlPdfFetch(true);
+  });
+  out.addEventListener('click', cnlPdfToggleOutline);
+
+  [['\u2212', -1], ['+', 1]].forEach(pair => {
+    const step = document.createElement('button');
+    step.type = 'button';
+    step.className = 'icon-btn';
+    step.textContent = pair[0];
+    step.title = pair[1] < 0 ? 'Zoom out' : 'Zoom in';
+    step.addEventListener('click', () => cnlPdfStepZoom(pair[1]));
+    zoom.appendChild(step);
+  });
+  const level = document.createElement('span');
+  level.id = 'cnlPdfZoomLevel';
+  level.className = 'cnl-pdf-zoom-level';
+  zoom.insertBefore(level, zoom.children[1] || null);
+}
+
+function cnlPdfBack() {
+  if (cnlPdfState.doc) { cnlPdfLeave(); cnlPdfRender(); return; }
+  cnlSetHomeMode(CNL_HOME_LANDING);
+}
+
+/* Drop the open PDF and everything drawn for it. */
+function cnlPdfLeave() {
+  if (cnlPdfState.observer) {
+    cnlPdfState.observer.disconnect();
+    cnlPdfState.observer = null;
+  }
+  cnlPdfState.slots = [];
+  cnlPdfState.doc = null;
+  cnlPdfState.outline = null;
+
+  const zoom = cnl$('#cnlPdfZoom');
+  const out = cnl$('#cnlPdfOutlineBtn');
+  if (zoom) zoom.hidden = true;
+  if (out) out.hidden = true;
+}
+
+async function cnlPdfFetch(force) {
+  // Thirty seconds, the same window the poster list uses. The shelf changes when
+  // the user drops a file into the folder, which is not something a re-entry to
+  // the tab needs to re-read from disk every time.
+  if (!force && Date.now() - cnlPdfState.fetchedAt < 30000) return;
+  try {
+    const res = await fetch('/api/paper');
+    if (!res.ok) throw new Error('Request failed (' + res.status + ').');
+    const data = await res.json();
+    cnlPdfState.shelf = Array.isArray(data.pdfs) ? data.pdfs : [];
+    cnlPdfState.fetchedAt = Date.now();
+  } catch (error) {
+    cnlToast('Could not read the PDF folder.');
+  }
+  if (!cnlPdfState.doc) cnlPdfRender();
+}
+
+function cnlPdfRender() {
+  const body = cnl$('#cnlPdfBody');
+  if (!body) return;
+  if (cnlPdfState.doc) { cnlPdfOpenRender(); return; }
+
+  const path = cnl$('#cnlPdfPath');
+  if (path) path.textContent = 'PDFs';
+  body.textContent = '';
+
+  if (!cnlPdfState.fetchedAt) {
+    cnlPdfFetch(false);
+    body.appendChild(cnlEmptyPanel('Reading the folder\u2026', 'One moment.'));
+    return;
+  }
+
+  if (!cnlPdfState.shelf.length) {
+    body.appendChild(cnlEmptyPanel(
+      'No PDFs yet',
+      'Drop one into the PDFs folder beside your notes, then press refresh.'));
+    return;
+  }
+
+  // Loose files first and then each folder, which is the order they read in on
+  // disk. Grouped rather than flat so a shelf of two hundred papers filed under a
+  // dozen headings is still something to scan.
+  const groups = new Map();
+  cnlPdfState.shelf.forEach(row => {
+    const key = String(row.folder || '');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  });
+
+  const list = document.createElement('div');
+  list.className = 'cnl-rapid-list';
+
+  Array.from(groups.keys()).sort((a, b) => {
+    if (!a) return -1;
+    if (!b) return 1;
+    return a.toLowerCase().localeCompare(b.toLowerCase());
+  }).forEach(name => {
+    if (name) {
+      const head = document.createElement('div');
+      head.className = 'cnl-pdf-group';
+      head.textContent = name;
+      list.appendChild(head);
+    }
+    groups.get(name).forEach(row => list.appendChild(cnlPdfShelfRow(row)));
+  });
+
+  body.appendChild(list);
+}
+
+function cnlPdfShelfRow(row) {
+  const item = document.createElement('button');
+  item.type = 'button';
+  item.className = 'cnl-rapid-item';
+
+  const name = document.createElement('span');
+  name.className = 'cnl-rapid-item-name';
+  name.textContent = row.name || row.file || 'Untitled';
+
+  const meta = document.createElement('span');
+  meta.className = 'cnl-rapid-item-meta';
+  const bits = [cnlCount(row.pages, 'page')];
+  if (row.addedAt) {
+    const day = cnlDayOf(row.addedAt);
+    if (day) bits.push('added ' + day);
+  }
+  meta.textContent = bits.join('  \u00b7  ');
+
+  item.append(name, meta);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'cnl-rapid-row';
+  wrap.appendChild(item);
+
+  item.addEventListener('click', () => cnlPdfOpen(row));
+  return wrap;
+}
+
+function cnlPdfOpen(row) {
+  cnlPdfState.doc = row;
+  cnlPdfState.pages = Math.max(1, Number(row.pages) || 1);
+  cnlPdfState.aspect = CNL_PDF_A4;
+  cnlPdfState.zoom = 0;
+  cnlPdfState.outline = null;
+  cnlPdfOpenRender();
+  cnlPdfLoadOutline();
+}
+
+function cnlPdfOpenRender() {
+  const body = cnl$('#cnlPdfBody');
+  const path = cnl$('#cnlPdfPath');
+  const row = cnlPdfState.doc;
+  if (!body || !row) return;
+
+  if (path) {
+    path.textContent = ['PDFs', row.folder || null, row.name || row.file]
+      .filter(Boolean).join('  \u203a  ');
+  }
+  const zoom = cnl$('#cnlPdfZoom');
+  if (zoom) zoom.hidden = false;
+
+  body.textContent = '';
+
+  const outline = document.createElement('aside');
+  outline.id = 'cnlPdfOutline';
+  outline.className = 'cnl-pdf-outline';
+  outline.hidden = true;
+
+  const column = document.createElement('div');
+  column.id = 'cnlPdfColumn';
+  column.className = 'cnl-pdf-column';
+
+  const split = document.createElement('div');
+  split.className = 'cnl-pdf-split';
+  split.append(outline, column);
+  body.appendChild(split);
+
+  cnlPdfPaintPages();
+}
+
+/* Build one empty slot per page and let the observer fill them in. */
+function cnlPdfPaintPages() {
+  const column = cnl$('#cnlPdfColumn');
+  if (!column || !cnlPdfState.doc) return;
+
+  if (cnlPdfState.observer) cnlPdfState.observer.disconnect();
+  column.textContent = '';
+  cnlPdfState.slots = [];
+
+  for (let i = 0; i < cnlPdfState.pages; i++) {
+    const slot = document.createElement('div');
+    slot.className = 'cnl-pdf-page';
+    slot.dataset.page = String(i);
+    // Sized before anything is drawn, so the column has its full scroll height from
+    // the start and the scrollbar does not grow under the user as pages arrive.
+    slot.style.paddingTop = (cnlPdfState.aspect * 100) + '%';
+
+    const number = document.createElement('span');
+    number.className = 'cnl-pdf-number';
+    number.textContent = String(i + 1);
+    slot.appendChild(number);
+
+    column.appendChild(slot);
+    cnlPdfState.slots.push(slot);
+  }
+
+  cnlPdfPaintZoom();
+
+  cnlPdfState.observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) cnlPdfDrawPage(entry.target);
+    });
+  }, { root: column, rootMargin: CNL_PDF_MARGIN });
+
+  cnlPdfState.slots.forEach(slot => cnlPdfState.observer.observe(slot));
+}
+
+function cnlPdfWidth() {
+  const column = cnl$('#cnlPdfColumn');
+  const base = column ? column.clientWidth : 0;
+  const zoom = CNL_PDF_ZOOMS[cnlPdfState.zoom] || 1;
+  // devicePixelRatio is not multiplied in here: the server takes a quality scale of
+  // its own and draws at it, which is the same pixels by a route that keeps the
+  // width the page is laid out for honest.
+  return Math.max(200, Math.min(CNL_PDF_MAX_WIDTH, Math.round((base || 760) * zoom)));
+}
+
+async function cnlPdfDrawPage(slot) {
+  if (!slot || slot.dataset.drawn === '1' || !cnlPdfState.doc) return;
+  slot.dataset.drawn = '1';
+
+  const page = Number(slot.dataset.page) || 0;
+  const width = cnlPdfWidth();
+  const url = '/api/pdf/page?' + new URLSearchParams({
+    doc: cnlPdfPath(cnlPdfState.doc),
+    page: String(page),
+    width: String(width),
+    quality: String(Math.min(2, window.devicePixelRatio || 1))
+  });
+
+  const image = new Image();
+  image.className = 'cnl-pdf-image';
+  image.alt = 'Page ' + (page + 1);
+  image.decoding = 'async';
+
+  image.addEventListener('load', () => {
+    // The page's real shape, now that it is known. Applied to every slot that has
+    // not been drawn yet rather than to this one alone: they were all sized at A4,
+    // and correcting them one at a time as they scroll into view is what makes a
+    // column jump under the reader.
+    if (image.naturalWidth > 0) {
+      const aspect = image.naturalHeight / image.naturalWidth;
+      if (Math.abs(aspect - cnlPdfState.aspect) > 0.005) {
+        cnlPdfState.aspect = aspect;
+        cnlPdfState.slots.forEach(other => {
+          if (other.dataset.drawn !== '1') {
+            other.style.paddingTop = (aspect * 100) + '%';
+          }
+        });
+      }
+      slot.style.paddingTop = (aspect * 100) + '%';
+    }
+    slot.classList.add('cnl-on');
+  });
+
+  image.addEventListener('error', () => {
+    // Left undrawn so scrolling back re-asks. A page that failed once is usually a
+    // page the server was busy with, not one that cannot be drawn.
+    slot.dataset.drawn = '';
+    slot.classList.add('cnl-pdf-failed');
+  });
+
+  image.src = url;
+  slot.appendChild(image);
+}
+
+function cnlPdfStepZoom(direction) {
+  const next = cnlPdfState.zoom + direction;
+  if (next < 0 || next >= CNL_PDF_ZOOMS.length) return;
+
+  // Which page is being read, so the same one is still under the eye afterwards.
+  // Kept as a page number rather than a scroll offset: the column's height changes
+  // with the zoom, so the offset would land somewhere else entirely.
+  const column = cnl$('#cnlPdfColumn');
+  const anchor = cnlPdfVisiblePage();
+  cnlPdfState.zoom = next;
+  cnlPdfPaintPages();
+
+  if (column && anchor > 0) {
+    const slot = cnlPdfState.slots[anchor];
+    if (slot) column.scrollTop = slot.offsetTop - column.offsetTop;
+  }
+}
+
+function cnlPdfVisiblePage() {
+  const column = cnl$('#cnlPdfColumn');
+  if (!column) return 0;
+  const top = column.scrollTop;
+  for (let i = 0; i < cnlPdfState.slots.length; i++) {
+    const slot = cnlPdfState.slots[i];
+    if (slot.offsetTop - column.offsetTop + slot.offsetHeight > top) return i;
+  }
+  return 0;
+}
+
+function cnlPdfPaintZoom() {
+  const level = cnl$('#cnlPdfZoomLevel');
+  if (!level) return;
+  const zoom = CNL_PDF_ZOOMS[cnlPdfState.zoom] || 1;
+  level.textContent = Math.round(zoom * 100) + '%';
+}
+
+async function cnlPdfLoadOutline() {
+  const row = cnlPdfState.doc;
+  if (!row) return;
+  try {
+    const res = await fetch('/api/pdf/outline?' + new URLSearchParams({ doc: cnlPdfPath(row) }));
+    if (!res.ok) return;
+    const data = await res.json();
+    cnlPdfState.outline = Array.isArray(data.outline) ? data.outline : [];
+  } catch (error) {
+    cnlPdfState.outline = [];
+  }
+
+  // A book with no bookmarks gets no button rather than a button onto an empty
+  // panel. Re-read here rather than trusted from open time: the fetch is async and
+  // the reader may have gone back to the shelf while it was in flight.
+  const button = cnl$('#cnlPdfOutlineBtn');
+  if (button && cnlPdfState.doc === row) {
+    button.hidden = !(cnlPdfState.outline && cnlPdfState.outline.length);
+  }
+}
+
+function cnlPdfToggleOutline() {
+  const panel = cnl$('#cnlPdfOutline');
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  if (panel.hidden) return;
+
+  panel.textContent = '';
+  const list = document.createElement('div');
+  list.className = 'cnl-pdf-outline-list';
+  (cnlPdfState.outline || []).forEach(entry => cnlPdfOutlineRow(entry, list, 0));
+  panel.appendChild(list);
+}
+
+function cnlPdfOutlineRow(entry, list, depth) {
+  if (!entry) return;
+
+  const row = document.createElement('button');
+  row.type = 'button';
+  row.className = 'cnl-pdf-outline-item';
+  row.style.paddingLeft = (12 + depth * 14) + 'px';
+  row.textContent = entry.title || 'Untitled';
+  row.addEventListener('click', () => cnlPdfGoto(entry.pageIndex));
+  list.appendChild(row);
+
+  // Flattened with an indent rather than drawn as collapsible branches: the panel
+  // is a jump list, and a heading whose children are hidden is one more click
+  // between the reader and the page they wanted.
+  (entry.children || []).forEach(child => cnlPdfOutlineRow(child, list, depth + 1));
+}
+
+function cnlPdfGoto(index) {
+  const column = cnl$('#cnlPdfColumn');
+  const slot = cnlPdfState.slots[Math.max(0, Number(index) || 0)];
+  if (!column || !slot) return;
+  column.scrollTop = slot.offsetTop - column.offsetTop;
+}
+
+// The column is a percentage of the window, so a resized window changes what a
+// page should be drawn at. Only the undrawn slots are re-sized; the drawn ones are
+// left at the width they were fetched at until the reader zooms, because refetching
+// every visible page on every drag frame is a request storm for no visible gain.
+let cnlPdfResizeTimer = null;
+window.addEventListener('resize', () => {
+  if (!cnlPdfState.doc) return;
+  clearTimeout(cnlPdfResizeTimer);
+  cnlPdfResizeTimer = setTimeout(() => {
+    if (cnlPdfState.doc) cnlPdfPaintPages();
+  }, 220);
+});
+
 function cnlInstallHome() {
   if (cnlHomeInstalled) return;
   cnlInstallHomeLanding();
   cnlInstallFsrsPanel();
   cnlInstallRapidRevision();
+  cnlInstallPdfShelf();
   cnlInstallPerformance();
   cnlInstallCredit();
   if (!cnl$('#cnlHomeBack') || !cnl$('#cnlHomeDeepDive') || !cnl$('#cnlHomeRapidRevision')) return;
   if (!cnl$('#cnlHomePerformance') || !cnl$('#cnlPerformance')) return;
+  if (!cnl$('#cnlHomePdfs') || !cnl$('#cnlPdfShelf')) return;
   cnlHomeInstalled = true;
 
   // HOME goes straight to the landing, where the AI controls and the log live.
@@ -3534,6 +4031,12 @@ function cnlInstallHome() {
   cnl$('#cnlHomeRapidRevision').addEventListener('click', () => {
     cnlSetHomeMode(CNL_HOME_RAPID);
     cnlRefreshHomePosters(true);
+  });
+  cnl$('#cnlHomePdfs').addEventListener('click', () => {
+    cnlSetHomeMode(CNL_HOME_PDF);
+    // Forced, because the folder is the user's own: they may have dropped a book
+    // into it since the last look, and the shelf is the only thing that would say so.
+    cnlPdfFetch(true);
   });
   // No fetch here: entering the mode recalculates inside cnlSetHomeMode, which is what
   // makes the summary show a quiz that was finished a moment ago.
