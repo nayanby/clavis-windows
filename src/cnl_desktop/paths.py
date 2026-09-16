@@ -1,24 +1,50 @@
 """Filesystem layout resolution.
 
-The distinction that matters here: bundled read-only assets ship inside the
-PyInstaller payload, while ``data/`` must live next to the .exe so the user can
-see and edit their notes in Explorer.
+Three locations, and deciding which one a thing belongs in is the whole job:
+bundled read-only assets ship inside the PyInstaller payload; ``data/`` lives next
+to the .exe so the user can see and edit their notes in Explorer; and per-machine
+state that must never be synced - the WebView2 profile - lives under
+%LOCALAPPDATA%, because ``data/`` is normally inside OneDrive.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import re
 import sys
 from pathlib import Path
 
 APP_NAME = "Clinical Notes Library"
 BUNDLE_ID = "ClinicalNotesDesktop"
 
-DATA_SUBDIRS = ("files", "study-data", "exports", "app-profile", "trash")
+# Created inside the data tree on startup. Two names are deliberately absent:
+# "app-profile", because the WebView2 profile lives outside the data tree entirely
+# - see _local_root() - and "listen", for the same reason - see listen_dir().
+DATA_SUBDIRS = (
+    "files",
+    "study-data",
+    "Snapshots",
+    "exports",
+    "trash",
+    "PDFs",
+    "Notebooks",
+    "paper",
+    "ink",
+)
 
-# The one subject folder the app may write into. The HTML app hardcodes this same
-# name when it saves an AI-generated note, so the two must not drift apart.
+# The phone exports its snapshots as one JSON file and the user drops it in by
+# hand, so the folder is a shared location rather than a private one: the desktop
+# reads the rows the phone wrote and appends its own to the same file.
+SNAPSHOTS_DIRNAME = "Snapshots"
+SNAPSHOTS_PACK_NAME = "phone_snapshots.json"
+
+# The only two subject folders the app may write into. The HTML app hardcodes these
+# same names when it saves an AI-generated note, so the two sides must not drift
+# apart. My Notes is where a newly generated note goes; AI Notes is the earlier
+# destination and stays writable because live libraries already hold notes there
+# that the app can still rename or delete.
+MY_NOTES_SUBJECT = "My Notes"
 AI_NOTES_SUBJECT = "AI Notes"
 
 log = logging.getLogger(BUNDLE_ID)
@@ -55,15 +81,27 @@ def _probe_writable(candidate: Path) -> bool:
         return False
 
 
-def _fallback_root() -> Path:
+def _local_root() -> Path:
+    """Per-machine state, deliberately kept out of the data tree.
+
+    The data tree normally lives inside OneDrive, which offers no way to exclude a
+    single subfolder from upload and follows junctions through to their target, so
+    the only reliable way to keep WebView2's profile off the cloud is to not put it
+    in the synced folder at all. That matters because the profile holds whatever the
+    page writes to localStorage - an AI API key among it - in plaintext.
+    """
     base = os.environ.get("LOCALAPPDATA")
     if not base:
         base = str(Path.home() / "AppData" / "Local")
-    return Path(base) / BUNDLE_ID / "data"
+    return Path(base) / BUNDLE_ID
+
+
+def _fallback_root() -> Path:
+    return _local_root() / "data"
 
 
 def data_dir() -> Path:
-    """Where notes, study data, exports and the webview profile live.
+    """Where notes, study data, exports, trash and the log live.
 
     Normally ``<app_root>/data``. If that is not writable (the folder was copied
     into Program Files), fall back to %LOCALAPPDATA% and leave a breadcrumb next
@@ -111,16 +149,145 @@ def trash_dir(root: Path | None = None) -> Path:
     return (root or data_dir()) / "trash"
 
 
+def snapshots_dir(root: Path | None = None) -> Path:
+    """The folder shared with the phone's snapshot export."""
+    return (root or data_dir()) / SNAPSHOTS_DIRNAME
+
+
+def snapshots_pack(root: Path | None = None) -> Path:
+    """The one file holding every snapshot, written by both apps.
+
+    Not created on demand here: an absent pack is a library that has no phone
+    rows yet, which is a normal state and not something to paper over with an
+    empty file the user would then see in Explorer.
+    """
+    return snapshots_dir(root) / SNAPSHOTS_PACK_NAME
+
+
+# The phone reduces a folder and a file name to these before joining them into a
+# path, and the desktop has to reduce them the same way or the two apps would file
+# the same note's snapshots under two different names. Kept apart from _safe() in
+# posters.py on purpose: that one is this app's own containment rule and is free to
+# change, while this is a format shared with another program.
+_PATH_UNSAFE = re.compile(r"[\\/:*?\"<>|]")
+
+
+def _component(value: str, fallback: str) -> str:
+    """One path component, reduced to something NTFS will accept.
+
+    The phone reduces a folder by its slashes alone and a file name by the whole
+    set, because every folder it files under is a real directory whose name was
+    already legal. Both halves get the whole set here instead. A real subject
+    folder is a directory on this disk too, so the stricter rule cannot change one
+    and the two apps still agree on where a note's snapshots live - but the doc
+    reference reaches this function straight from the page, and a colon in it would
+    otherwise reach mkdir and raise rather than be filed somewhere harmless.
+
+    Trailing dots and spaces go for the same reason: Windows accepts them in a
+    string and then silently resolves the path to a different name.
+    """
+    cleaned = _PATH_UNSAFE.sub("_", str(value or "")).strip(" .")
+    return cleaned or fallback
+
+
+def folder_key(value: str) -> str:
+    """A subject folder's name as it is written into a snapshot path."""
+    return _component(value, "Library")
+
+
+def file_key(value: str) -> str:
+    """A note's name as it is written into a snapshot path, without its extension."""
+    return _component(value, "Document")
+
+
+def snapshot_file(folder: str, document: str, root: Path | None = None) -> Path:
+    """The one JSON file holding every snapshot of one note.
+
+    A file per note rather than a single pack for the whole library, which is what
+    the phone moved to: the pack is rewritten whole on every save, so one shared
+    file meant a multi-megabyte write each time a heading was summarised, and two
+    notes summarised at once raced for it. Paired with the DOCX by name so a note
+    and its snapshots stay recognisable as a pair in Explorer.
+    """
+    stem = re.sub(r"\.docx$", "", str(document or ""), flags=re.I)
+    return snapshots_dir(root) / folder_key(folder) / f"{file_key(stem)}.json"
+
+
+def ink_dir(root: Path | None = None) -> Path:
+    """Handwriting drawn over a note, a snapshot or a page of paper.
+
+    Inside the data tree, unlike the phone, which keeps ink in the store it loses
+    on uninstall. Ink is the one thing here nothing can regenerate - a summary can
+    be asked for again and audio can be spoken again, but a margin note exists
+    only because someone wrote it - so it belongs with the notes, where whatever
+    backs the data folder up will take it too.
+    """
+    return (root or data_dir()) / "ink"
+
+
+def ink_file(folder: str, document: str, scope: str, root: Path | None = None) -> Path:
+    """The one file holding the ink drawn on one surface of one note.
+
+    Laid out like a snapshot file and for the same reason: paired with the DOCX by
+    name, so a note and everything drawn on it stay recognisable as a pair in
+    Explorer. The scope is part of the file name rather than a folder of its own,
+    because a note has only a handful of surfaces and a folder per note per surface
+    would be mostly empty directories.
+    """
+    stem = re.sub(r"\.docx$", "", str(document or ""), flags=re.I)
+    return ink_dir(root) / folder_key(folder) / f"{file_key(stem)}__{file_key(scope)}.json"
+
+
+def pdfs_dir(root: Path | None = None) -> Path:
+    """Imported PDFs, either loose or grouped into a folder of their own."""
+    return (root or data_dir()) / "PDFs"
+
+
+def notebooks_dir(root: Path | None = None) -> Path:
+    """One folder per notebook, holding its pages and their embedded images."""
+    return (root or data_dir()) / "Notebooks"
+
+
+def paper_dir(root: Path | None = None) -> Path:
+    """The indexes listing what is in PDFs and Notebooks, and in what order."""
+    return (root or data_dir()) / "paper"
+
+
+def listen_dir() -> Path:
+    """Spoken audio, kept out of the data tree for the reason the profile is.
+
+    Machine-local rather than synced because it is regenerable: a note read aloud
+    is tens of megabytes of audio that can be made again from the note itself, and
+    the data tree is normally inside OneDrive. Created on demand so a library that
+    is never listened to never grows the folder.
+    """
+    path = _local_root() / "listen"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def my_notes_dir(root: Path | None = None) -> Path:
+    """Where a newly generated AI note is saved. Created on demand so the first
+    save works on a fresh install."""
+    path = files_dir(root) / MY_NOTES_SUBJECT
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def ai_notes_dir(root: Path | None = None) -> Path:
-    """The only note folder the app writes to. Created on demand so saving an
-    AI-generated note works on a fresh install."""
+    """The earlier destination for generated notes, still writable so notes already
+    saved there can be renamed or deleted. Created on demand."""
     path = files_dir(root) / AI_NOTES_SUBJECT
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
-def profile_dir(root: Path | None = None) -> Path:
-    return (root or data_dir()) / "app-profile"
+def profile_dir() -> Path:
+    """WebView2's user-data folder. Machine-local; _local_root() says why it is not
+    inside the data tree. Created on demand so a first run has somewhere to land."""
+    path = _local_root() / "app-profile"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def port_file(root: Path | None = None) -> Path:
@@ -134,8 +301,13 @@ def setup_logging(root: Path | None = None) -> Path:
     In a --windowed build sys.stdout and sys.stderr are None, so any handler
     that writes to a stream - including logging's default lastResort - raises
     on emit. A FileHandler is the only safe sink.
+
+    The log stays in the data tree even though the profile left it: it holds no
+    secrets, it is the thing a user sends when something goes wrong, and keying it
+    to ``root`` means a --data-dir test run cannot write into the log of the copy
+    the user actually runs.
     """
-    path = profile_dir(root) / "cnl-desktop.log"
+    path = (root or data_dir()) / "cnl-desktop.log"
     path.parent.mkdir(parents=True, exist_ok=True)
 
     root_logger = logging.getLogger()

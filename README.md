@@ -5,6 +5,18 @@ export, plus the five desktop edits listed under *Rebuilding*). Double-click the
 exe; it scans the `data\files` folder on every launch and re-reads every `.docx`
 when you open it.
 
+**One naming note, because it runs through the whole of this file.** The app calls
+a saved summary a **Snapshot**, which is what the phone app calls it too. The code
+does not: every identifier, CSS class, route and filename still says `poster`
+(`aiPosterTopBtn`, `.ai-poster-page`, `/api/poster`, `*.poster.json`), on the same
+deliberate split the phone app makes. So the rule this file follows is that
+anything you click or read on screen — a button, a label, a tab, a dialog, a
+breadcrumb — says *Snapshot*, and anything you would find in the source says
+*poster*. That is why the layout, type-scale and export-geometry sections further
+down still talk about "the poster": nearly every sentence in them names the sheet's
+own CSS, and calling the sheet a snapshot while quoting `.ai-poster-page` beside it
+would make the two harder to line up, not easier.
+
 ## Run it
 
 Copy the whole folder anywhere (USB stick included) and run
@@ -18,11 +30,14 @@ Clinical Notes Library\
 └── data\
     ├── files\                 YOUR NOTES — one subfolder per subject, *.docx
     │   ├── Cardiology\Heart Failure.docx
-    │   └── AI Notes\          the one folder the app writes to
-    ├── study-data\            generated: AI posters, flashcards, reading progress
+    │   ├── My Notes\          generated: AI notes you saved from the reader
+    │   └── AI Notes\          the earlier save destination, still writable
+    ├── study-data\            generated: flashcards, quiz results, activity logs,
+    │                          reading progress, reader settings
+    ├── Snapshots\             shared with the phone app: phone_snapshots.json
     ├── exports\               generated: backup ZIPs, formatted DOCX, standalone HTML
-    ├── trash\                 generated: notes you deleted in the app (recoverable)
-    └── app-profile\           generated: WebView2 profile + localStorage (AI keys, settings)
+    ├── trash\                 generated: notes and snapshot rows you deleted
+    └── cnl-desktop.log        generated: diagnostics
 ```
 
 - **Adding notes:** drop `.docx` files into `data\files\<Subject>\` (subfolder name
@@ -33,40 +48,58 @@ Clinical Notes Library\
   renamed or deleted files.
 - **Exports:** the in-app export buttons (library backup ZIP, formatted DOCX)
   save into `data\exports` (Save dialog opens there with the filename prefilled).
-- **Reset everything:** delete `data\app-profile` (loses saved AI keys, quiz
-  settings and flashcard index — notes and study-data are untouched).
-- **Diagnostics:** `data\app-profile\cnl-desktop.log`.
+- **Snapshots:** `data\Snapshots\phone_snapshots.json` is the phone app's export —
+  you put it there by hand, through its share sheet. The desktop app reads it and
+  writes into the same file, so a summary you make or rename here becomes a row the
+  phone will find. Deleting one moves a copy of its row into `data\trash`, since
+  taking a row out of a several-megabyte file leaves nothing in Explorer to
+  recover from. **The one caveat:** replacing the file with a newer phone export
+  replaces it whole, and drops whatever the desktop had saved since. Rows whose
+  note is not in `data\files` are simply not listed.
+- **Reset everything:** delete `%LOCALAPPDATA%\ClinicalNotesDesktop\app-profile`
+  (loses saved AI keys, quiz settings and flashcard index — notes and study-data
+  are untouched). The WebView2 profile lives there rather than in `data\` so that a
+  `data\` folder inside OneDrive never syncs it: the profile holds whatever the app
+  writes to `localStorage`, an AI key included, in plaintext, and OneDrive offers no
+  way to exclude a single subfolder from upload.
+- **Diagnostics:** `data\cnl-desktop.log`.
 
 ## What the app can change
 
-`data\files` is read-only **except for the `AI Notes` subfolder**. Your own
-subject folders are managed in Explorer, never by the app.
+`data\files` is read-only **except for the `My Notes` and `AI Notes` subfolders**.
+Your own subject folders are managed in Explorer, never by the app.
 
 | Where | What you can do |
 |---|---|
-| `AI Notes` folder card | delete every note in it (moves them to `data\trash`; the folder itself stays) |
-| `AI Notes` note cards | rename (renames the real `.docx`) or delete (moves it to `data\trash`) |
-| any note, reader view | ⋯ menu → the snapshot icon (PNG), **Word document (.docx)** or **PDF (.pdf)** into `data\exports` |
-| AI poster | **Save as PDF**, then an icon-only button that saves a PNG, into `data\exports` |
+| `My Notes` / `AI Notes` folder card | delete every note in it (moves them to `data\trash`; the folder itself stays) |
+| `My Notes` / `AI Notes` note cards | rename (renames the real `.docx`) or delete (moves it to `data\trash`) |
+| any note, reader view | ⋯ menu → the image icon (PNG), **Word document (.docx)** or **PDF (.pdf)** into `data\exports` |
+| Snapshot | **Save as PDF**, then an icon-only button that saves a PNG, into `data\exports` |
+| `data\Snapshots\phone_snapshots.json` | save, rename and delete a summary — the file the phone app exports, written back into |
 
-- Rename/delete buttons appear **only on `AI Notes` cards**, and only while the
-  pointer is over the card or one of them holds keyboard focus. Cards in other
-  subjects show no controls at all.
+- Rename/delete buttons appear **only on cards in those two folders**, and only
+  while the pointer is over the card or one of them holds keyboard focus. Cards in
+  other subjects show no controls at all.
 - Both PNG exports are **icon-only** — a small picture glyph with no words on it,
-  26 × 23 px on the poster's toolbar and a 31 px row in the reader's menu. The row
-  is 8 px of padding around a 15 px icon, against the 31.6 px the labelled rows
-  beside it make, so dropping the label does not move the menu's height; it is as
-  wide as the menu, which starts at 202 px inside its own 5 px of padding and grows
-  with the longest label in it. Their names survive as the tooltip and the
-  accessible label: *Save as image (.png)* on the poster's button, *Snapshot
-  (.png)* on the menu row, whose tooltip goes further and explains that picking a
-  heading in the outline first narrows the note to that one section. Neither can
-  report progress by rewriting its own label, which an icon-only button has none
-  of, so a toast carries the result instead.
-- The reader's top bar no longer shows the **Gemini** button or the AI note's
-  **Save DOCX** button. API keys and the provider choice are still set from the
-  home screen's AI settings panel; an AI-generated note now lives only in the
-  current session and is not written to disk.
+  26 × 23 px on the snapshot page's toolbar and a 31 px row in the reader's menu.
+  The row is 8 px of padding around a 15 px icon, against the 31.6 px the labelled
+  rows beside it make, so dropping the label does not move the menu's height; it is
+  as wide as the menu, which starts at 202 px inside its own 5 px of padding and
+  grows with the longest label in it. Their names survive as the tooltip and the
+  accessible label: *Save as image (.png)* on the snapshot page's button,
+  *Image (.png)* on the menu row, whose tooltip goes further and explains that
+  picking a heading in the outline first narrows the note to that one section.
+  The menu row used to read *Snapshot (.png)*, and gave that word up when the AI
+  summary took it: this row saves a picture of whatever is on screen, which is not
+  a summary of anything, so both PNG buttons now say *image* and only the one that
+  means it says *snapshot*.
+  Neither can report progress by rewriting its own label, which an icon-only button
+  has none of, so a toast carries the result instead.
+- The reader's top bar no longer shows the **Gemini** button; API keys and the
+  provider choice are still set from the home screen's AI settings panel. A
+  generated note opens in the reader and stays in the session until you press
+  **Save in My Notes**, which appears on that bar only while one is open and
+  writes it into `data\files\My Notes`.
 - Deletes go to `data\trash` with a timestamp prefix
   (`20260910-001530__My Note.docx`) so two notes with the same name both survive.
   Restore by moving the file back in Explorer. Nothing is ever permanently
@@ -74,7 +107,7 @@ subject folders are managed in Explorer, never by the app.
 - A saved note that would collide with an existing name becomes `Name (2).docx`
   rather than overwriting anything.
 
-## Home tab: Deep Dive, Rapid Revision and Performance
+## Home tab: Deep Dive, Snapshots and Performance
 
 The home tab opens on *How do you want to study?* and a choice between three ways
 of studying. Directly under the three options sit **Create with AI**,
@@ -84,21 +117,22 @@ of studying. Directly under the three options sit **Create with AI**,
 | Option | What it opens |
 |---|---|
 | **DEEP DIVE** | the library as before — long form notes, flashcards and quiz |
-| **RAPID REVISION** | every poster you have saved, as concise notes |
+| **SNAPSHOTS** | every summary you have saved — here or on the phone — as concise notes |
 | **PERFORMANCE** | a report on your quizzes and flashcards — see *Performance* below |
 
 - Once a mode is chosen the three options stay on screen as a compact switcher, four
   columns across, and a fourth button, **HOME**, joins them. It returns to the home
   screen above, which is the only place the AI controls, the two logs and today's
   counters appear — every mode hides all of them, along with the question and the
-  switcher's own subtitles, so each has the window to itself. Rapid Revision's own ←
-  arrow is not the same thing: it steps out of a poster, then a chapter, then a
-  subject, and only then leaves the mode.
+  switcher's own subtitles, so each has the window to itself. The Snapshots mode's
+  own ← arrow is not the same thing: it steps out of a chapter, then a subject, and
+  only then leaves the mode. A snapshot is not one of those steps, because picking
+  one opens its note in the reader and leaves this mode behind.
 - **AI Settings** is therefore two clicks away from any mode — **HOME**, then the
   button — and never more than two. That matters because the reader's own keys
   button was removed, so the home screen is the only way in to the API keys and the
   provider choice.
-- Two colour families, and only two: **Deep Dive is blue and Rapid Revision is red**,
+- Two colour families, and only two: **Deep Dive is blue and Snapshots is red**,
   so a card says which half of the library it belongs to before its label has been
   read. The chooser on the landing is washed the same way, and the colour then
   carries into everything that mode opens. **HOME stays white** — it is the way out
@@ -107,34 +141,44 @@ of studying. Directly under the three options sit **Create with AI**,
   hexes, so they follow `--cnl-mist` and `--cnl-coral` if those are ever retuned:
   20 % at rest and 34 % on hover or on the pill that marks where you are, which is
   the step the app already takes between a card and its highlight. PERFORMANCE
-  carries neither wash: the two rules name Deep Dive's and Rapid Revision's own
-  surfaces, and nothing in the report is one of them.
+  carries neither wash: the two rules name Deep Dive's own surface and the
+  Snapshots mode's own, and nothing in the report is either of them.
 - **Flashcard Settings** is the one button of the three that is built rather than
   moved. The app has no home-screen flashcard button to reparent, and its own gear
   sits inside the AI drawer where only flashcard mode can reach it, which is where
   the scheduler's five settings were stranded. See *Flashcard settings* below.
 - **Read today** and **Reviewed today** count headings, because that is the
   granularity the activity log records: a heading read at all today, and a
-  heading reviewed today by poster, quiz or flashcards.
+  heading reviewed today by snapshot, quiz or flashcards.
 - Deep Dive keeps exactly one line from the app's original home action row —
-  `Loaded 117 DOCX notes from the files folder.` — which reports what the
-  library scan found. Every button in that row has either moved to the home
-  screen above or is a hidden browser-only control.
-- Rapid Revision lists subject folders, then the chapter inside each (the note
-  the posters came from), then that chapter's posters in the order their
-  headings appear in the note. A whole-document poster has no heading and lists
-  first, as the chapter's overview. Picking a poster opens its note and shows
-  the poster exactly as it was saved.
-- A folder only appears once a poster exists in it; subjects and chapters with
-  no saved posters stay out of the tree while still counting towards the two
+  `Loaded 115 DOCX notes from the files folder.` — which reports what the library
+  scan found on that launch, so the number moves as notes are added or removed.
+  Every button in that row has either moved to the home screen above or is a
+  hidden browser-only control.
+- Snapshots lists subject folders, then the chapter inside each (the note the
+  snapshots came from), then that chapter's snapshots in the order their
+  headings appear in the note. A whole-document snapshot has no heading and lists
+  first, as the chapter's overview. Picking a snapshot opens its note and shows
+  it exactly as it was saved.
+- A folder only appears once a snapshot exists in it; subjects and chapters with
+  no saved snapshots stay out of the tree while still counting towards the two
   counters above.
-- The first poster generated for a section saves itself. A regenerated one does
+- The first snapshot generated for a section saves itself. A regenerated one does
   not: the copy on disk stays until you press **Save**, so an accidental
-  regeneration cannot replace a poster you liked.
-- Posters live in `data\study-data\<subject>\<note>\*.poster.json`. Flashcard
-  decks, quiz results and activity logs share that folder and that same suffix,
-  and are told apart by the scope in their filename; none of the three is listed
-  as a poster.
+  regeneration cannot replace a snapshot you liked.
+- Snapshots live in `data\Snapshots\phone_snapshots.json`, the one file the phone's
+  export drops in, rather than one file each under the note. Most of the rows there
+  were written on the phone and the desktop reads them where they are; a snapshot
+  the desktop saves, renames or deletes is written back into that same file, and a
+  delete also copies the row into `data\trash` so it can be pasted back in. Rows
+  are matched to a note on the file name and the heading's scope key, never on
+  `documentKey` — the two apps hash different extracts of the same DOCX and do not
+  agree. See the *Snapshots* bullet under **Run it** for what replacing that file
+  with a newer phone export costs you.
+- Flashcard decks, quiz results and activity logs are the other three things on
+  `POST /api/poster`, and they did not move: they stay in
+  `data\study-data\<subject>\<note>\*.poster.json` and are told apart by the scope
+  in their filename. None of the three is listed as a snapshot.
 - The credit at the foot of the screen — a plum *NERD BEHIND THIS* caption over a
   navy signature, *Nerd behind this: Dr Nayan Yadav* — is supplied artwork,
   vendored at `/vendor/nerd-behind-this.svg` and served as an `<img>` rather than
@@ -160,8 +204,22 @@ Three groups, left to right:
   cluster, because it is centred on the bar absolutely and has to be out of both
   flows to do that.
 - **Right** — the app's reader toolbar, in this order: **Mark as read** with its
-  *Last read* line, Poster, Flashcards, Quiz, a ▣ that appears only when the open
-  heading has a saved poster, the ⋯ save menu, and the **☰ Contents** toggle last.
+  *Last read* line, Snapshot, Flashcards, Quiz, a ▣ that appears only when the open
+  heading has a saved snapshot, the ⋯ save menu, and the **☰ Contents** toggle last.
+
+**Snapshot is the way back into a snapshot, not the way into the generator.** It
+opens the one saved for the heading being read, and only opens the AI dialog when
+that heading has none — which is the common case, since the rows in the pack were
+made on the phone and not here. It resolves the heading from the navigation
+index (`cnlReadingScopeDescriptor()`) rather than from the dialog's scope select,
+because that select is only populated once the dialog has been opened, and the
+button has to work before then. A lookup that fails is treated as "there is none"
+and falls through silently, so a transient error cannot strand the button.
+
+The ▣ beside it is now the narrower of the two: same click, same heading, but it
+appears only once a lookup has already found a saved snapshot, and it alerts rather
+than falling through when there is none. It is left in place because removing a
+button that still does what it says is not part of this change.
 
 The ☰ toggle used to sit at the far left next to Back and Home. It has moved to the
 right-hand *end* rather than the right-hand start — it is appended after everything
@@ -179,28 +237,37 @@ button there would cover the ☰ toggle and take its clicks. The swap happens ab
 ## Reading view
 
 There is one layout. The Compact / Relaxed choice is gone: the reader shows the
-Relaxed spec to every note, and the **Aa** menu no longer offers a mode. What is
-left of that menu is a face and three scales — see *Type and spacing controls*
-below. `.cnl-view-relaxed` survives in the stylesheet as the scope every rule keys
+Relaxed spec to every note, and the **Aa** menu no longer offers a mode. What that
+menu holds is the face and three step pairs — see *Type and spacing* below.
+`.cnl-view-relaxed` survives in the stylesheet as the scope every rule keys
 off, but it is now always on and no longer means *as opposed to Compact*.
 
 | | |
 |---|---|
 | **Font** | *Averia Serif Libre* or *Inter*, one choice remembered for the reader, which opens in Averia. Tables stay in Averia at 9 pt whichever face the body uses. |
 | **Page** | 650 px of text inside a 710 px sheet — `width:min(calc(100% - 60px),710px)` with `max-width:710px` — so the note shrinks with the window instead of overflowing it. |
-| **Type** | 10 pt body at 1.55 line-height, larger headings, tighter paragraph spacing, three bullet indent levels. |
+| **Type** | 10 pt body at 1.55 line-height as designed, larger headings, tighter paragraph spacing, three bullet indent levels. The three scales move every one of those — see *Type and spacing* below. |
 
-Every choice you make — font, text size, line spacing, paragraph spacing and the
-three poster bars — is written to `data\study-data\reader-prefs.json` and read back
-at launch, so what you pick is next launch's default rather than a session-only
-setting. The app serves itself on a fresh loopback port each time, which is why the
-durable copy is a file: the browser storage the page also writes starts empty on
-every launch and cannot carry a preference across. The menu stays open while you
-pick, so you can compare settings against the note in front of you; Escape or a
-click elsewhere closes it.
+Every choice you make — the face, the three scales, and the five numbers on the
+flashcard panel — is written to `data\study-data\reader-prefs.json` and read back at
+launch, so what you pick is next launch's default rather than a session-only setting.
+A file written by a build that still had the poster's menu carries those three keys
+too; nothing reads them and the next save drops them. The reader's own three are read
+again, but only off their five-rung ladders: a value the old long ladders could hold
+— a text size of 110 %, say — is ignored rather than clamped, so the default shows
+until the next save writes over it. The app serves itself on a fresh loopback port
+each time, which is why the durable copy is a file: the browser storage the page also
+writes starts empty on every launch and cannot carry a preference across. The menu
+stays open while you pick, so you can compare a face against the note in front of you
+or watch it move one step at a time; Escape or a click elsewhere closes it.
 
 The first row of *every* table is treated as the header: `#6F3D5D` behind white bold
-text, with the body rows keeping the app's own white / `#E7E1E4` banding. Nothing
+text, with the body rows keeping the app's own `#E7E6F0` / white banding. That runs
+**lavender first**, not white first as the stylesheet's own comment claims:
+`renderTable` builds no `<tbody>`, so the app's `tbody tr:nth-child(...)` striping
+never matches, and the `tr:nth-child(2n)` fallback written for the `<colgroup>` offset
+paints row one white — under the plum. `#E7E1E4` appears in the spec's header-*off*
+banding and nowhere on screen, because nothing is ever marked header-off. Nothing
 inspects the note to decide otherwise. Word's `w:tblHeader` mark is missing from
 most of this library's tables — the pituitary note bolds the row through a paragraph
 style instead — and a rendered-bold test that tried to guess which first rows were
@@ -234,25 +301,28 @@ rather than added to it, and a table whose columns you have dragged to a saved w
 does not grow. A table with no saved widths does grow, by 6 px per column against
 the app's own 3 px, but tables are capped at `max-width:100%` of the page, so the
 growth stops at the margin and the columns give the room back instead of running off
-the edge. A table's margin is also the one spacing the **Paragraph spacing** control
-deliberately does not reach: that control rewrites `.doc-block` padding, and a table
-is not one.
+the edge. A table's margin is also the one spacing the paragraph scale deliberately
+does not reach: `--cnl-para-scale` rewrites `.doc-block` padding, and a table is not
+one.
 
-The page colour is not a setting. The sheet a note sits on is tinted **#EDF2F9**,
-from `--cnl-sheet` in `html_transform.py`. That token was split out of a single
-`--cnl-page:#FCFCFC` that had painted four surfaces at once; the flashcard front,
+The page colour is not a setting. The sheet a note sits on is **#FBFBFB**, from
+`--cnl-sheet` in `html_transform.py`. That token was split out of a single
+`--cnl-page:#FCFCFC` that had painted four surfaces at once, and the two stay split
+even though the values now sit one step apart — merging them would make the note
+sheet and the study surfaces move together from then on. The flashcard front,
 the quiz options and the modal dialogs keep the near-white value on `--cnl-page` of
 their own, because the ask was for the note's page and not for every surface in the
-app. The tint is **screen only**: `cnlNoteTarget()` in `save_js.py` forces
+app. The colour is **screen only**: `cnlNoteTarget()` in `save_js.py` forces
 `background:#fff` on `html`, `body` and `.paper` for every note PDF and PNG, so a
 printed note stays white whatever the sheet looks like on screen. Poster exports are
 deliberately the opposite — `cnlPosterTarget()` sets `print-color-adjust:exact`,
-so a poster's own tints, the section banding included, do carry into its PDF and
-PNG.
+so a poster's own tints, the section banding and the table grid and striping
+included, do carry into its PDF and PNG.
 
 The gap under a heading is tightened. When a **BoldSide 1, 2 or 3** paragraph
 directly follows an **H1**, an **H2** or a higher BoldSide, the space between the
-two is a fixed **12 px** instead of the sum of both blocks' own padding, so a
+two is a fixed **12 px** — **8.4 px** as it renders, the paragraph scale reaching it
+like every other block gap — instead of the sum of both blocks' own padding, so a
 heading and the bold line it introduces read as one unit. Two blocks of the **same
 level** tighten the same way — H1 under H1, H2 under H2, H3 under H3, H4 under H4,
 and each BoldSide level under itself — so a run of consecutive bold lines no longer
@@ -264,86 +334,240 @@ left alone and keep the spec's normal spacing, as does every other neighbour. A
 table between the two breaks the pair. Blank imported paragraphs are stepped over,
 so a heading with an empty line under it still tightens the bold line below it.
 
-The 12 px is `calc(12px * var(--cnl-para-scale,1))`, and so is the predecessor
-padding each rule subtracts from it, which means **Paragraph spacing** moves these
-gaps as well. Both halves have to scale together: scaling the gap alone would
-subtract an unscaled 0.75 em from a scaled predecessor, a different total at every
-step, and scaling the subtraction alone would pin these pairs at 12 px while
-everything around them grew. They are the commonest spacing in the library —
-boldside runs outnumber repeated headings by hundreds to single digits — so a
-paragraph-spacing control that skipped them would look as though it did nothing.
+The 12 px is `calc(12px * var(--cnl-para-scale,1))` — 8.4 px at the default 70 % —
+and so is the predecessor padding each rule subtracts from it, which means the
+paragraph scale moves these gaps as well. Both halves have to scale together: scaling
+the gap alone would subtract an unscaled 0.75 em from a scaled predecessor, a
+different total at every step, and scaling the subtraction alone would pin these pairs
+at the full 12 px while everything around them closed up. They are the commonest
+spacing in the library — boldside runs outnumber repeated headings by hundreds to
+single digits — so a scale that skipped them would barely have moved anything.
 
-## Type and spacing controls
+## Type and spacing
 
-Two menus, one system. Both are an **Aa** button that opens a list of groups, both
-write to `data\study-data\reader-prefs.json`, and both are restored at launch. The
-poster's three controls used to be range sliders speaking a point size from 8 to 14
-and two unitless ratios; they now speak the same percentages the reader has always
-spoken, so a number means the same thing on a poster as it does in a note.
+The reader has three controls and the poster has none. **Text size**, **Line
+spacing** and **Paragraph spacing** are back in the reader's **Aa** menu, not as the
+long ladders they were but as a −/+ pair around the value, two rungs either side of
+the default: text **92 – 112 %** in 5 % steps, line **75 – 115 %** and paragraph
+**50 – 90 %** in 10 % steps. The defaults are unchanged — the reader still opens at
+**102 / 95 / 70** — so the ladder is centred on the numbers the app was being read at
+when the menus came out, and a reader nobody has touched looks exactly as it did.
+The poster's own three stay baked at **103 / 90 / 120**. The two were never set
+alike, and each surface keeping its own numbers is what keeps both looking the way
+they did; one set of three for the whole app would have changed the poster.
 
-Two ladders, shared by both menus:
+A step ends rather than wraps or clamps: the button that has no rung left to offer is
+disabled, so the furthest any scale can move from its default is two clicks and there
+is no way to reach a number the ladder does not have. One step constant and one rung
+count build all three ladders, and the post route rebuilds the same three from the
+same defaults, steps and rung count, so a value the client can offer is always a
+value the server will store and the two cannot drift apart. Off-ladder is dropped
+rather than corrected, which is what keeps a stored number nobody can reach any
+more from being quietly nudged onto a rung it was never picked from. That bites once
+here: widening the text step to 5 % retired **100, 101, 103 and 104**, so a reader
+that had been set to any of them reopens at the **102 %** default.
 
-| | |
-|---|---|
-| **Text** | 99 / 100 / 101 / 102 / 103 / 104 / 105 %. One percent steps, deliberately narrow and deliberately asymmetric — five up, one down — because text size is the one setting worth a small nudge to fit one more line on the screen. |
-| **Spacing** | 70 / 80 / 90 / 95 / 100 / 105 / 110 / 115 / 120 %. The coarser 5 % run line height is perceived in, plus the 70 and 80 the reader was missing, which is where a dense note starts to fit without the type having to shrink for it. |
+What a row shows between its two buttons is the rung it sits on counted from the
+default — **0**, **+1**, **−2** — and not the percentage underneath it. The three
+scales step by different amounts, so a bare percentage would mean a different
+distance on each row, while "+1" means one click up on all three.
 
-**Reader** — the **Aa** button centred on the reader's top bar, four groups:
+The **Aa** itself offers the face — *Averia Serif Libre* or *Inter* — above those
+three rows, and its tooltip recites all four: the face, then the three percentages.
+Since the rows gave theirs up, that tooltip is the only place the absolute numbers
+are still readable on screen.
 
-| | |
-|---|---|
-| **Font** | *Averia Serif Libre* or *Inter*. One choice for the reader, not one per mode. |
-| **Text size** | the text ladder, applied to the note's own sizes. |
-| **Line spacing** | the spacing ladder, applied to line height. |
-| **Paragraph spacing** | the spacing ladder, applied to the gap *between* blocks. |
+The poster's **Aa** is still gone: its three scales were all it held, so there was no
+button left to keep. One installer builds what remains, `cnlInstallPickMenu`, which
+renders a group as a ladder of radio rows or, when the group declares a step, as the
+single −/+ row instead.
 
-Resting the pointer on the button shows all four as a tooltip —
-`Averia Serif Libre · text 102%, lines 95%, paragraphs 70%` — so the settings are
-readable without opening the menu. The menu stays open while you pick.
+The numbers stay percentages of a design rather than being multiplied out into the
+stylesheets. Both apply paths already read them, every token they feed is a ratio in
+which 1 is that design, and both export paths carry them — a note PDF states
+`--cnl-para-scale` again in its own wrapper CSS, and a poster PDF takes all three of
+its tokens inline on the page. Folding them in would have meant restating every
+declared size as a new number to reach the same pixels by a longer route, and would
+have left the two exports with nothing to read.
 
-100 % means *the note as authored* rather than a frozen snapshot: the pass keeps
-each element's own inline declaration and puts it back, so a size the app wrote in
-pt still follows whatever is underneath it. Tables are skipped whole — the ask was
-for the text, not the tables — which is why no setting on this menu can disturb the
-9 pt above.
+### What the reader's default 102 / 95 / 70 produces
 
-**Paragraph spacing** moves inter-block air and nothing else. It rewrites the
+Text size is a pass and not a stylesheet: it measures each element's own computed
+size and writes back that size times **1.02**, inline and `!important`, rounded to
+two decimals. Because it multiplies rather than replaces, a size the app wrote in pt
+per document still follows whatever is underneath it.
+
+| | designed | as it renders |
+|---|---|---|
+| body, list text and list markers | 10 pt / 13.33 px | **10.2 pt / 13.60 px** |
+| H1 | 15.45 pt / 20.60 px | **15.76 pt / 21.01 px** |
+| H2 and H3, one rule | 13.5 pt / 18.00 px | **13.77 pt / 18.36 px** |
+| H4 and BoldSide 1, one rule | 11.5 pt / 15.33 px | **11.73 pt / 15.64 px** |
+| BoldSide 2 and BoldSide 3, one rule | 10.5 pt / 14.00 px | **10.71 pt / 14.28 px** |
+| tables | 9 pt / 12.00 px | **9 pt / 12.00 px — untouched** |
+
+Five declarations cover the eight names, because the spec pairs them: H2 and H3 are
+one rule, H4 and BoldSide 1 another, BoldSide 2 and BoldSide 3 a third. Every px
+figure here and in the two tables below was read off the built artifact with a real
+note open, not derived from the percentages.
+
+Tables are the exception, and it predates the controls: `CNL_TYPE_SKIP` is
+`table,.cnl-col-grip,.cnl-img-grip` and the pass tests it with `closest`, so a table
+and everything inside it is left alone. The pass was built for the text and not the
+tables, which is why that 9 pt is the one size on the page no percentage has ever
+reached.
+
+Line spacing multiplies the unitless ratio by **0.95**, rounded to three decimals, and
+writes it back unitless so it stays a ratio and keeps tracking the scaled size of
+anything that inherits it:
+
+| | designed | as it renders | line box |
+|---|---|---|---|
+| body, list text and markers | 1.55 | **1.473** | 20.03 px, was 20.67 px |
+| headings | 1.15 | **1.092 or 1.093** | H1 22.94 px, was 23.69 px |
+| tables | 1.25 | **1.25 — untouched** | 15.00 px |
+
+Headings come out at two ratios rather than one because the pass measures each
+element's own line box instead of reading the spec's 1.15, and Chromium quantises
+that box to a fraction of a pixel. 1.15 × 0.95 is 1.0925, so a measured base a
+thousandth either side of 1.15 rounds to 1.092 or to 1.093: H1 and H2 land on 1.092,
+BoldSide 3 on 1.093. The split is not a consequence of baking anything — the same
+measurement ran when a menu was writing the number.
+
+Paragraph spacing is the one token of the three, `--cnl-para-scale:0.7` written
+inline on `#paper`. It moves inter-block air and nothing else. It rewrites the
 spec's own `.doc-block` padding into `calc(Nem * var(--cnl-para-scale,1))`, six
 rules above and nine below, and the build asserts those two counts so that a future
 revision of the spec which reshapes them fails rather than passing through
 half-converted. It does not reach a heading's own pill padding, a list's indent, a
 table's cell padding or a table's margin.
 
-**Poster** — the **Aa** button in the poster's own toolbar, three groups on the
-same two ladders:
+| block | designed above / below | at 0.7 | px rendered |
+|---|---|---|---|
+| H1 | 0.90em / 0.75em | 0.63em / 0.525em | 8.57 / 7.14 |
+| H2 and H3, one rule | 1.20em / 0.75em | 0.84em / 0.525em | 11.42 / 7.14 |
+| H4 | 1.05em / 0.55em | 0.735em / 0.385em | 10.00 / 5.24 |
+| BoldSide 1 | 0.75em / 0.55em | 0.525em / 0.385em | 7.14 / 5.24 |
+| BoldSide 2 | 0.70em / 0.50em | 0.49em / 0.35em | 6.66 / 4.76 |
+| BoldSide 3 | 0.60em / 0.40em | 0.42em / 0.28em | 5.71 / 3.81 |
+| list blocks | 0.34 / 0.30 / 0.22em below | 0.238 / 0.21 / 0.154em | 3.24 / 2.86 / 2.09 |
 
-| | |
-|---|---|
-| **Text size** | the text ladder, as a percentage of the 10.5 pt the poster is designed at. The poster keeps its own hierarchy — the title stays larger than the body at every setting. |
-| **Spacing** | the spacing ladder, against the design, in which 100 % is the sheet as drawn. |
-| **Line spacing** | the spacing ladder, applied to line height. |
+Every one of these lands on the `.doc-block` wrapper, and the wrapper carries the
+body's **13.60 px** rather than the heading's own larger size — that sits on the
+`.doc-p` inside it — so all seven rows resolve against the same em, and a heading's
+larger type does not make its gap larger. Measured on a real note:
+H1 8.568 / 7.14, H2 and H3 11.424 / 7.14, BoldSide 3 5.712 / 3.808, a list block's
+0.21em 2.856 px. H4, BoldSide 1 and BoldSide 2 were not in that note and follow by
+the same multiplication.
 
-All three are written inline on the poster page, as `--cnl-poster-text`,
-`--cnl-poster-space` and `--cnl-poster-line`, which is what carries them into the
-PDF and the PNG. At 100 % the token is 1, so a poster at 100 % is the design down
-to the pixel.
+The heading's own pill padding is the proof that the scale stops at the wrapper: an
+H1's `.doc-p` measures 4.62 px against its own 21.01 px, which is the spec's 0.22em
+with no 0.7 anywhere in it.
 
-Poster **Spacing** is scoped exactly like the reader's: below 100 % only the
-inter-block air closes up, above it only that air opens. It scales nine margins and
-two gaps, and deliberately pins everything that would change the sheet's geometry
-rather than its air — box padding, table cell padding, list indents, the gaps that
-separate the section cards, and the header and footer chrome. The sheet's own
-30 px / 68 px margin is pinned for the reason it always was: growing it would
-shrink the area the content has to fit into, which is the opposite of what turning
-the text up is for.
+The heading-tightening pair moves with it, `--cnl-tight-gap` going from 12 px to
+**8.4 px**, and each of its four rules subtracts a matching `em` so that both halves
+of every pair stay in step.
 
-A record written by an older build is converted rather than discarded.
-`cnlPosterPercent` turns an old point size or ratio back into a percentage against
-the same 10.5 pt design, and `cnlSnapScale` lands the result on the nearest rung of
-the new ladder, so a value that was legal under an older build's wider text ladder
-survives instead of being thrown away. Nothing on the new ladders reaches below 70
-and nothing on the old ones reached above 14, so one threshold tells the two units
-apart and the conversion is exact rather than a guess at what you had meant.
+A stored record is trusted for the reader's three and not for the poster's.
+`cnlNormalisePrefs` keeps a reader scale only when the file's value is one of the five
+rungs and takes it off `CNL_PREFS_DEFAULT` otherwise, because a record written by a
+build that still had the long ladders would put a size on screen this one offers no
+way to reach or change. The poster's three are ignored whatever they hold: the post
+route drops them from a posted payload and retires them from the stored record on the
+next save — the same treatment the two reading-mode keys already got — so the file
+stops carrying them rather than merging them forward forever.
+
+### What the poster's 103 / 90 / 120 produces
+
+The poster is tokens rather than a pass, so unlike the reader its tables do scale.
+`--cnl-poster-text:1.03`, `--cnl-poster-space:0.9` and `--cnl-poster-line:1.2` are
+written inline on `#aiPosterPage`, which is what carries them into the PDF and the
+PNG, and every `calc()` in the poster sheet reads one of them. At 100 % a token is 1
+and the poster is the design down to the pixel; at these three it is not, by exactly
+the amounts below.
+
+| | designed | as it renders |
+|---|---|---|
+| body, off `--body-size` | 10.5 pt | **10.815 pt** |
+| body line, off `--body-lh` | 1.3 | **1.56** |
+| title | 16.5 pt | **16.995 pt** |
+| section head | 11.25 pt | **11.59 pt** |
+| table caption | 9.5 pt at 1.15 | **9.785 pt at 1.38** |
+| numbered runs | 9.5 pt | **9.785 pt** |
+| table | 9 pt at 1.25 | **9.27 pt at 1.5** |
+| subsection | 8.5 pt | **8.755 pt** |
+| footer | 9.5 px | **9.785 px** |
+
+Two sizes the sheet declares are not in that table, because nothing renders them.
+`.ai-poster-eyebrow` (9 px, system-ui, 800, uppercase) and `.ai-poster-subtitle`
+(9.75 pt at 1.15) appear in `app.html` as CSS and nowhere else: no builder assigns
+either class, so both rules are read by nothing and this table used to carry a row
+for each. The footer is the real one and is measured, not derived.
+
+The poster keeps its own hierarchy through all of it — the title stays larger than
+the body, the section head larger than the caption — because one token multiplies
+every declared size rather than any of them being restated.
+
+Poster spacing at 0.9 is scoped exactly as it was when it was a control: it scales
+the margins and gaps between blocks, and deliberately pins everything that would
+change the sheet's geometry rather than its air — box padding, table cell padding,
+list indents, the two-column flow's `6px` gutter, and the header and footer
+chrome. The sheet's own 30 px / 68 px margin is pinned for the reason it always was:
+growing it would shrink the area the content has to fit into.
+
+There is no scaling card gap, which is what this paragraph used to claim. It said
+that under 760 px the grid falls back to a single column whose `0.35em` gap does
+scale, and that an export — 18 cm, about 680 px — lands inside that query, so in the
+PDF and the PNG the gap is vertical air like any other block gap. An export does land
+inside that query, measured below, and everything that followed from the grid was not.
+The rule that query writes for the gap keys off `.ai-poster-section-grid`, which
+nothing builds: `appendBalancedBlocks` is the only function that would create one and
+it has no call site, so a poster put through the real export path contains zero grids
+and zero `.ai-poster-section-col` elements. **That rule is inert. The other rule in the
+same block is not**, and it is the one that decides how wide an exported poster is. The
+two rules the injected sheet carried for the grid are gone. The columns
+are CSS `column-count` on `.ai-poster-flow` instead, and the only collapse to one of
+them anywhere in the sheet is under **560 px** — narrower than the sheet itself — so
+an export is the two-column branch: five of the six flows in a measured poster were
+`column-count:2`, and the sixth was one column because the builder marked it
+`.one-col` for holding a single block, not because of any query. The gutter between
+those two columns is `column-gap:6px`, horizontal, and pinned with the rest of the
+geometry.
+
+Four of its rules are written `max(0px,calc(Nem * (var(--cnl-poster-space,1) - 1)))`
+and exist to put growth on the side of a block that had none. At 0.9 the term in
+brackets is negative, the `max` floors them, and all four add nothing — which is the
+behaviour they were built for below 100 %, not a defect. They stay because they are
+the mechanism, and a baked number is no reason to take out the floor that keeps it
+honest if it is ever changed.
+
+Poster **tables** no longer have a look of their own. They wear the reading view's
+table box, from the same numbers: a 1 px `#ADADAD` outer frame and inside grid,
+`border-collapse:separate` with `border-spacing:0`, an 8 px radius with 7 px corners
+on the four edge cells, **6 px of cell padding on all four sides**, **9 pt** text at
+**1.25** as declared — which the poster's own tokens render at **9.27 pt** and
+**1.5** — a `#6F3D5D` header row behind white bold text, `#FFFFFF` / `#E7E6F0` body
+banding and black body text. The poster's previous variant — 4 px by 6 px cells, a
+4.5 pt radius, no grid at all, `#E7E1E4` banding, `#2E2E2E` text and `#28467C` bold
+runs — is gone from the injected sheet, and the base poster block in `app.html` that
+still declares it is overridden rather than edited, which is how every other desktop
+change to the poster is made.
+
+The type tokens still reach the table, so its 9 pt and its 1.25 are multiplied out
+like every other declared size on the sheet; padding, borders, radii and colours are
+pinned, because they are the box rather than the air. The gap around a table is the
+one spacing here that is air, and it is 6 pt above and below the whole block —
+caption included — written as `calc(6pt * var(--cnl-poster-space,1))`, which at the
+baked 0.9 lands on **5.4 pt**. That replaces the reader's own `0.20em` / `0.15em`,
+which is about 2.4 px and 1.8 px and works there only because the enclosing
+`.doc-block` supplies the rest; a poster has no such wrapper.
+
+The two surfaces differ in exactly one respect, on purpose: **the phase of the
+banding**. The reader's first body row is lavender, because `renderTable` builds no
+`<tbody>` and the fallback striping paints row one white under the plum header. The
+poster builds a real `<thead>`, so its first body row is genuinely first and opens
+white — which is what the stylesheet's own comment always said the striping meant to
+do. Same two colours, same alternation, opposite phase.
 
 ## Flashcard settings
 
@@ -369,10 +593,10 @@ They live with the rest of your preferences, in
 key the app's own scheduler re-parses on every call. That mirror is the whole
 interface: nothing here patches the scheduler. The server validates a saved value
 against the same five lists, and a value off its list is dropped back to the default
-rather than snapped to the nearest rung — unlike the three scale controls, where a
-percentage no menu offers is still a percentage, whereas a retention the scheduler
-was never asked about moves every deck's gaps in a way no menu item would have
-predicted.
+rather than nudged onto the nearest rung it does offer: a retention the scheduler was
+never asked about moves every deck's gaps in a way nothing on the panel would have
+predicted, so an unknown number falls back instead of being rounded into a setting
+that looks chosen.
 
 The app keeps eight scheduler settings and reads five. The three it does not —
 `enabled`, `learningMinutes` and `rescheduleOnChange` — are written into its own
@@ -417,17 +641,117 @@ that were never stored.
 Each section has its own empty state, *No quiz results recorded yet.* and *No
 flashcard decks saved yet.*, and a library with neither shows *Nothing to show yet.*
 
-## PDF and image exports
+## Exports: PDF, PNG and Word
 
-All four exports — the poster's **Save as PDF** and the icon-only image button
-beside it, plus the ⋯ menu's **PDF (.pdf)** and its snapshot icon — are rendered
-by a **headless Microsoft Edge** that ships with Windows, driven on a throwaway
-temp page. That means exports match the screen exactly (same engine, same fonts),
-need no internet and add no dependency. If Edge is ever missing the buttons say
-so instead of producing a broken file.
+The four PDF and PNG exports — the snapshot page's **Save as PDF** and the icon-only
+image button beside it, plus the ⋯ menu's **PDF (.pdf)** and its image icon — are
+rendered by a **headless Microsoft Edge** that ships with Windows, driven on a
+throwaway temp page. The ⋯ menu's third option, **Word document (.docx)**, is not
+rendered at all: it is the source DOCX rewritten in place, which is why its
+pagination is Word's business and not Edge's. Rendering means exports match the
+screen in engine and in fonts, and need no internet and no extra dependency —
+though not in layout width, which is its own problem and is measured below. If Edge
+is ever missing the buttons say so instead of producing a broken file.
 
-PDF and PNG exports follow the font and the three scales you have selected, because
-they are rendered from the page you are looking at.
+PDF and PNG exports follow the face and the three scales you have set — a *note*
+export does, that is. A poster export does not follow the face: `app.html` pins
+`.ai-poster-page` to *Averia Serif Libre* and the `cnl-font-` rules reach only
+`#paper`, so a poster is Averia whichever face the reader uses, its footer being
+system-ui either way. Both are rendered from the page you are looking at: a note
+export restates
+`--cnl-para-scale` in its own wrapper CSS, and a poster export carries all three of
+its tokens inline on the page it prints.
+
+### Where a note is allowed to break
+
+A section — a heading or a **BoldSide** paragraph together with the content under
+it, up to the next heading, BoldSide, table or picture — stays on one page unless
+holding it together would leave unused space at the foot of the previous page. The
+thresholds, counted in body-text lines of the note itself, are **16** for an H1 or
+H2, **10** for an H3 or H4, **7** for BoldSide 1 or 2, **5** for BoldSide 3 and
+**8** for a Level-1 bullet group. Under its number the section moves to the next
+page whole; at or over it the section starts where it is and runs over, breaking
+between completed bullet groups. Four things are never split whatever the space
+costs: a heading from the first bullet beneath it, the text of a single Level-1 or
+Level-2 bullet, a table row, and a picture.
+
+**The PDF export measures it.** `cnlPaginateNote()` in `save_js.py` lays the exact
+export HTML out once, offscreen, in an iframe at the printed content width, reads
+every block's real height and the note's own line pitch out of that layout, and
+fills a 695 × 935 px page greedily. The blocks that have to move get
+`break-before:page`; the protected ones get `break-inside:avoid`, table rows
+included, and split body paragraphs keep three lines on each side. On the
+41-page *Development of heart and physiology* note that places 34 of its 35 marked
+blocks at the very top of the page they were moved to, and the seven pages left
+short by more than five lines are all short for a stated reason — a picture or a
+table moved whole. The two biggest are 18.1 lines to move a 958 × 968 picture and
+22.6 lines to move the coronary-territory table: the rule sets no threshold for a
+picture or a table, so both move whole unless one is taller than a page by itself.
+Evidence: `D:\Cortex-build\verify_pagebreak_endtoend.py`.
+
+**The Word export cannot measure anything**, because Word paginates the file
+itself, when it opens it, with its own metrics. So `applyPageBreakRules()` in
+`app.html` hands Word the rule as constraints and lets Word do the arithmetic:
+`w:keepLines` on every heading, BoldSide, bullet, picture and table-cell
+paragraph, `w:keepNext` on every heading and BoldSide paragraph so it never stands
+alone at the foot of a page, `w:cantSplit` on every table row, and `w:keepNext`
+down a whole section only when that section's estimated height plus its threshold
+still fits the note's own content box, read from its `w:pgSz` and `w:pgMar`. A
+section too big for that is left to break between its own bullet groups. No
+`w:pageBreakBefore` is ever written, so a wrong estimate costs a section its
+bonding rather than mis-placing a break. On the same note that is 351 bonded and
+511 unsplit paragraphs out of 520, in 125 chains, the tallest 241 pt against a
+770 pt page; on the 3434-unit *Clinical examination* note it is 422 of 422 rows
+unsplit and 764 chains, none taller than the page. Evidence:
+`D:\Cortex-build\verify_word_pagebreak.py`.
+
+Two limits are worth knowing. A heading typed by hand in the source DOCX, with no
+Word style behind it, is body text as far as either export is concerned, so it is
+not bonded to the bullet under it — the reader gives it no semantic class to work
+from. And because the Word export only constrains, its page breaks are Word's
+decision: the same file can break differently at another margin, another font
+substitution or another Word version, where the PDF is fixed once rendered.
+
+### How wide an export actually is
+
+A PDF has no pixels, so the honest units are the ones Chromium lays out in: CSS px at
+96 per inch. Measured by reading the rectangle operators straight out of a PDF the
+app's own `render.to_pdf` produced — it writes them at 0.75 pt per user unit, which
+makes one user unit one CSS px — and the border pixels out of a `render.to_png` PNG:
+
+| export | page / canvas | layout viewport | poster sheet | its content box |
+|---|---|---|---|---|
+| poster PDF | 612 × 792 pt = **816 × 1056 px** | **756 px** | **743 px** | 681 px |
+| poster PNG | **1360 × 600** device px | **680 px** | **668 px** | 606 px |
+| note PDF | 612 × 792 pt = **816 × 1056 px** | **695 px** | 683 px | 621 px |
+
+The PDF page is **US Letter, not A4**: neither `@page` rule in the source declares a
+`size`, so Edge falls back to its own default. The poster's `@page{margin:8mm}` leaves
+756 × 996 px to print on and the note's `@page{margin:16mm}` leaves 695 × 935 px.
+`render.to_png` gets no paper at all — it passes `--window-size` from the width
+`cnlPosterTarget()` measured on screen, so the PNG's viewport is that 680 px.
+
+**Neither export is 18 cm wide.** `cnlPosterTarget()` posts about 680 px and writes it
+into the document as `.ai-poster-page{width:680px!important}`, but that declaration
+never wins. `app.html` line 3043 carries
+
+```css
+@media (max-width: 760px){
+  #aiPosterBackdrop .ai-poster-page{
+    width:min(calc(100vw - 12px), 20cm) !important;
+    max-width:20cm !important;
+    min-width:0 !important;
+  }
+```
+
+and `cnlPosterTarget()` wraps the exported page in exactly that ID, because the
+poster's colours are custom properties declared on the backdrop. The ID-scoped rule
+therefore outranks the export's class-scoped one at equal `!important`, and the sheet
+comes out **12 px narrower than whatever viewport renders it** — a different viewport
+in each format. So the same poster is laid out **75 px, 11 %, wider in the PDF than in
+the PNG**, and line wrapping, where the two columns break and how much of a section
+fits all differ between the two files the same pair of buttons produces. Evidence:
+`D:\Cortex-build\pdf-width-probe.json`, from `pdf_width_probe.py`.
 
 The one exception is the **Word document (.docx)** option: it is the app's own
 DOCX builder, which hardcodes Averia Serif Libre, so a note saved as Word will not
@@ -461,8 +785,8 @@ of size, and only two:
 Type at 20 px or below is deliberately left alone. It was sized for legibility and
 for the steps between it, not against the column, and 5 / 7 of it lands in the low
 teens where a card title and its own body copy come out the same size. The 20 px
-boundary is what keeps that from happening: the Rapid Revision breadcrumb stays
-20 px and the poster names under it stay 16 px, and the subject card's 19 px name
+boundary is what keeps that from happening: the Snapshots mode's breadcrumb stays
+20 px and the snapshot names under it stay 16 px, and the subject card's 19 px name
 still sits above the app's 17 px chapter name. Nothing is enlarged, so the smallest
 sizes in the sheet are unchanged. The whole block is scoped to `min-width:901px`,
 because that is where the app's own narrow-screen tuning stops — it drops the
@@ -508,29 +832,34 @@ plainly — the status line carries that class and has to survive its own hiding
 
 The reader's original one-click DOCX download is also hidden, replaced by
 the ⋯ menu above (its Word option still calls the app's own DOCX builder, which
-is the highest-fidelity path available). So are the reader's **Gemini** and AI-note
-**Save DOCX** buttons, described above; both are hidden rather than deleted from the
-DOM, because the app re-queries them on every refresh of the AI panel and of the
-generated-note state.
+is the highest-fidelity path available). So is the reader's **Gemini** button,
+described above; it is hidden rather than deleted from the DOM, because the app
+re-queries it on every refresh of the AI panel. The AI note's save button sits
+beside it and is *not* hidden — it is the **Save in My Notes** button above.
 
 ## Security notes
 
-- `data\app-profile` and the in-app **library backup ZIP** both contain your AI
-  API keys (Gemini/OpenAI/OpenRouter) in plaintext. Do not share, upload or
-  commit either.
+- `%LOCALAPPDATA%\ClinicalNotesDesktop\app-profile` and the in-app **library backup
+  ZIP** both contain your AI API keys (Gemini/OpenAI/OpenRouter) in plaintext. Do not
+  share, upload or commit either. The profile is kept out of `data\` for exactly that
+  reason: if `data\` sits inside OneDrive then everything in it is uploaded, and
+  OneDrive has no way to exclude a single subfolder.
 - The local server listens on `127.0.0.1` only, on a random port, and refuses any
   path that escapes the data folder.
-- Every write into `AI Notes` re-derives the filename from a fixed safe set, so a
-  name containing `..\` or a drive letter collapses into a harmless name instead
-  of becoming a path. The folder boundary is checked again after resolution.
+- Every write into `My Notes` or `AI Notes` re-derives the filename from a fixed
+  safe set, so a name containing `..\` or a drive letter collapses into a harmless
+  name instead of becoming a path. The folder boundary is checked again after
+  resolution. Which of the two folders a request may write to is decided by the
+  server from that fixed pair, never from a path in the request; anything else is
+  refused.
 
 ## Known limitations
 
 - **AI generation needs internet** and your own API keys — that is the app's own
-  design. Everything else (reading, flashcards you already generated, posters,
+  design. Everything else (reading, flashcards you already generated, snapshots,
   exports) works fully offline.
-- Deleting an entire subject folder other than `AI Notes` is not offered in the
-  app; do it in Explorer.
+- Deleting an entire subject folder other than `My Notes` or `AI Notes` is not
+  offered in the app; do it in Explorer.
 - If the app is force-killed from Task Manager, a relaunch cleans up leftover
   WebView2 processes automatically; before that fix a relaunch could open blank.
 
@@ -540,20 +869,39 @@ generated-note state.
 build.bat            # or: python -m PyInstaller ClinicalNotesDesktop.spec --noconfirm
 ```
 
+If this folder is inside OneDrive the build above fails part-way with
+`PermissionError: [WinError 5] Access is denied`. Every item in a synced folder is
+a reparse point, and PyInstaller clears `dist\` before writing by calling
+`os.rmdir` on directories OneDrive still owns. Send the output somewhere
+unsynced instead — OneDrive has no per-subfolder exclusion:
+
+```
+python -m PyInstaller ClinicalNotesDesktop.spec --noconfirm ^
+  --distpath "D:\Cortex-build\dist" --workpath "D:\Cortex-build\build"
+```
+
 - Source lives in `src\cnl_desktop\`. `assets\app.html` is your HTML export plus
-  five desktop edits, so replacing it with a newer export means re-applying all
-  five rather than just the two AI hooks: `cnlAutoSaveFirstPoster` and
+  six desktop edits, so replacing it with a newer export means re-applying all
+  six rather than just the two AI hooks: `cnlAutoSaveFirstPoster` and
   `window.cnlOpenSavedPosterByRef` inside the AI block; `readerDocLabel`, a
   module-level record declared beside `currentSubject`, written by
   `renderDocumentBlob` and read back in `setAppView`'s reader branch, which is
   what lets the breadcrumb name the folder *and* the file — `getCurrentReaderDocument()`
   is still empty at the moment that branch runs; the poster's alternating
   section banding, moved off `#E8EFF8` and `var(--poster-neutral)` onto the
-  literals `#EDF2F9` and `#F2EEF0`; and the `.cnl-fsrs-*` CSS block beside the AI
+  literals `#EDF2F9` and `#F2EEF0`; the `.cnl-fsrs-*` CSS block beside the AI
   dialog's own, which styles elements only `cnlInstallFsrsPanel` creates and so has
-  nothing in a fresh export to attach to. The banding had to become a literal instead
-  of a retint of the token because `--poster-neutral` is shared with the even table
-  rows, which keep `#E7E1E4`. The FSRS block sits *before* the AI dialog's
+  nothing in a fresh export to attach to; and the AI-note save flow — the bold plum
+  `Emphasis` style in `cnlMainNoteStylesXml`, the **Save in My Notes** caption in
+  three places (`#saveGeneratedAiDocxBtn`'s markup, its click handler's two
+  transient states, and `cnlRefreshGeneratedAiSaveButton`), the Create-with-AI
+  modal's copy, and the `'My Notes'` strings that decide where a generated note is
+  filed and saved. The banding became a literal instead of a retint of the token
+  because `--poster-neutral` was shared with the poster's even table rows. It no
+  longer is — poster tables now wear the reading view's `#FFFFFF` / `#E7E6F0`
+  banding, stated as literals in the injected sheet — but the section banding stays a
+  literal all the same, because a token that any other rule still reads is exactly how
+  the two came to be coupled. The FSRS block sits *before* the AI dialog's
   `max-width` media query on purpose: `.cnl-fsrs-row` and `.cnl-ai-setting-row` are
   both one class, so the collapse to a single column that query already writes has to
   come later in the sheet to win on source order. Substitutions (offline
@@ -567,16 +915,27 @@ build.bat            # or: python -m PyInstaller ClinicalNotesDesktop.spec --noc
   the app's `#aiCreateQuizBtn` binding — if a future export moves it, the build fails
   rather than shipping save buttons that cannot find the note they must write.
 - The reading view's defaults live in `save_js.py` — `CNL_PREFS_DEFAULT`, one object
-  covering the face, the three reader scales, the three poster scales and the five
-  scheduler settings, validated on the way in by `cnlNormalisePrefs` and read by
-  `cnlReadStoredPrefs` — and they are what every launch of the packaged app opens
-  with, not merely a fallback for a missing key: `start_server` binds port 0, so the
-  origin, and the localStorage holding `cnlPrefsV1` with it, is new on every launch.
-  Editing that object changes what every user sees on open. There is no mode key in
-  it and none is read; a record left over from an older build that carried one, and
-  a font per mode, has those keys dropped by the server rather than migrated,
-  because both slots always held the same value and that value is the default. The
-  two reader buttons removed at the user's request (`#aiToolsBtn` and
+  covering the face, the six type scales and the five scheduler settings,
+  validated on the way in by `cnlNormalisePrefs` and read by `cnlReadStoredPrefs` —
+  and they are what every launch of the packaged app opens with, not merely a
+  fallback for a missing key: `start_server` binds port 0, so the origin, and the
+  localStorage holding `cnlPrefsV1` with it, is new on every launch. Editing that
+  object changes what every user sees on open, and for the poster's three scales it is
+  still the only way to move the type at all, nothing on screen offering them. For the
+  reader's three it does something wider, because `cnlScaleLadder` builds each ladder
+  as that default plus or minus the step: editing one re-centres its five rungs, and
+  `_READER_SCALE_DEFAULTS` in `server.py` has to move with it or the client will offer
+  values the post route refuses to store. `CNL_SCALE_STEP` couples the same way to
+  `_READER_SCALE_STEPS`, and a step moved on one side alone is the worse half of that:
+  the default still posts, so the menu looks alive while every other rung is dropped
+  on the way in. There is no mode
+  key in it and none is read; a record left over from an older build that carried
+  one, and a font per mode, has those keys dropped by the server rather than
+  migrated, because both slots always held the same value and that value is the
+  default. The same route retires the poster's three scales a menu-era build wrote
+  into the file, so they are not merged forward forever; the reader's three are
+  accepted again, but only when the value posted is one of the five rungs.
+  The two reader buttons removed at the user's request (`#aiToolsBtn` and
   `#saveGeneratedAiDocxBtn`) are hidden from `DESKTOP_UI_CSS` rather than deleted
   from the DOM, because the app re-queries both on every refresh of the AI panel
   and of the generated-note state; the consequence is that `cnlInstallAiNoteSave`'s
@@ -639,10 +998,10 @@ build.bat            # or: python -m PyInstaller ClinicalNotesDesktop.spec --noc
   first row, so no `<tr>` is ever the table's first or last child and `nth-child`
   counts the colgroup as row one — which would invert the header-off banding as well
   as missing the header row entirely. `_apply_para_scale` turns every inter-block
-  gap into a multiple of `--cnl-para-scale` so the paragraph-spacing control can
-  move it. Both assert the count of what they touched, so a future revision of the
-  spec that reshapes those rules fails the build instead of passing through
-  half-converted.
+  gap into a multiple of `--cnl-para-scale`, so the one token the type pass writes on
+  `#paper` moves all of them together. Both assert the count of what they touched,
+  so a future revision of the spec that reshapes those rules fails the build instead
+  of passing through half-converted.
 - Two properties of the spec are not visible from reading it. Its table colours are
   not what paints tables: the app's `applyFixedPalette` writes `background`, `color`
   and `border-color` onto every cell as inline `!important`, which beats any

@@ -82,10 +82,20 @@ def _start_server(data_root: Path, port: int = 0):
 def run_server_only(server) -> int:
     """Block until interrupted. Used for browser-based verification."""
     url = f"http://127.0.0.1:{server.port}/"
-    # stdout may be None in a windowed build, but --server-only is always a
-    # console invocation, so this is safe here.
-    sys.stdout.write(f"{WINDOW_TITLE} server on {url}\nPress Ctrl+C to stop.\n")
-    sys.stdout.flush()
+    log.info("server-only mode: %s", url)
+
+    # The banner is a courtesy to whoever is watching a console, not something to
+    # fail on. The packaged app is built --windowed, which leaves sys.stdout as
+    # None however it was launched, so the flag was unusable there: the server came
+    # up, this line raised, and the process exited 1 with the port already bound.
+    stream = sys.stdout
+    if stream is not None:
+        try:
+            stream.write(f"{WINDOW_TITLE} server on {url}\nPress Ctrl+C to stop.\n")
+            stream.flush()
+        except (OSError, ValueError):
+            pass
+
     try:
         while True:
             time.sleep(0.5)
@@ -239,7 +249,7 @@ def run_window(server, data_root: Path) -> int:
         # private_mode=True wipes localStorage on exit, losing AI keys,
         # flashcard state and quiz settings.
         private_mode=False,
-        storage_path=str(paths.profile_dir(data_root)),
+        storage_path=str(paths.profile_dir()),
     )
     if icon.is_file():
         kwargs["icon"] = str(icon)
@@ -290,7 +300,7 @@ def main(argv: list[str] | None = None) -> int:
         # lock; without this the window opens blank (init fails 0x800700AA).
         from .orphans import reap_orphan_webview2
 
-        reap_orphan_webview2(paths.profile_dir(data_root))
+        reap_orphan_webview2(paths.profile_dir())
 
     server = None
     port_marker = paths.port_file(data_root)

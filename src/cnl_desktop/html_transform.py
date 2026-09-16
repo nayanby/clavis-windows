@@ -107,16 +107,17 @@ DESKTOP_UI_CSS = """
 .subject-card>div:last-child{display:flex;flex-direction:column;align-items:center;text-align:center}
 .subject-name{font-size:19px!important;line-height:1.25!important}
 
-/* "Save DOCX" saves an AI-generated note into data\\files\\AI Notes. The app's
-   own version of this needs the File System Access API, which WebView2 does not
-   expose, so save_js.py replaces the window hook it calls with a POST to the
+/* "Save in My Notes" saves an AI-generated note into data\\files\\My Notes. The
+   app's own version of this needs the File System Access API, which WebView2 does
+   not expose, so save_js.py replaces the window hook it calls with a POST to the
    local server. The button stays visible and keeps the app's own show/hide
    logic, which reveals it only while a generated note is open. */
 
-/* Only the AI Notes folder is managed by the app, so only its cards get
+/* Only the two folders the app may write to are managed, so only their cards get
    rename/delete. Every other subject and chapter is read-only and shows no
    controls at all. save_js.py adds .cnl-managed after matching the card's name
-   against the folder the server says is AI Notes.
+   against the subjects the server will accept, ignoring case because the library
+   scanner reports a folder with the spelling it happens to have on disk.
    opacity keeps the 30px buttons from reflowing the card, pointer-events stops
    invisible buttons being clicked, focus-within keeps them reachable by
    keyboard. */
@@ -169,13 +170,18 @@ DESKTOP_UI_CSS = """
 #saveCurrentFormattedBtn,
 body.view-reader #saveCurrentFormattedBtn{display:none!important}
 
-/* The reader's "Gemini" button (API keys and provider settings) and the AI note's
-   "Save DOCX" button, both in the reader top bar, are gone at the user's request.
-   Hidden rather than removed from the DOM: the app looks both up again on every
-   refresh of the AI panel and of the generated-note state, and hiding keeps that
-   code running harmlessly. Keys and providers stay reachable from the home
-   screen's own AI settings panel. */
-#aiToolsBtn,#saveGeneratedAiDocxBtn{display:none!important}
+/* The reader's "Gemini" button (API keys and provider settings) is gone at the
+   user's request. Hidden rather than removed from the DOM: the app looks it up
+   again on every refresh of the AI panel, and hiding keeps that code running
+   harmlessly. Keys and providers stay reachable from the home screen's own AI
+   settings panel.
+
+   The AI note's save button was hidden here beside it. It is back on the bar at
+   the user's request, relabelled "Save in My Notes", so it is no longer listed.
+   A bare id is enough for Gemini: the app's only body.view-reader
+   display:flex!important rule is #saveCurrentFormattedBtn's, which is why the
+   block above has to state its selector twice and this one does not. */
+#aiToolsBtn{display:none!important}
 
 .cnl-save-menu{
   position:fixed;z-index:80;min-width:212px;padding:5px;
@@ -201,15 +207,16 @@ body.view-reader #saveCurrentFormattedBtn{display:none!important}
 .cnl-save-menu button.cnl-icon-item{display:flex;align-items:center;justify-content:center}
 .cnl-save-menu button.cnl-icon-item svg{display:block;width:15px;height:15px}
 
-/* The reading-settings picker reuses .cnl-save-menu and only adds group headings and
-   a tick column. The tick character comes from save_js.py: this Python string is
-   not raw, so a CSS unicode escape written here would be eaten by Python.
+/* The reading-settings picker reuses .cnl-save-menu and only adds group headings, a
+   tick column and the three step rows. The tick character comes from save_js.py: this
+   Python string is not raw, so a CSS unicode escape written here would be eaten by
+   Python.
 
-   It scrolls. The reader's four groups - a face of two and three scales of seven,
-   nine and nine steps - come to thirty-one rows, which is taller than the window,
-   and the menu hangs off a button near the top of the screen with nowhere to grow
-   upwards into. The poster's menu is the same three scales without the face, so
-   twenty-eight. */
+   It still scrolls, but nothing needs it to any more: a face of two rows and three
+   scales of one row each is eight rows, against the thirty-one the four full ladders
+   used to make. The cap stays because the menu hangs off a button near the top of the
+   screen with nowhere to grow upwards into, and a short window is the case it was
+   written for. */
 .cnl-view-menu{max-height:calc(100vh - 76px);overflow-y:auto;overscroll-behavior:contain}
 .cnl-view-menu-label{
   padding:7px 10px 3px;color:var(--cnl-muted,#7a7897);
@@ -220,6 +227,27 @@ body.view-reader #saveCurrentFormattedBtn{display:none!important}
 .cnl-view-tick{display:inline-block;width:15px;visibility:hidden}
 .cnl-view-menu button[aria-checked="true"] .cnl-view-tick{visibility:visible}
 .cnl-view-menu button[aria-checked="true"]{color:var(--cnl-ink,#292664)}
+
+/* A scale row: decrease, the rung it is on, increase. What sits between the two is a
+   signed count of rungs from the default rather than the percentage underneath, so it
+   is short and its width changes as it counts; the span takes the row's remaining
+   width and centres its text, which is what holds the two buttons at fixed ends
+   whatever the middle reads. They keep the menu's own chrome with a hairline around
+   them, because unlike a pick they are not full-width rows and need an edge to read
+   as pressable. The extra class is what outranks `.cnl-save-menu button` - no
+   !important, and the disabled state that greys a button at the end of a ladder is
+   the menu's own. */
+.cnl-view-menu .cnl-view-step{display:flex;align-items:center;gap:6px;padding:1px 6px 5px}
+.cnl-view-menu .cnl-view-step-value{
+  flex:1 1 auto;min-width:54px;text-align:center;
+  font:700 12.5px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-variant-numeric:tabular-nums;color:var(--cnl-ink,#292664);
+}
+.cnl-view-menu .cnl-view-step button{
+  flex:0 0 auto;width:32px;padding:6px 0;text-align:center;
+  border:1px solid var(--cnl-line,#dde1ef);border-radius:7px;
+  font:700 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif;
+}
 
 #cnlSaveToast{
   position:fixed;left:50%;bottom:26px;z-index:90;transform:translateX(-50%);
@@ -276,9 +304,11 @@ body.cnl-drag-img{cursor:grabbing!important}
 .doc-block.cnl-drop-target,table.cnl-drop-target{outline:2px solid #6f3d5d;outline-offset:2px}
 .doc-block.cnl-drop-end,table.cnl-drop-end{box-shadow:0 4px 0 -1px #6f3d5d}
 
-/* Page colour for the reading surfaces. Two tokens, because the note sheet and the
-   study surfaces no longer share a value: the sheet is tinted, while the flashcard,
-   the quiz and the modal dialogs stay near-white. Each value still has one source.
+/* Page colour for the reading surfaces. Two tokens, and they stay two even though
+   the values now sit one step apart: --cnl-sheet feeds .paper and nothing else,
+   --cnl-page feeds the study surfaces. Merging them into one near-white would make
+   the note sheet and the flashcard/quiz/dialog surfaces permanently move together,
+   which is what the split was introduced to stop. Each value still has one source.
 
    The lavender accent surfaces (.ai-flash-back, .ai-quiz-explain) keep their tint
    - they are callouts sitting ON the page, not the page. The quiz hover, right and
@@ -289,7 +319,7 @@ body.cnl-drag-img{cursor:grabbing!important}
    Screen only. cnlNoteTarget() in save_js.py forces background:#fff on html, body
    and .paper for every PDF and PNG export, so a printed note stays white whatever
    the sheet looks like on screen. */
-:root{--cnl-page:#FCFCFC;--cnl-sheet:#EDF2F9}
+:root{--cnl-page:#FCFCFC;--cnl-sheet:#FBFBFB}
 .paper{background:var(--cnl-sheet)!important}
 .ai-modal,.ai-flash-front,.ai-quiz-opt{background:var(--cnl-page)!important}
 
@@ -585,10 +615,12 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
 #aiPosterBackdrop .ai-poster-page .ai-poster-row,
 #aiPosterBackdrop .ai-poster-page .ai-poster-full-row,
 #aiPosterBackdrop .ai-poster-page .ai-poster-column{gap:8px!important}
-/* Row-gap 0 and column-gap 6px: a two-column grid separates its cards sideways, so
-   there is no vertical air here for a paragraph-spacing control to own. The
-   single-column override below is the one that does. */
-#aiPosterBackdrop .ai-poster-page .ai-poster-section-grid{gap:0 6px!important}
+/* The flow's gutter is horizontal air, so the spacing token has no claim on it and it
+   is pinned like every other gap in this block. Nothing else here addresses columns:
+   .ai-poster-section-grid, which app.html's own 760px fallback and this sheet both
+   used to style, is never built - appendBalancedBlocks (app.html:11926) has no call
+   site and every section flows through .ai-poster-flow instead - so the rule that
+   pinned that grid's gap and the 760px block that overrode it are both gone. */
 #aiPosterBackdrop .ai-poster-page .ai-poster-flow{column-gap:6px!important}
 #aiPosterBackdrop .ai-poster-page .ai-poster-tldr{gap:7px!important;padding:6pt 10.5pt!important;margin:0 0 12pt!important}
 #aiPosterBackdrop .ai-poster-page .ai-poster-section-head{gap:6px!important;padding:6pt 10.5pt!important}
@@ -596,46 +628,120 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
 #aiPosterBackdrop .ai-poster-page .ai-poster-numbered{padding-left:20px!important}
 #aiPosterBackdrop .ai-poster-page .ai-poster-numbered li{padding-left:2px!important}
 #aiPosterBackdrop .ai-poster-page .ai-poster-table-title{margin:0 0 4.5pt!important}
-/* 4px top and bottom, 6px on the sides. The design had it the other way round -
-   4.5pt 7.5pt, so 6px vertical and 10px horizontal - which suits a table of short
-   cells read across. Pinned like every other cell padding here: this is the inside of
-   a box, not the air between two blocks, so the spacing control has no claim on it. */
-#aiPosterBackdrop .ai-poster-page .ai-poster-table th,#aiPosterBackdrop .ai-poster-page .ai-poster-table td{padding:4px 6px!important}
+/* The poster's own table variant is gone: a poster table now wears the reading view's
+   table box, so one grid, one radius, one padding and one banding exist in the whole
+   app. The numbers are view_modes.py's - RELAXED_SPEC's TABLES block for the box and
+   TABLE_FIXES_CSS for the three values that win there (9pt, 1.25 and 6px of padding on
+   all four sides, not the spec's 6px 7px). They are literals here rather than
+   var(--note-*) for the same reason they are literals in view_modes.py: that sheet
+   states its own palette, and #ADADAD has no token anywhere.
+
+   Pinned, like every other cell padding and border here. This is the inside of a box
+   and the box itself, not the air between two blocks, so the spacing control has no
+   claim on any of it - only the wrap's margin scales, in the section below. */
+#aiPosterBackdrop .ai-poster-page .ai-poster-table{
+  min-width:0!important;
+  box-sizing:border-box!important;
+  border:1px solid #ADADAD!important;
+  border-radius:8px!important;
+  border-collapse:separate!important;
+  border-spacing:0!important;
+  overflow:hidden!important;
+  background:#FFFFFF!important;
+  color:#000000!important;
+  margin:0 auto!important;
+}
+#aiPosterBackdrop .ai-poster-page .ai-poster-table th,
+#aiPosterBackdrop .ai-poster-page .ai-poster-table td{
+  width:auto!important;
+  min-width:0!important;
+  max-width:none!important;
+  box-sizing:border-box!important;
+  padding:6px!important;
+  border:0!important;
+  border-right:1px solid #ADADAD!important;
+  border-bottom:1px solid #ADADAD!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+}
+/* The inside grid stops at the outer edge, or the 8px radius draws a double line. */
+#aiPosterBackdrop .ai-poster-page .ai-poster-table th:last-child,
+#aiPosterBackdrop .ai-poster-page .ai-poster-table td:last-child{border-right:0!important}
+#aiPosterBackdrop .ai-poster-page .ai-poster-table tbody tr:last-of-type > td{border-bottom:0!important}
+/* Corners follow the table's radius, 1px in. */
+#aiPosterBackdrop .ai-poster-page .ai-poster-table thead tr:first-child > th:first-child{border-top-left-radius:7px!important}
+#aiPosterBackdrop .ai-poster-page .ai-poster-table thead tr:first-child > th:last-child{border-top-right-radius:7px!important}
+#aiPosterBackdrop .ai-poster-page .ai-poster-table tbody tr:last-of-type > td:first-child{border-bottom-left-radius:7px!important}
+#aiPosterBackdrop .ai-poster-page .ai-poster-table tbody tr:last-of-type > td:last-child{border-bottom-right-radius:7px!important}
+/* Header and banding. Row-position selectors are safe on the poster in a way they are
+   not in the reading view: buildPosterSection appends a real <thead> and <tbody> and
+   no <colgroup> (app.html:12019-12041), so a <tr> really is its parent's first child
+   and nth-child counts rows, not a column group. The reading view needs
+   _ROW_SELECTOR_FIXES for exactly the opposite reason.
+
+   A poster whose AI supplied no headers has no <thead> at all, so the banding below
+   starts at the first row and nothing is shaded plum. That is correct - there is no
+   header row to shade - and it is why the header rules key off thead rather than
+   tr:first-child.
+
+   The banding is one row out of phase with the reading view's, on purpose, and it is
+   worth stating because a side-by-side comparison reads as a bug. The reader's first
+   body row is lavender: renderTable builds no <tbody>, so app.html's
+   `tbody tr:nth-child(...)` banding never matches and the `tr:nth-child(2n)` fallback
+   written for the colgroup offset paints row one white - which the header rule then
+   covers in plum, leaving lavender as the first row anyone sees. The poster has a
+   real <thead>, so its first body row really is the first body row, and white there is
+   what app.html:506's own comment says the striping was always meant to be. Same two
+   colours, same alternation, opposite phase. Do not "match" them by shifting this
+   block: that would make the poster open on a shaded row under a plum header. */
+#aiPosterBackdrop .ai-poster-page .ai-poster-table thead th{
+  background:#6F3D5D!important;
+  color:#FFFFFF!important;
+  font-weight:700!important;
+}
+#aiPosterBackdrop .ai-poster-page .ai-poster-table thead th *{color:#FFFFFF!important;background:transparent!important}
+#aiPosterBackdrop .ai-poster-page .ai-poster-table tbody tr:nth-child(odd) td{background:#FFFFFF!important;color:#000000!important}
+#aiPosterBackdrop .ai-poster-page .ai-poster-table tbody tr:nth-child(even) td{background:#E7E6F0!important;color:#000000!important}
+#aiPosterBackdrop .ai-poster-page .ai-poster-table tbody td *{color:#000000!important;background:transparent!important}
+/* Bold markdown inside a cell keeps the poster's 800 weight and loses the blue. The
+   reading view forces every descendant of a body cell to black, so #28467C was the
+   last thing on a poster table that still belonged to the removed variant. (1,2,1)
+   beats app.html:3078's (1,1,1), both !important, and this sheet is injected last. */
+#aiPosterBackdrop .ai-poster-page .ai-poster-table strong{color:#000000!important;font-weight:800!important}
 #aiPosterBackdrop .ai-poster-page .ai-poster-footer{margin-top:6px!important;padding-top:6px!important;gap:6px!important}
 
 /* ---- scaled: the vertical air between two blocks ---- */
 #aiPosterBackdrop .ai-poster-page .ai-poster-group + .ai-poster-group{margin-top:calc(0.42em * var(--cnl-poster-space,1))!important}
-#aiPosterBackdrop .ai-poster-page .ai-poster-table-wrap{margin-top:calc(6pt * var(--cnl-poster-space,1))!important}
-/* The app's own single-column fallback for narrow screens, kept at its own 0.35em
-   base. An exported poster is only 18cm - about 680px - wide, so the grid is one
-   column in the PDF and the PNG and this gap is vertical. That is why it is scaled
-   while the two-column rule above is pinned. */
-@media(max-width:760px){
-  #aiPosterBackdrop .ai-poster-page .ai-poster-section-grid{gap:calc(0.35em * var(--cnl-poster-space,1))!important}
-}
+/* 6pt above and below the whole table block - caption included, since the wrap holds
+   both. Air between two blocks, so it scales; the box it surrounds does not. */
+#aiPosterBackdrop .ai-poster-page .ai-poster-table-wrap{margin:calc(6pt * var(--cnl-poster-space,1)) 0!important}
 /* The box's own padding is pinned; only the flex gap between the blocks stacked in it
    moves, because .ai-poster-section-body is a column flex (app.html:1496-1502). */
 #aiPosterBackdrop .ai-poster-page .ai-poster-section-body{padding:4.5pt 9pt 9pt!important;gap:calc(0.35em * var(--cnl-poster-space,1))!important}
 #aiPosterBackdrop .ai-poster-page .ai-poster-point-block + .ai-poster-point-block{margin-top:calc(0.20em * var(--cnl-poster-space,1))!important}
 #aiPosterBackdrop .ai-poster-page .ai-poster-subsection{margin:0 0 calc(0.18em * var(--cnl-poster-space,1))!important}
-/* Indent pinned, gap above the nested list scaled. */
-#aiPosterBackdrop .ai-poster-page .ai-poster-section ul ul{margin-top:calc(0.20em * var(--cnl-poster-space,1))!important;padding-left:18px!important}
+/* Indent pinned, gap above the nested list scaled. 12px, not the Level-1 18px: the
+   circle marker's box is 1.38em wide and hangs in the padding, so 12px puts the child
+   bullet on the parent text's column rather than a further indent past it. */
+#aiPosterBackdrop .ai-poster-page .ai-poster-section ul ul{margin-top:calc(0.20em * var(--cnl-poster-space,1))!important;padding-left:12px!important}
 #aiPosterBackdrop .ai-poster-page .ai-poster-section ul ul li + li{margin-top:calc(0.20em * var(--cnl-poster-space,1))!important}
-/* The app's own long chain, kept intact and only prefixed. Both levels are 0.20em
-   now, so it no longer tells a Level-1 gap apart from a near-zero nested one; it stays
-   because app.html:1572-1593 sets these two apart and matching its specificity is what
-   keeps the nested-list number off the Level-1 bullets whatever the numbers say. */
-#aiPosterBackdrop .ai-poster-page .ai-poster-section > .ai-poster-section-body .ai-poster-section-col > ul > li + li{margin-top:calc(0.20em * var(--cnl-poster-space,1))!important}
 #aiPosterBackdrop .ai-poster-page .ai-poster-numbered li + li{margin-top:calc(0.20em * var(--cnl-poster-space,1))!important}
 /* The after side of both levels, and of the numbered list with them.
 
    It is a bottom margin on every li and not a second term on `li + li`. These lists
    sit in the multi-column flow, which is block layout, so adjacent vertical margins
-   collapse: between two bullets this 0.15em meets the next item's 0.20em top margin
-   and the larger one wins, leaving the gap at the 0.20em that was asked for rather
-   than the 0.35em the two would make if they both counted. After the last bullet
-   there is no larger neighbour to swallow it, and that is the side which had nothing
-   at all - the section body's flex gap started where the text ended.
+   collapse and a pair never adds: where the two rules above give an item 0.20em of top
+   margin, that 0.20em is the gap and this 0.15em is swallowed by it. After the last
+   item there is no larger neighbour to swallow it, and that is the side which had
+   nothing at all - the section body's flex gap started where the text ended.
+
+   A Level-1 bullet is the case where nothing is swallowed. The only rule that ever gave
+   one a top margin was app.html's own long chain through .ai-poster-section-col, and
+   that element is never built - appendBalancedBlocks has no call site - so the prefixed
+   copy of it matched nothing either and is gone. Between two Level-1 bullets the gap is
+   therefore this 0.15em, 1.8px at the baked 103/90, where two nested bullets get the
+   0.20em above them, 2.3px.
 
    A sublist does not pay it twice. The ul has no bottom padding or border, so its last
    item's margin collapses out through it and then through the parent li, and one
@@ -1092,6 +1198,78 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
   background:color-mix(in srgb,var(--cnl-coral,#e9a8a3) 34%,#fff)!important;
   border-color:var(--cnl-coral,#e9a8a3)!important;
 }
+
+/* ---------- ink: handwriting over a note ----------
+
+   Two canvases rather than one, because a wash highlighter belongs behind the
+   glyphs and a pen belongs over them. Painting both on one canvas would put the
+   wash on top, where it greys the very words it is meant to mark. The stacking is
+   the whole reason for the pair: wash at 0, the note's own text at 1, pen at 2.
+
+   .paper becomes the positioning parent. It already contains the note and already
+   scrolls with it, so a canvas laid over it stays glued to the text through a
+   window resize and through the browser's own zoom without anything having to
+   recompute a transform.
+
+   Neither canvas ever takes a pointer. Drawing is listened for on .paper itself,
+   so a finger or a wheel still scrolls the note while a tool is selected, and only
+   a pen or a held mouse button draws. */
+.paper{position:relative}
+.paper .doc-root{position:relative;z-index:1}
+.cnl-ink-layer{
+  position:absolute;top:0;left:0;
+  pointer-events:none;
+  touch-action:none;
+}
+.cnl-ink-wash{z-index:0}
+.cnl-ink-pen{z-index:2}
+
+/* The note stops selecting under a live tool. Without this a drag with the mouse
+   held down paints a stroke and sweeps a text selection under it at the same
+   time, and the selection's blue wins the repaint. */
+body.cnl-inking .paper .doc-root{user-select:none!important;-webkit-user-select:none!important}
+body.cnl-inking .paper{cursor:crosshair}
+
+/* The palette. Anchored to the reader's right edge, clear of the sidebar toggle,
+   and only ever present in the reader. */
+#cnlInkBar{
+  position:fixed;right:14px;top:50%;transform:translateY(-50%);
+  z-index:120001;
+  display:none;flex-direction:column;gap:6px;
+  padding:7px 6px;
+  background:#FFFFFF;
+  border:1px solid #E3E3E6;border-radius:13px;
+  box-shadow:0 6px 22px rgba(0,0,0,.13);
+}
+body.view-reader #cnlInkBar{display:flex}
+
+/* z-index 120001 puts the bar over the snapshot sheet's 120000, so a note can be
+   annotated with the sheet open. The sheet is its own surface and keeps its own
+   ink, which is why the bar stays reachable rather than being hidden behind it. */
+#cnlInkBar .cnl-ink-btn{
+  width:30px;height:30px;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  background:#FFFFFF;
+  border:1px solid #E3E3E6;border-radius:9px;
+  cursor:pointer;
+  transition:border-color .12s,background .12s;
+}
+#cnlInkBar .cnl-ink-btn:hover{border-color:#B9B9C0}
+#cnlInkBar .cnl-ink-btn[aria-pressed="true"]{
+  border-color:#555879;box-shadow:inset 0 0 0 1px #555879;
+}
+#cnlInkBar .cnl-ink-btn[disabled]{opacity:.34;cursor:default}
+#cnlInkBar .cnl-ink-btn[disabled]:hover{border-color:#E3E3E6}
+
+/* A tool's swatch is the colour it draws in, so the row reads as the marks it
+   makes rather than as a list of names. A wash is a filled tile because that is
+   how it lands on the page; an underliner is a bar for the same reason. */
+#cnlInkBar .cnl-ink-swatch{display:block;border-radius:3px}
+#cnlInkBar .cnl-ink-nib{width:13px;height:13px;border-radius:50%}
+#cnlInkBar .cnl-ink-wash-chip{width:17px;height:13px;border:1px solid rgba(0,0,0,.14)}
+#cnlInkBar .cnl-ink-rule{width:17px;height:4px;border-radius:2px}
+#cnlInkBar .cnl-ink-sep{height:1px;margin:2px 3px;background:#E9E9EC}
+#cnlInkBar .cnl-ink-btn svg{display:block;width:15px;height:15px}
 </style>
 """
 

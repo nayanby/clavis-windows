@@ -1,9 +1,12 @@
-"""The single place this app writes into ``data\\files``.
+"""The only operations that write into ``data\\files``.
 
 Every other subject folder is strictly read-only: the library scanner only globs
-and opens for reading. All four operations here resolve their target inside
-``data\\files\\AI Notes`` and refuse anything else, so a hostile or buggy client
-cannot reach the user's real notes even though it supplies the filename.
+and opens for reading. These functions are handed a root and refuse anything that
+escapes it, so a hostile or buggy client cannot reach the user's real notes even
+though it supplies the filename. Which root it gets is decided by the server from
+a fixed allow-list of two folders - ``My Notes``, where a newly generated note is
+saved, and ``AI Notes``, the earlier destination, kept writable so notes already
+there can still be renamed or deleted.
 
 Deletes move the file into ``data\\trash`` rather than unlinking it. The user
 chose that over permanent deletion and over the Recycle Bin, so a mis-click is
@@ -48,17 +51,17 @@ def safe_name(name: str) -> str | None:
     return f"{stem}{DOCX_SUFFIX}" if stem else None
 
 
-def _resolve(ai_root: Path, name: str) -> Path | None:
-    """Map a supplied name onto a path inside ai_root, or None if unsafe."""
+def _resolve(note_root: Path, name: str) -> Path | None:
+    """Map a supplied name onto a path inside note_root, or None if unsafe."""
     safe = safe_name(name)
     if safe is None:
         return None
-    ai_root = Path(ai_root).resolve()
-    candidate = (ai_root / safe).resolve()
+    note_root = Path(note_root).resolve()
+    candidate = (note_root / safe).resolve()
     # safe_name already removed every separator, so this cannot fail; it stays
     # because it is the actual security boundary and must not depend on that.
-    if not candidate.is_relative_to(ai_root):
-        log.warning("rejected AI Notes path escaping root: %r", name)
+    if not candidate.is_relative_to(note_root):
+        log.warning("rejected note path escaping %s: %r", note_root.name, name)
         return None
     return candidate
 
@@ -78,17 +81,17 @@ def _free(target: Path) -> Path:
     raise AiNotesError("Too many notes share that name. Rename one first.")
 
 
-def save_note(ai_root: Path, name: str, blob: bytes) -> Path:
-    """Write a generated .docx into AI Notes atomically."""
-    target = _resolve(ai_root, name)
+def save_note(note_root: Path, name: str, blob: bytes) -> Path:
+    """Write a generated .docx into note_root atomically."""
+    target = _resolve(note_root, name)
     if target is None:
         raise AiNotesError("That note name is not usable.")
 
-    ai_root = Path(ai_root).resolve()
-    ai_root.mkdir(parents=True, exist_ok=True)
+    note_root = Path(note_root).resolve()
+    note_root.mkdir(parents=True, exist_ok=True)
     target = _free(target)
 
-    fd, tmp_name = tempfile.mkstemp(dir=str(ai_root), prefix=".tmp-", suffix=DOCX_SUFFIX)
+    fd, tmp_name = tempfile.mkstemp(dir=str(note_root), prefix=".tmp-", suffix=DOCX_SUFFIX)
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(blob)
@@ -106,14 +109,14 @@ def save_note(ai_root: Path, name: str, blob: bytes) -> Path:
     return target
 
 
-def rename_note(ai_root: Path, old: str, new: str) -> Path:
-    """Rename a note inside AI Notes. Both ends stay inside the same folder."""
-    src = _resolve(ai_root, old)
-    dst = _resolve(ai_root, new)
+def rename_note(note_root: Path, old: str, new: str) -> Path:
+    """Rename a note inside note_root. Both ends stay inside the same folder."""
+    src = _resolve(note_root, old)
+    dst = _resolve(note_root, new)
     if src is None or dst is None:
         raise AiNotesError("That note name is not usable.")
     if not src.is_file():
-        raise AiNotesError("That note is no longer in the AI Notes folder.")
+        raise AiNotesError("That note is no longer in the folder it was listed from.")
     if dst.exists():
         raise AiNotesError("A note with that name already exists.")
 
@@ -128,13 +131,13 @@ def _trash_name(trash_root: Path, filename: str) -> Path:
     return _free(trash_root / f"{stamp}__{filename}")
 
 
-def delete_note(ai_root: Path, trash_root: Path, name: str) -> Path:
-    """Move one note out of AI Notes and into the trash folder."""
-    src = _resolve(ai_root, name)
+def delete_note(note_root: Path, trash_root: Path, name: str) -> Path:
+    """Move one note out of note_root and into the trash folder."""
+    src = _resolve(note_root, name)
     if src is None:
         raise AiNotesError("That note name is not usable.")
     if not src.is_file():
-        raise AiNotesError("That note is no longer in the AI Notes folder.")
+        raise AiNotesError("That note is no longer in the folder it was listed from.")
 
     trash_root = Path(trash_root).resolve()
     trash_root.mkdir(parents=True, exist_ok=True)
@@ -146,21 +149,21 @@ def delete_note(ai_root: Path, trash_root: Path, name: str) -> Path:
     return dest
 
 
-def delete_folder(ai_root: Path, trash_root: Path) -> int:
-    """Move every note in AI Notes to the trash and report how many went.
+def delete_folder(note_root: Path, trash_root: Path) -> int:
+    """Move every note in note_root to the trash and report how many went.
 
-    The folder itself stays, because it is where the next generated note is
-    saved and the HTML app looks for it by that exact name.
+    The folder itself stays, because it is where the next generated note is saved
+    and both the HTML app and the library scanner look for it by that name.
     """
-    ai_root = Path(ai_root).resolve()
-    if not ai_root.is_dir():
+    note_root = Path(note_root).resolve()
+    if not note_root.is_dir():
         return 0
 
     trash_root = Path(trash_root).resolve()
     trash_root.mkdir(parents=True, exist_ok=True)
 
     moved = 0
-    for path in sorted(ai_root.glob(f"*{DOCX_SUFFIX}")):
+    for path in sorted(note_root.glob(f"*{DOCX_SUFFIX}")):
         if path.name.startswith("~$") or not path.is_file():
             continue
         os.replace(path, _trash_name(trash_root, path.name))

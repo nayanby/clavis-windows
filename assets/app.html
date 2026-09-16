@@ -1588,7 +1588,7 @@ body{font-family:"Averia Serif Libre",serif}
 .ai-poster-section ul li::marker{color:var(--poster-text)}
 .ai-poster-section ul ul{
   margin-top:0.05em;
-  padding-left:18px;
+  padding-left:12px;
   font-size:8.5pt;
   line-height:1.15;
 }
@@ -4400,12 +4400,12 @@ body.view-reader .app-header{
           </div>
           <div id="cnlTopLastRead" class="cnl-top-last-read">Last read: Never</div>
         </div>
-        <button id="aiPosterTopBtn" class="study-top-btn reader-only" type="button" title="Poster">Poster</button>
+        <button id="aiPosterTopBtn" class="study-top-btn reader-only" type="button" title="Snapshot">Snapshot</button>
         <button id="aiFlashcardsTopBtn" class="study-top-btn reader-only" type="button" title="Flashcards">Flashcards</button>
         <button id="aiQuizTopBtn" class="study-top-btn reader-only" type="button" title="Quiz">Quiz</button>
         <button id="aiToolsBtn" class="study-top-btn reader-only ai-keys-top-btn" type="button" title="API keys and AI provider settings" aria-label="API keys and AI provider settings">Gemini</button>
-        <button id="aiSavedPosterBtn" class="icon-btn reader-only" type="button" title="View saved poster for this heading" aria-label="View saved poster for this heading" hidden>▣</button>
-        <button id="saveGeneratedAiDocxBtn" class="study-top-btn reader-only" type="button" hidden>Save DOCX</button>
+        <button id="aiSavedPosterBtn" class="icon-btn reader-only" type="button" title="View saved snapshot for this heading" aria-label="View saved snapshot for this heading" hidden>▣</button>
+        <button id="saveGeneratedAiDocxBtn" class="study-top-btn reader-only" type="button" title="Save this AI-generated note into My Notes" hidden>Save in My Notes</button>
         <button id="saveCurrentFormattedBtn" class="icon-btn reader-only" type="button" title="Save current document as formatted DOCX" aria-label="Save current document as formatted DOCX">⇩</button>
 
       </div>
@@ -4503,7 +4503,7 @@ body.view-reader .app-header{
 <div id="createAiNoteBackdrop" class="folder-modal-backdrop cnl-ai-note-backdrop" role="dialog" aria-modal="true" aria-labelledby="createAiNoteTitle">
   <div class="folder-modal cnl-ai-note-modal">
     <h2 id="createAiNoteTitle">Create with AI</h2>
-    <p>Enter a topic. The note will be generated as a DOCX, placed under <b>AI Notes</b>, and opened with the normal note formatting.</p>
+    <p>Enter a topic. The note is generated as a DOCX and opens in the viewer; save it into <b>My Notes</b> from the top bar.</p>
 
     <label class="cnl-ai-note-label" for="createAiNoteTopic">Topic</label>
     <input id="createAiNoteTopic" class="cnl-ai-note-input" type="text" autocomplete="off" placeholder="e.g. Sarcoidosis">
@@ -4529,7 +4529,7 @@ body.view-reader .app-header{
         <label>Model<input class="cnl-ai-task-model" type="text" autocomplete="off" spellcheck="false"></label>
       </div>
       <div class="cnl-ai-setting-row" data-ai-task="poster">
-        <div class="cnl-ai-setting-name">Poster</div>
+        <div class="cnl-ai-setting-name">Snapshot</div>
         <label>Provider<select class="cnl-ai-task-provider"><option value="gemini">Gemini</option><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option></select></label>
         <label>Model<input class="cnl-ai-task-model" type="text" autocomplete="off" spellcheck="false"></label>
       </div>
@@ -4597,12 +4597,12 @@ body.view-reader .app-header{
 <div id="aiModalBackdrop" class="ai-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
   <div class="ai-modal">
     <div class="ai-modal-head">
-      <h2 id="aiModalTitle">Create Poster / Quiz / Flashcards</h2>
+      <h2 id="aiModalTitle">Create Snapshot / Quiz / Flashcards</h2>
       <button id="aiModalClose" class="ai-modal-close" type="button" aria-label="Close">×</button>
     </div>
 
     <div id="aiKeySettingsPanel">
-      <div class="ai-interface-note">Configure the API provider and keys here. Poster, Flashcards, and Quiz use the provider selected below.</div>
+      <div class="ai-interface-note">Configure the API provider and keys here. Snapshot, Flashcards, and Quiz use the provider selected below.</div>
 
       <div class="ai-field">
         <label for="aiProviderSelect">AI provider</label>
@@ -4676,7 +4676,7 @@ body.view-reader .app-header{
       </select>
       <div class="ai-saved-poster-row">
         <button id="aiViewSourceBtn" class="folder-btn" type="button">View Exact Text Sent</button>
-        <button id="aiViewSavedPosterBtn" class="folder-btn" type="button" hidden>View Saved Poster</button>
+        <button id="aiViewSavedPosterBtn" class="folder-btn" type="button" hidden>View Saved Snapshot</button>
         <span id="aiSavedPosterHint"></span>
       </div>
       <div id="aiFlashcardHeadingCountWrap" class="ai-mode-hidden" style="margin-top:7px">
@@ -4728,7 +4728,7 @@ body.view-reader .app-header{
     </div>
 
     <div id="aiPrimaryActionRow" class="ai-primary-action-row">
-      <button id="aiPrimaryGenerateBtn" class="folder-btn primary" type="button">Create Poster</button>
+      <button id="aiPrimaryGenerateBtn" class="folder-btn primary" type="button">Create Snapshot</button>
     </div>
 
     <div id="aiQuizSettings" class="ai-subtool-panel" hidden>
@@ -4793,7 +4793,7 @@ body.view-reader .app-header{
         <button id="cnlPosterReviewUndo" class="ai-poster-tool-btn cnl-review-undo" type="button" hidden>Undo</button>
         <span id="cnlPosterReviewStatus" class="cnl-poster-review-status"></span>
       </div>
-      <button id="aiPosterChatToggle" class="ai-poster-tool-btn" type="button">Edit poster</button>
+      <button id="aiPosterChatToggle" class="ai-poster-tool-btn" type="button">Edit snapshot</button>
       <button id="aiPosterSave" class="ai-poster-tool-btn" type="button">Save</button>
       <button id="aiPosterPrint" class="ai-poster-tool-btn primary" type="button">Print / PDF</button>
     </div>
@@ -7143,13 +7143,13 @@ $('#saveGeneratedAiDocxBtn')?.addEventListener('click',async()=>{
     await window.cnlSaveGeneratedAiNote();
     btn.disabled=false;
     btn.classList.add('saved');
-    btn.textContent='Saved DOCX ✓';
+    btn.textContent='Saved ✓';
     setTimeout(()=>window.cnlRefreshGeneratedAiSaveButton?.(),1600);
   }catch(err){
     console.error(err);
     alert(err?.message||'Could not save the generated note.');
     btn.disabled=false;
-    btn.textContent='Save DOCX';
+    btn.textContent='Save in My Notes';
   }
 });
 
@@ -8480,7 +8480,7 @@ let localMasterName='Master Folder';
       saveDirectoryHandle=handle;
       btn.textContent=`Save Directory: ${handle.name}`;
       const status=$('#formattedSaveStatus');
-      if(status) status.textContent=`DOCX files will be saved inside “${handle.name}/AI Notes”.`;
+      if(status) status.textContent=`DOCX files will be saved inside “${handle.name}/My Notes”.`;
     }catch(err){
       if(err?.name!=='AbortError') alert(`Could not select the save directory.\n\n${err?.message||err}`);
     }
@@ -8938,6 +8938,232 @@ let localMasterName='Master Folder';
     }
   }
 
+  /* ===== the page-break rule, in Word's own vocabulary ===== */
+
+  /* Word lays the note out itself, when it opens the file, with its own metrics, so
+     the waste thresholds cannot be measured here the way the PDF export measures
+     them against a real Chromium layout. What Word is handed instead is the rule as
+     constraints it then applies with real numbers: every heading, bullet and picture
+     paragraph is kept in one piece, a heading is bonded to the content under it, and
+     a whole section is bonded end to end only when it is small enough that holding it
+     together can never cost the threshold's worth of space. A section too big for
+     that is left to break between its own completed bullet groups, which is the
+     rule's first preferred break point. Estimated heights are used only to choose
+     between those two, never to place a break: no w:pageBreakBefore is written, so a
+     wrong estimate costs a section its bonding rather than mis-paginating the note. */
+
+  const KEEP_WASTE_LINES={
+    heading:{1:16,2:16,3:10,4:10},
+    boldside:{1:7,2:7,3:5},
+    bulletGroup:8
+  };
+
+  // The same section a heading or BoldSide paragraph owns in the PDF planner: the
+  // paragraph plus the content under it, up to the next heading, BoldSide paragraph,
+  // table or picture. A deeper bullet belongs to the bullet that opened the group.
+  function startsKeepGroup(kind,head){
+    if(!head) return true;
+    if(kind.kind==='heading'||kind.kind==='boldside') return true;
+    if(kind.kind==='table'||kind.kind==='image') return true;
+    const inSection=(head.kind==='heading'||head.kind==='boldside');
+    if(kind.kind==='list'&&head.kind==='list') return kind.level<=head.level;
+    return !inSection;
+  }
+
+  function keepGroupLines(head){
+    if(head.kind==='heading') return KEEP_WASTE_LINES.heading[head.level]||16;
+    if(head.kind==='boldside') return KEEP_WASTE_LINES.boldside[head.level]||7;
+    if(head.kind==='list') return KEEP_WASTE_LINES.bulletGroup;
+    return Infinity; // a table or a picture: no threshold, so never chained by size
+  }
+
+  function setKeepFlags(pPr,{keepNext=false,keepLines=false}={}){
+    drop(pPr,['keepNext','keepLines']);
+    if(!keepNext && !keepLines) return;
+    const doc=pPr.ownerDocument;
+    // w:pPr has a fixed child order: these two sit after w:pStyle and ahead of
+    // w:numPr and w:spacing, so they go in before everything but the style.
+    const style=direct(pPr,'pStyle');
+    const at=style ? style.nextSibling : pPr.firstChild;
+    if(keepNext) pPr.insertBefore(wEl(doc,'keepNext'),at);
+    if(keepLines) pPr.insertBefore(wEl(doc,'keepLines'),at);
+  }
+
+  function setCantSplit(tr){
+    let trPr=direct(tr,'trPr');
+    if(!trPr){
+      trPr=wEl(tr.ownerDocument,'trPr');
+      tr.insertBefore(trPr,tr.firstChild); // trPr precedes every w:tc
+    }
+    drop(trPr,['cantSplit']);
+    const cant=wEl(tr.ownerDocument,'cantSplit');
+    // trPr has a fixed child order and cantSplit sits in the middle of it: only
+    // cnfStyle, divId, gridBefore, gridAfter, wBefore and wAfter may precede it, so
+    // it goes in ahead of the first child that is not one of those.
+    const BEFORE=new Set(['cnfStyle','divId','gridBefore','gridAfter','wBefore','wAfter']);
+    const later=Array.from(trPr.children).find(el=>!BEFORE.has(el.localName))||null;
+    if(later) trPr.insertBefore(cant,later); else trPr.appendChild(cant);
+  }
+
+  function sectionBoxPt(docXml){
+    // w:pgSz and w:pgMar are in twentieths of a point; Letter with 1in margins is
+    // the fallback for a note that carries no section properties of its own.
+    const sect=qsa(docXml,'w\\:sectPr, sectPr').pop()||null;
+    const size=sect?directChild(sect,'pgSz'):null;
+    const mar=sect?directChild(sect,'pgMar'):null;
+    const twips=(el,name,fallback)=>{
+      const v=Number(el?attr(el,name):null);
+      return Number.isFinite(v)&&v>0?v:fallback;
+    };
+    const width=twips(size,'w',12240)-twips(mar,'left',1440)-twips(mar,'right',1440);
+    const height=twips(size,'h',15840)-twips(mar,'top',1440)-twips(mar,'bottom',1440);
+    return {widthPt:width/20,heightPt:height/20};
+  }
+
+  function paragraphHeightPt(p,widthPt){
+    const pPr=direct(p,'pPr');
+    const sp=pPr?direct(pPr,'spacing'):null;
+    const gap=(name,fallback)=>{
+      const v=Number(sp?attr(sp,name):null);
+      return Number.isFinite(v)?v:fallback;
+    };
+    const before=gap('before',0), after=gap('after',0), line=gap('line',240);
+    let halfPt=21; // 10.5pt body text, the size applyParagraphFormat just wrote
+    const run=first(p,'w\\:r, r');
+    const runPr=run?direct(run,'rPr'):null;
+    const sz=runPr?direct(runPr,'sz'):null;
+    if(sz){
+      const v=Number(attr(sz,'val'));
+      if(Number.isFinite(v)&&v>0) halfPt=v;
+    }
+    const sizePt=halfPt/2;
+    const text=qsa(p,'w\\:t, t').map(t=>t.textContent||'').join('');
+    const perLine=Math.max(12,Math.floor(widthPt/(sizePt*0.5)));
+    const lines=text.trim()?Math.max(1,Math.ceil(text.length/perLine)):1;
+    return lines*sizePt*(line/240)+(before+after)/20;
+  }
+
+  function tableHeightPt(tbl,widthPt){
+    let total=0;
+    for(const tr of directChildren(tbl,'tr')){
+      let row=0;
+      for(const tc of directChildren(tr,'tc')){
+        let cell=0;
+        for(const p of directChildren(tc,'p')) cell+=paragraphHeightPt(p,widthPt);
+        row=Math.max(row,cell);
+      }
+      total+=row+4; // the cell's own top and bottom padding
+    }
+    return total;
+  }
+
+  // One body-text line, in points, out of the note's own body paragraph: every
+  // threshold in the rule is counted in these, so the pitch has to come from the
+  // document rather than from a constant here.
+  function bodyLinePt(units,widthPt){
+    for(const unit of units){
+      if(unit.kind.kind!=='body'||unit.el.localName!=='p') continue;
+      const pPr=direct(unit.el,'pPr');
+      const sp=pPr?direct(pPr,'spacing'):null;
+      const lineRule=Number(sp?attr(sp,'line'):null);
+      const run=first(unit.el,'w\\:r, r');
+      const runPr=run?direct(run,'rPr'):null;
+      const sz=runPr?direct(runPr,'sz'):null;
+      const halfPt=Number(sz?attr(sz,'val'):null);
+      const pitch=(Number.isFinite(halfPt)&&halfPt>0?halfPt/2:10.5)
+        *(Number.isFinite(lineRule)&&lineRule>0?lineRule/240:293/240);
+      if(pitch>0) return pitch;
+    }
+    return 10.5*(293/240);
+  }
+
+  // Chaining the rows of a table that fits on a page keeps it whole; a taller one is
+  // left to break between rows, each of which stays in one piece on its own.
+  function keepTableWhole(tbl,fits){
+    const rows=directChildren(tbl,'tr');
+    rows.forEach((tr,rowIndex)=>{
+      setCantSplit(tr);
+      const bond=fits&&rowIndex<rows.length-1;
+      for(const tc of directChildren(tr,'tc')){
+        for(const p of directChildren(tc,'p')){
+          setKeepFlags(ensurePPr(p),{keepLines:true,keepNext:bond});
+        }
+      }
+    });
+  }
+
+  function applyPageBreakRules(proto,body){
+    const box=sectionBoxPt(body);
+    const units=Array.from(body.children)
+      .filter(el=>el.localName==='p'||el.localName==='tbl')
+      .map(el=>{
+        if(el.localName==='tbl'){
+          return {el,kind:{kind:'table'},pt:tableHeightPt(el,box.widthPt)};
+        }
+        const merged=proto.mergedPProps(el);
+        const sem=proto.semanticStyleForParagraph(el,merged);
+        let kind;
+        if(sem.kind==='heading') kind={kind:'heading',level:sem.level};
+        else if(sem.kind==='boldside') kind={kind:'boldside',level:sem.level};
+        else{
+          const list=proto.getListInfo(el,merged);
+          if(list) kind={kind:'list',level:Number(list.ilvl||0)};
+          else if(first(el,'w\\:drawing, drawing, w\\:pict, pict, w\\:object, object')){
+            kind={kind:'image'};
+          }else kind={kind:'body'};
+        }
+        return {el,kind,pt:paragraphHeightPt(el,box.widthPt)};
+      });
+
+    const line=bodyLinePt(units,box.widthPt);
+    const groups=[];
+    units.forEach(unit=>{
+      const open=groups.length?groups[groups.length-1]:null;
+      const head=open?open.units[0].kind:null;
+      if(startsKeepGroup(unit.kind,head)) groups.push({units:[]});
+      groups[groups.length-1].units.push(unit);
+    });
+
+    for(const group of groups){
+      const head=group.units[0].kind;
+      const threshold=keepGroupLines(head);
+
+      for(const unit of group.units){
+        if(unit.el.localName==='tbl'){
+          keepTableWhole(unit.el,unit.pt<=box.heightPt);
+          continue;
+        }
+        // An ordinary body paragraph is on none of the rule's protected lists, so it
+        // is left splittable under Word's own widow control, as in the PDF export.
+        if(head.kind==='body'&&unit.kind.kind==='body') continue;
+
+        const pPr=ensurePPr(unit.el);
+        const isHead=unit===group.units[0];
+        const keeps=unit.kind.kind!=='body';
+        // A heading or BoldSide paragraph is always bonded to what follows it, which
+        // is what stops it standing alone at the foot of a page - even when the rest
+        // of its section is too big to hold together.
+        const bondsHead=isHead&&(head.kind==='heading'||head.kind==='boldside');
+        setKeepFlags(pPr,{keepLines:keeps,keepNext:bondsHead});
+      }
+
+      if(threshold===Infinity||head.kind==='body') continue;
+
+      const height=group.units.reduce((sum,u)=>sum+u.pt,0);
+      // Hold the section together only while doing so cannot cost the threshold's
+      // worth of space on the page it was pushed off. Past that, Word breaks it
+      // between completed bullet groups - except that its head stays bonded to the
+      // member after it, set above.
+      if(height+threshold*line>box.heightPt) continue;
+
+      group.units.forEach((unit,i)=>{
+        if(i===group.units.length-1) return; // the last member bonds to nothing
+        if(unit.el.localName!=='p') return;  // tables chain their own rows
+        setKeepFlags(ensurePPr(unit.el),{keepLines:unit.kind.kind!=='body',keepNext:true});
+      });
+    }
+  }
+
   async function formattedBlobFor(record){
     let source=null;
     if(record.serverFresh && record.serverPath){
@@ -8957,6 +9183,7 @@ let localMasterName='Master Folder';
     const body=first(proto.document,'w\\:body, body');
     if(body){
       for(const p of qsa(body,'w\\:p, p')) applyParagraphFormat(proto,p);
+      applyPageBreakRules(proto,body);
     }
     applyTableFormat(proto.document);
 
@@ -9573,6 +9800,17 @@ let localMasterName='Master Folder';
     };
   }
 
+  // The heading the reader is showing right now, or the whole document when it is
+  // not showing one. Built from the navigation index rather than from the dialog's
+  // scope select, which is only populated once the dialog has been opened - and
+  // both of the top bar's snapshot buttons have to work before that.
+  function cnlReadingScopeDescriptor(){
+    const idx=Number(window.cnlCurrentHeadingIndex);
+    return Number.isFinite(idx)
+      ? aiPosterScopeDescriptor(String(idx),aiHeadingLabelFromIndex(idx))
+      : aiPosterScopeDescriptor('full','Full document');
+  }
+
 
 
 
@@ -9812,7 +10050,7 @@ let localMasterName='Master Folder';
   function cnlActivityDisplayMethod(method){
     return method==='flashcards' ? 'Flashcards'
       : method==='quiz' ? 'Quiz'
-      : method==='poster' ? 'Poster'
+      : method==='poster' ? 'Snapshot'
       : method;
   }
 
@@ -10209,7 +10447,7 @@ let localMasterName='Master Folder';
     btn.classList.toggle('is-marked',!!today);
     btn.textContent=today ? 'Reviewed today' : 'Mark as reviewed';
     undo.hidden=!today;
-    status.textContent=today ? `Poster · ${cnlFormatDateTime(today.at)}` : '';
+    status.textContent=today ? `Snapshot · ${cnlFormatDateTime(today.at)}` : '';
     group.dataset.scopeKey=descriptor.scopeKey;
   }
 
@@ -10331,7 +10569,7 @@ let localMasterName='Master Folder';
       })
     });
     const data=await res.json().catch(()=>({}));
-    if(!res.ok) throw new Error(data.error || `Could not save poster (${res.status}).`);
+    if(!res.ok) throw new Error(data.error || `Could not save snapshot (${res.status}).`);
     return data;
   }
 
@@ -10342,7 +10580,7 @@ let localMasterName='Master Folder';
     const res=await fetch(url,{cache:'no-store'});
     if(res.status===404) return null;
     const data=await res.json().catch(()=>null);
-    if(!res.ok) throw new Error(data?.error || `Could not read saved poster (${res.status}).`);
+    if(!res.ok) throw new Error(data?.error || `Could not read saved snapshot (${res.status}).`);
     return data;
   }
 
@@ -10441,7 +10679,7 @@ let localMasterName='Master Folder';
       const status=$('#aiPosterSaveStatus');
       if(status){
         status.className='ai-poster-save-status ok';
-        status.textContent='Saved automatically · first poster for this section';
+        status.textContent='Saved automatically · first snapshot for this section';
       }
       await aiRefreshSavedPosterUI(descriptor);
     }catch(err){
@@ -10834,10 +11072,10 @@ let localMasterName='Master Folder';
         aiSavedPosterForCurrentScope=saved;
         if(modalBtn) modalBtn.hidden=false;
         if(headerBtn) headerBtn.hidden=false;
-        if(modalHint) modalHint.textContent='Saved poster available for this section.';
+        if(modalHint) modalHint.textContent='Saved snapshot available for this section.';
         if(headerBtn){
           headerBtn.dataset.scopeValue=descriptor.scopeValue;
-          headerBtn.title=`View saved poster: ${descriptor.scopeLabel}`;
+          headerBtn.title=`View saved snapshot: ${descriptor.scopeLabel}`;
         }
         return saved;
       }
@@ -10847,13 +11085,19 @@ let localMasterName='Master Folder';
     return null;
   }
 
-  async function aiShowSavedPosterForDescriptor(descriptor=null){
+  // Returns whether a snapshot was opened. quiet reports "there is none" by
+  // returning false instead of alerting, which is what lets the top-bar button
+  // fall through to making one; the UI refresh is skipped on that path because it
+  // would only hide the button and look up a record just found to be absent.
+  async function aiShowSavedPosterForDescriptor(descriptor=null,{quiet=false}={}){
     descriptor=descriptor || aiPosterScopeDescriptor();
     const saved=await aiLoadSavedPosterForDescriptor(descriptor);
     if(!saved?.data){
-      alert('No saved poster was found for this section.');
-      await aiRefreshSavedPosterUI(descriptor);
-      return;
+      if(!quiet){
+        alert('No saved snapshot was found for this section.');
+        await aiRefreshSavedPosterUI(descriptor);
+      }
+      return false;
     }
     aiRenderSummaryPoster(saved.data,{
       ...(saved.meta||{}),
@@ -10862,6 +11106,7 @@ let localMasterName='Master Folder';
       saved:true,
       savedAt:saved.savedAt
     });
+    return true;
   }
 
   // Rapid Revision opens a poster straight from the file the home screen listed, so
@@ -11523,7 +11768,7 @@ Requirements:
     if(!aiPosterChatMessages.length){
       const empty=document.createElement('div');
       empty.className='ai-poster-chat-msg assistant';
-      empty.textContent='After a poster is generated, type any change here and the app will revise the poster while keeping the same topic coverage.';
+      empty.textContent='After a snapshot is generated, type any change here and the app will revise the snapshot while keeping the same topic coverage.';
       wrap.appendChild(empty);
       return;
     }
@@ -11554,7 +11799,7 @@ Requirements:
   }
 
   function aiBuildPosterRevisionPrompt(changeRequest){
-    if(!aiCurrentPosterPayload?.data) throw new Error('Generate or open a poster first.');
+    if(!aiCurrentPosterPayload?.data) throw new Error('Generate or open a snapshot first.');
     const descriptor=aiCurrentPosterPayload.scope || aiPosterScopeDescriptor();
     const sourceMaterial=aiSourceMaterialFromScopeDescriptor(descriptor);
     const historyText=aiPosterChatMessages.map((msg,idx)=>`${idx+1}. ${msg.role.toUpperCase()}: ${msg.text}`).join('\n');
@@ -11570,7 +11815,7 @@ Requirements:
       return;
     }
     if(!aiGetActiveKey('poster')) throw new Error(`Save your ${aiProviderLabel('poster')} API key first.`);
-    if(!aiCurrentPosterPayload?.data) throw new Error('Generate or open a poster first.');
+    if(!aiCurrentPosterPayload?.data) throw new Error('Generate or open a snapshot first.');
 
     aiPosterChatMessages.push({role:'user',text});
     aiPosterChatMessages.push({role:'assistant',text:'Working on those changes…'});
@@ -11581,12 +11826,12 @@ Requirements:
       const prompt=aiBuildPosterRevisionPrompt(text);
       aiLastSentPrompt=prompt;
       const data=await aiCallSelectedProvider(prompt,SUMMARY_SCHEMA,'poster');
-      aiPosterChatMessages[aiPosterChatMessages.length-1]={role:'assistant',text:'Poster updated. You can keep refining it with more chat instructions.'};
+      aiPosterChatMessages[aiPosterChatMessages.length-1]={role:'assistant',text:'Snapshot updated. You can keep refining it with more chat instructions.'};
       const docName=$('#filename')?.textContent||aiCurrentPosterPayload?.meta?.docName||'';
       const descriptor=aiCurrentPosterPayload?.scope || aiPosterScopeDescriptor();
       aiRenderSummaryPoster(data,{docName,scopeLabel:aiScopeLabelFromDescriptor(descriptor),scopeValue:descriptor.scopeValue || 'full',keepChat:true,revised:true,provider:aiProviderLabel('poster')});
     }catch(err){
-      aiPosterChatMessages[aiPosterChatMessages.length-1]={role:'assistant',text:'Could not update poster: '+(err?.message||'Unknown error.')};
+      aiPosterChatMessages[aiPosterChatMessages.length-1]={role:'assistant',text:'Could not update snapshot: '+(err?.message||'Unknown error.')};
       console.error(err);
     }
     aiPosterChatRender();
@@ -11733,7 +11978,7 @@ Requirements:
       const chatPanel=$('#aiPosterChatPanel');
       if(chatPanel) chatPanel.hidden=true;
       const chatToggle=$('#aiPosterChatToggle');
-      if(chatToggle) chatToggle.textContent='Edit poster';
+      if(chatToggle) chatToggle.textContent='Edit snapshot';
     }
     aiPosterChatRender();
 
@@ -11743,7 +11988,7 @@ Requirements:
     if(saveStatus){
       saveStatus.className='ai-poster-save-status'+(meta?.saved?' ok':'');
       saveStatus.textContent=meta?.saved
-        ? 'Loaded saved poster'+(meta?.savedAt ? ` · ${new Date(meta.savedAt).toLocaleString()}` : '')
+        ? 'Loaded saved snapshot'+(meta?.savedAt ? ` · ${new Date(meta.savedAt).toLocaleString()}` : '')
         : '';
     }
 
@@ -12861,7 +13106,7 @@ function aiRenderFlashcards(data,opts={}){
 
     if(title){
       title.textContent=
-        isPoster ? 'Poster' :
+        isPoster ? 'Snapshot' :
         isFlashcards ? 'Flashcards' :
         isQuiz ? 'Quiz' :
         'AI Keys & Provider';
@@ -12872,7 +13117,7 @@ function aiRenderFlashcards(data,opts={}){
         primaryBtn.textContent='Add More Flashcards';
         primaryBtn.dataset.kind='flashcards';
       }else{
-        primaryBtn.textContent='Create Poster';
+        primaryBtn.textContent='Create Snapshot';
         primaryBtn.dataset.kind='poster';
       }
     }
@@ -13041,7 +13286,16 @@ function aiRenderFlashcards(data,opts={}){
     aiModalBackdrop.classList.add('show');
   });
 
+  // Opens the snapshot for the heading being read, and only offers to make one
+  // when that heading has none. The button is the way back into a snapshot that
+  // already exists - one the phone wrote, most of them - rather than the way into
+  // the generator, so a failed lookup falls through instead of stranding it.
   aiPosterTopBtn?.addEventListener('click',async()=>{
+    try{
+      if(await aiShowSavedPosterForDescriptor(cnlReadingScopeDescriptor(),{quiet:true})) return;
+    }catch(err){
+      console.warn('Saved snapshot lookup failed',err);
+    }
     if(await aiPrepareStudyInterface('poster')) aiModalBackdrop.classList.add('show');
   });
 
@@ -13180,7 +13434,7 @@ function aiRenderFlashcards(data,opts={}){
     const panel=$('#aiPosterChatPanel');
     if(!panel) return;
     panel.hidden=!panel.hidden;
-    $('#aiPosterChatToggle').textContent=panel.hidden?'Edit poster':'Hide edit';
+    $('#aiPosterChatToggle').textContent=panel.hidden?'Edit snapshot':'Hide edit';
     if(!panel.hidden) $('#aiPosterChatInput')?.focus();
   });
   $('#aiPosterChatClear')?.addEventListener('click',()=>aiResetPosterChat());
@@ -13190,7 +13444,7 @@ function aiRenderFlashcards(data,opts={}){
       await aiRevisePosterFromChat();
     }catch(err){
       console.error(err);
-      aiPosterChatMessages.push({role:'assistant',text:'Could not update poster: '+(err?.message||'Unknown error.')});
+      aiPosterChatMessages.push({role:'assistant',text:'Could not update snapshot: '+(err?.message||'Unknown error.')});
       aiPosterChatRender();
     }finally{
       qsa(document,'.ai-tool-btn,#aiCreateQuizBtn,#aiPosterChatSend,#aiPosterChatClear').forEach(b=>b.disabled=false);
@@ -13261,25 +13515,21 @@ function aiRenderFlashcards(data,opts={}){
   });
 
   $('#aiSavedPosterBtn')?.addEventListener('click',async()=>{
-    const idx=Number(window.cnlCurrentHeadingIndex);
-    const descriptor=Number.isFinite(idx)
-      ? aiPosterScopeDescriptor(String(idx),aiHeadingLabelFromIndex(idx))
-      : aiPosterScopeDescriptor('full','Full document');
-    await aiShowSavedPosterForDescriptor(descriptor);
+    await aiShowSavedPosterForDescriptor(cnlReadingScopeDescriptor());
   });
 
   $('#aiPosterSave')?.addEventListener('click',async()=>{
     const btn=$('#aiPosterSave');
     const status=$('#aiPosterSaveStatus');
     if(!aiCurrentPosterPayload){
-      alert('Generate or open a poster first.');
+      alert('Generate or open a snapshot first.');
       return;
     }
 
     try{
       btn.disabled=true;
       status.className='ai-poster-save-status';
-      status.textContent='Saving poster…';
+      status.textContent='Saving snapshot…';
 
       const payload={
         ...aiCurrentPosterPayload,
@@ -13291,13 +13541,13 @@ function aiRenderFlashcards(data,opts={}){
       status.className='ai-poster-save-status ok';
       status.textContent=result?.path
         ? `Saved in ${result.path}`
-        : 'Poster saved in the notes folder';
+        : 'Snapshot saved';
 
       await aiRefreshSavedPosterUI(payload.scope);
     }catch(err){
       console.error(err);
       status.className='ai-poster-save-status err';
-      status.textContent=err?.message || 'Could not save poster.';
+      status.textContent=err?.message || 'Could not save snapshot.';
     }finally{
       btn.disabled=false;
     }
@@ -13936,7 +14186,8 @@ Before returning JSON, silently confirm that:
 
  <w:style w:type="character" w:styleId="Emphasis">
   <w:name w:val="Emphasis"/>
-  <w:rPr><w:i/><w:iCs/><w:color w:val="6F3D5D"/></w:rPr>
+  <!-- Bold, not Word's usual italic: the user wants plum key terms to carry weight. -->
+  <w:rPr><w:b/><w:bCs/><w:color w:val="6F3D5D"/></w:rPr>
  </w:style>
 </w:styles>`;
   }
@@ -14044,7 +14295,7 @@ Before returning JSON, silently confirm that:
     if(active){
       btn.disabled=false;
       btn.classList.toggle('saved',!!record.aiDocxSavedAt);
-      btn.textContent=record.aiDocxSavedAt?'Save DOCX Again':'Save DOCX';
+      btn.textContent=record.aiDocxSavedAt?'Save in My Notes Again':'Save in My Notes';
     }
   }
 
@@ -14067,8 +14318,8 @@ Before returning JSON, silently confirm that:
 
     const blob=record.file instanceof Blob ? record.file : record.blob;
     if(!(blob instanceof Blob)) throw new Error('The generated DOCX is no longer available in this session.');
-    const aiNotesDir=await saveDirectoryHandle.getDirectoryHandle('AI Notes',{create:true});
-    const fileHandle=await aiNotesDir.getFileHandle(record.fileName||`${record.displayName||'AI Note'}.docx`,{create:true});
+    const myNotesDir=await saveDirectoryHandle.getDirectoryHandle('My Notes',{create:true});
+    const fileHandle=await myNotesDir.getFileHandle(record.fileName||`${record.displayName||'AI Note'}.docx`,{create:true});
     const writable=await fileHandle.createWritable();
     await writable.write(blob);
     await writable.close();
@@ -14099,7 +14350,7 @@ Before returning JSON, silently confirm that:
 
     await renderDocumentBlob(file,{
       displayName:stripDocxExtension(fileName),
-      folderName:'AI Notes',
+      folderName:'My Notes',
       documentId:null,
       markPending:true,
       pendingKey:key
@@ -14115,9 +14366,9 @@ Before returning JSON, silently confirm that:
       record.savedByUser=true;
     }
 
-    saveFolderName('AI Notes');
+    saveFolderName('My Notes');
     cnlGeneratedAiRecordKey=key;
-    currentSubject='AI Notes';
+    currentSubject='My Notes';
     currentReaderDocKey=key;
     setAppView('reader');
     if(record) renderReaderSidebar({...record,id:key,storageKey:key,_pending:true});

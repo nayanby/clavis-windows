@@ -19,7 +19,18 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import ai_notes, html_transform, library, paths, posters, render
+from . import (
+    ai_notes,
+    html_transform,
+    ink,
+    library,
+    listen,
+    paper,
+    paths,
+    pdf_engine,
+    posters,
+    render,
+)
 
 log = logging.getLogger("cnl_desktop.server")
 
@@ -107,16 +118,35 @@ def _clean_layout(payload) -> dict:
     return cleaned
 
 
-# The reader's three type controls and the poster's three are one system now: a
-# percentage of the designed size, stepped, drawn from one of two ladders. Text size
-# steps 1% at a time between 99 and 105; the four spacing scales keep a coarser 5%
-# run and reach down to the 70 the reader used to be missing. These bound a posted
-# preference to something the UI can offer.
+# The one type preference the client cannot compute for itself is the face. Beside it
+# the reader keeps three scales, which are controls again; the poster's own three are
+# still baked into the client at the values the app was being read at, so nothing
+# offers them and nothing posts them.
 _VIEW_FONTS = ("averia", "inter")
-_MIN_TEXT_SCALE = 99.0
-_MAX_TEXT_SCALE = 105.0
-_MIN_SPACE_SCALE = 70.0
-_MAX_SPACE_SCALE = 120.0
+
+# What a record saved while those three were controls still carries. Dropping them on
+# the way through a save is what stops them being merged forward forever, which is the
+# same treatment the two reading-mode keys already get.
+_RETIRED_SCALE_KEYS = (
+    "posterText",
+    "posterSpace",
+    "posterLine",
+)
+
+# The reader's three scales as the same five-rung ladders the client offers: two steps
+# either side of the value each was baked at, 5% a step for text size and 10% for the
+# two spacings. Built from the default and the step rather than written out, so the
+# server's ends cannot drift away from the client's middle.
+_READER_SCALE_DEFAULTS = {"textScale": 102, "lineScale": 95, "paraScale": 70}
+_READER_SCALE_STEPS = {"textScale": 5, "lineScale": 10, "paraScale": 10}
+_READER_SCALE_RUNGS = 2
+_READER_SCALES = {
+    key: tuple(
+        centre + offset * _READER_SCALE_STEPS[key]
+        for offset in range(-_READER_SCALE_RUNGS, _READER_SCALE_RUNGS + 1)
+    )
+    for key, centre in _READER_SCALE_DEFAULTS.items()
+}
 
 # The scheduler's five live settings, as the same five menus the client offers. They
 # are choices rather than ranges: unlike a percentage, a retention or an interval the
@@ -144,10 +174,10 @@ def _prefs_choice(value, allowed) -> str | None:
 def _prefs_choice_number(value, allowed) -> int | float | None:
     """Return a posted number only if the menu actually offers it.
 
-    Not clamped first, unlike _prefs_number: these are choices rather than ranges,
-    and clamping would quietly turn a posted 5000 reviews/day into the 9999 the
-    client labels Unlimited. Returned as an int when whole, so four of the five land
-    in the stored record as the counts they are rather than as 30.0.
+    Not clamped: these are choices rather than ranges, and clamping would quietly
+    turn a posted 5000 reviews/day into the 9999 the client labels Unlimited.
+    Returned as an int when whole, so four of the five land in the stored record as
+    the counts they are rather than as 30.0.
     """
     try:
         number = float(value)
@@ -158,29 +188,15 @@ def _prefs_choice_number(value, allowed) -> int | float | None:
     return int(number) if number.is_integer() else number
 
 
-def _prefs_number(value, low: float, high: float) -> float | None:
-    """Clamp one posted number, or None if it is not a finite number at all.
-
-    NaN has to be rejected before json.dumps, which would serialise it as the
-    bare word NaN and hand the app a body it cannot parse.
-    """
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return None
-    if not math.isfinite(number):
-        return None
-    return round(min(max(number, low), high), 2)
-
-
 def _clean_prefs(payload) -> dict:
-    """Reduce posted preferences to the values the reader, poster and scheduler use.
+    """Reduce posted preferences to the values the reader and the scheduler use.
 
     Unrecognised keys are dropped rather than rejected, and the caller merges the
     result over what is already on disk, so one malformed field costs that field
     alone instead of resetting everything the user had chosen. Because that merge
-    keeps stored keys, the caller is also what retires the two an older build wrote
-    for a reading mode this one no longer has.
+    keeps stored keys, the caller is also what retires a key this build no longer
+    reads: the two an older build wrote for a reading mode it did not have, and the
+    poster's three scales, which are baked into the client instead.
     """
     if not isinstance(payload, dict):
         return {}
@@ -190,15 +206,10 @@ def _clean_prefs(payload) -> dict:
     if font:
         cleaned["font"] = font
 
-    for key, low, high in (("textScale", _MIN_TEXT_SCALE, _MAX_TEXT_SCALE),
-                           ("lineScale", _MIN_SPACE_SCALE, _MAX_SPACE_SCALE),
-                           ("paraScale", _MIN_SPACE_SCALE, _MAX_SPACE_SCALE),
-                           ("posterText", _MIN_TEXT_SCALE, _MAX_TEXT_SCALE),
-                           ("posterSpace", _MIN_SPACE_SCALE, _MAX_SPACE_SCALE),
-                           ("posterLine", _MIN_SPACE_SCALE, _MAX_SPACE_SCALE)):
-        scale = _prefs_number(payload.get(key), low, high)
-        if scale is not None:
-            cleaned[key] = scale
+    for key, ladder in _READER_SCALES.items():
+        number = _prefs_choice_number(payload.get(key), ladder)
+        if number is not None:
+            cleaned[key] = number
 
     fsrs = payload.get("fsrs")
     if isinstance(fsrs, dict):
@@ -238,6 +249,16 @@ class AppServer(ThreadingHTTPServer):
         self._html_cache: str | None = None
 
         paths.ensure_data_tree(self.data_root)
+
+        # Once at startup rather than on the route that lists snapshots: the home
+        # screen waits on that route, and a pack holding a whole library would make
+        # the first paint wait on a migration. Never fatal - a library whose pack
+        # cannot be read still opens, it just opens without the rows inside it.
+        try:
+            posters.import_legacy_pack(self.study_root)
+        except Exception:
+            log.exception("could not import the snapshot pack")
+
         super().__init__((host, port), Handler)
 
     @property
@@ -318,6 +339,22 @@ class Handler(BaseHTTPRequestHandler):
                 self._serve_poster_get(query)
             elif route == "/api/layout":
                 self._serve_layout_get(query)
+            elif route == "/api/ink":
+                self._serve_ink_get(query)
+            elif route == "/api/listen":
+                self._serve_listen_get(query)
+            elif route == "/api/listen/clip":
+                self._serve_listen_clip(query)
+            elif route == "/api/pdfs":
+                self._serve_pdf_list()
+            elif route == "/api/paper":
+                self._serve_paper_list()
+            elif route == "/api/paper/outline":
+                self._serve_paper_outline_get(query)
+            elif route == "/api/pdf/outline":
+                self._serve_pdf_outline(query)
+            elif route == "/api/pdf/page":
+                self._serve_pdf_page(query)
             elif route == "/api/prefs":
                 self._serve_prefs_get()
             elif route == "/app.ico":
@@ -329,6 +366,9 @@ class Handler(BaseHTTPRequestHandler):
         except html_transform.TransformError as err:
             log.error("HTML rewrite failed: %s", err)
             self._send_json(500, {"error": str(err)})
+        except (listen.ListenError, paper.PaperError, pdf_engine.PdfError) as err:
+            # Wording written for the user, same as the POST routes treat theirs.
+            self._send_json(400, {"error": str(err)})
         except Exception:  # keep one bad request from killing the thread
             log.exception("unhandled error on GET %s", self.path)
             self._send_json(500, {"error": "Internal server error."})
@@ -343,6 +383,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._serve_poster_post()
             elif parsed.path == "/api/layout":
                 self._serve_layout_post()
+            elif parsed.path == "/api/ink":
+                self._serve_ink_post()
+            elif parsed.path == "/api/paper":
+                self._serve_paper_post()
+            elif parsed.path == "/api/listen":
+                self._serve_listen_post()
             elif parsed.path == "/api/prefs":
                 self._serve_prefs_post()
             elif parsed.path == "/api/ai-note":
@@ -351,7 +397,15 @@ class Handler(BaseHTTPRequestHandler):
                 self._serve_export_post()
             else:
                 self._send_json(404, {"error": f"No such endpoint: {parsed.path}"})
-        except (ai_notes.AiNotesError, posters.PosterError, render.RenderError) as err:
+        except (
+            ai_notes.AiNotesError,
+            ink.InkError,
+            listen.ListenError,
+            paper.PaperError,
+            pdf_engine.PdfError,
+            posters.PosterError,
+            render.RenderError,
+        ) as err:
             # These carry wording written for the user, not a stack trace.
             self._send_json(400, {"error": str(err)})
         except Exception:
@@ -434,6 +488,283 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._send_json(200, payload)
 
+    def _serve_ink_get(self, query: dict) -> None:
+        params = {k: v[0] if v else "" for k, v in query.items()}
+        doc = (params.get("doc") or "").strip()
+        if not doc:
+            self._send_json(400, {"error": "Missing 'doc' parameter."})
+            return
+
+        payload = ink.read_ink(self.app.data_root, doc, params.get("scope"))
+        if payload is None:
+            # 404 means "nothing drawn yet" to the app; it is not a failure.
+            self._send_json(404, {"error": "Not found."})
+            return
+        self._send_json(200, payload)
+
+    def _serve_ink_post(self) -> None:
+        # A page of dense handwriting runs to a few hundred kilobytes, and the
+        # module's own caps decide what survives being parsed. This is only the
+        # gate before the parse, so it is generous rather than exact.
+        body = self._read_json(24 * 1024 * 1024)
+        if body is None:
+            return
+
+        doc = str(body.get("doc") or "").strip()
+        if not doc:
+            self._send_json(400, {"error": "Missing 'doc'."})
+            return
+
+        scope = body.get("scope")
+        if body.get("clear"):
+            ink.delete_ink(self.app.data_root, doc, scope)
+            self._send_json(200, {"ok": True, "strokes": 0})
+            return
+
+        document = ink.clean_document(body.get("ink"))
+        path = ink.write_ink(self.app.data_root, doc, scope, document)
+        if path is None:
+            self._send_json(400, {"error": "Could not tell which note that ink belongs to."})
+            return
+
+        self._send_json(200, {"ok": True, "strokes": len(document["strokes"])})
+
+    def _serve_listen_get(self, query: dict) -> None:
+        """What has already been written and spoken for one section.
+
+        Answered before the app asks for anything expensive, so a chapter listened
+        to yesterday starts playing without another AI call or another trip to a
+        voice service. The script comes back in full rather than as a flag: the app
+        needs the text to follow along with, and it is the same few kilobytes it
+        would have to fetch separately anyway.
+        """
+        params = {k: v[0] if v else "" for k, v in query.items()}
+        key = (params.get("key") or "").strip()
+        if not key:
+            self._send_json(400, {"error": "Missing 'key' parameter."})
+            return
+
+        self._send_json(200, listen.describe(key, params.get("voice")))
+
+    def _serve_listen_clip(self, query: dict) -> None:
+        """One clip of speech, played straight out of the cache.
+
+        Served as audio rather than wrapped in JSON so the page can hand the URL to
+        an <audio> element and let the browser stream and seek it. Cached hard for
+        the same reason a rendered PDF page is: a clip is the same bytes every time
+        until the script behind it changes, and changing it clears the folder.
+        """
+        params = {k: v[0] if v else "" for k, v in query.items()}
+        key = (params.get("key") or "").strip()
+        if not key:
+            self._send_json(400, {"error": "Missing 'key' parameter."})
+            return
+
+        path = listen.find_clip(key, params.get("voice"), params.get("index") or 0)
+        if path is None:
+            # 404 means "not spoken yet" to the app; it is not a failure.
+            self._send_json(404, {"error": "Not found."})
+            return
+
+        try:
+            body = path.read_bytes()
+        except OSError:
+            log.warning("could not read clip %s", path)
+            self._send_json(404, {"error": "Not found."})
+            return
+
+        self.send_response(200)
+        self.send_header("Content-Type", listen.content_type(path.suffix))
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Accept-Ranges", "none")
+        self.send_header("Cache-Control", "private, max-age=3600")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _serve_listen_post(self) -> None:
+        """Store a script, store a clip, or throw a section's audio away.
+
+        Three actions on one route because all three are the same cache seen from
+        different sides, and the app does them in sequence for a single chapter.
+
+        The synthesis is not here. The page holds the API keys and makes both the
+        script call and the voice call itself, the way it already makes every other
+        AI call, and hands the result here to be kept.
+        """
+        # A clip arrives base64'd inside the JSON, so the gate has to clear the
+        # module's own 32MB clip cap plus a third for the encoding.
+        body = self._read_json(48 * 1024 * 1024)
+        if body is None:
+            return
+
+        key = str(body.get("key") or "").strip()
+        if not key:
+            self._send_json(400, {"error": "Missing 'key'."})
+            return
+
+        voice = body.get("voice")
+
+        if body.get("clear"):
+            # Without a voice this takes the script too, which is what the app
+            # wants when the note behind it was edited and the reading is stale.
+            gone = listen.clear(key, voice if not body.get("all") else None)
+            self._send_json(200, {"ok": True, "removed": gone})
+            return
+
+        if "script" in body:
+            script = body.get("script")
+            listen.write_script(key, script)
+            chunks = listen.segment(script)
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "chunks": chunks,
+                    "digest": listen.script_digest(script),
+                    "gapMs": listen.SECTION_GAP_MS,
+                },
+            )
+            return
+
+        if "audio" in body:
+            try:
+                audio = base64.b64decode(str(body.get("audio") or ""), validate=True)
+            except (ValueError, TypeError):
+                self._send_json(400, {"error": "That clip was not readable audio."})
+                return
+
+            listen.write_clip(
+                key,
+                voice,
+                body.get("index") or 0,
+                audio,
+                body.get("format") or "mp3",
+            )
+            self._send_json(200, {"ok": True, "bytes": len(audio)})
+            return
+
+        self._send_json(400, {"error": "Nothing to do: send a script, a clip, or clear."})
+
+    def _serve_pdf_list(self) -> None:
+        found = pdf_engine.list_pdfs(self.app.data_root)
+        log.info("PDF scan: %d file(s)", len(found))
+        self._send_json(200, {"pdfs": found})
+
+    def _serve_paper_list(self) -> None:
+        """Everything the paper screens list: the PDF shelf and the notebooks.
+
+        One route for both because the two are shown side by side and neither is
+        useful without the folder list, so three requests would only mean three
+        chances for the screen to paint half of itself.
+        """
+        root = self.app.data_root
+        paper.adopt_pdfs(root)
+        self._send_json(
+            200,
+            {
+                "pdfs": paper.list_pdfs(root),
+                "folders": paper.list_pdf_folders(root),
+                "notebooks": paper.list_notebooks(root),
+            },
+        )
+
+    def _serve_paper_outline_get(self, query: dict) -> None:
+        params = {k: v[0] if v else "" for k, v in query.items()}
+        key = (params.get("key") or "").strip()
+        if not key:
+            self._send_json(400, {"error": "Missing 'key' parameter."})
+            return
+        self._send_json(200, {"outline": paper.read_outline(self.app.data_root, key)})
+
+    def _serve_paper_post(self) -> None:
+        """Every change to the shelf and the notebooks, told apart by 'action'.
+
+        One route rather than nine, because they all rewrite one of the same small
+        indexes and each would otherwise be four lines of dispatch for one call.
+        """
+        body = self._read_json(1 * 1024 * 1024)
+        if body is None:
+            return
+
+        root = self.app.data_root
+        action = str(body.get("action") or "").strip()
+        item_id = body.get("id")
+
+        if action == "rename-pdf":
+            self._send_json(200, {"pdf": paper.rename_pdf(root, item_id, body.get("name"))})
+        elif action == "move-pdf":
+            self._send_json(200, {"pdf": paper.move_pdf(root, item_id, body.get("folder"))})
+        elif action == "delete-pdf":
+            self._send_json(200, {"pdf": paper.delete_pdf(root, item_id)})
+        elif action == "create-folder":
+            self._send_json(200, {"folder": paper.create_pdf_folder(root, body.get("name"))})
+        elif action == "create-notebook":
+            notebook = paper.create_notebook(root, body.get("name"), bool(body.get("ruled", True)))
+            self._send_json(200, {"notebook": notebook})
+        elif action == "rename-notebook":
+            self._send_json(200, {"notebook": paper.rename_notebook(root, item_id, body.get("name"))})
+        elif action == "add-page":
+            self._send_json(200, {"notebook": paper.add_notebook_page(root, item_id)})
+        elif action == "set-pages":
+            self._send_json(200, {"notebook": paper.set_notebook_pages(root, item_id, body.get("pages"))})
+        elif action == "delete-notebook":
+            self._send_json(200, {"notebook": paper.delete_notebook(root, item_id)})
+        elif action == "outline":
+            rows = paper.write_outline(root, body.get("key"), body.get("outline"))
+            self._send_json(200, {"outline": rows})
+        else:
+            self._send_json(400, {"error": f"Unknown action: {action or '(none)'}"})
+
+    def _pdf_at(self, query: dict) -> Path:
+        """The PDF one request names, or a refusal the user can read."""
+        params = {k: v[0] if v else "" for k, v in query.items()}
+        return pdf_engine.resolve(self.app.data_root, params.get("doc"))
+
+    def _serve_pdf_outline(self, query: dict) -> None:
+        """A PDF's bookmarks and how many pages it has.
+
+        The two together because the view needs both before it can draw anything,
+        and asking for them separately would open the document twice.
+        """
+        path = self._pdf_at(query)
+        self._send_json(
+            200,
+            {
+                "pages": pdf_engine.page_count(path),
+                "outline": pdf_engine.outline(path),
+            },
+        )
+
+    def _serve_pdf_page(self, query: dict) -> None:
+        """One page drawn to a PNG.
+
+        The page's shape rides back in a header rather than in the body, because the
+        body is the image: the view needs the aspect to size the row it is about to
+        put the image in, and reading it off the decoded image would mean waiting
+        for the decode. Cached hard - a page of a PDF that has not changed is the
+        same pixels every time, and the view asks for the same page whenever it
+        scrolls back to it.
+        """
+        params = {k: v[0] if v else "" for k, v in query.items()}
+        path = pdf_engine.resolve(self.app.data_root, params.get("doc"))
+
+        png, aspect = pdf_engine.render_page(
+            path,
+            params.get("page") or 0,
+            params.get("width") or 0,
+            params.get("quality") or 1.0,
+        )
+
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(png)))
+        self.send_header("X-Page-Aspect", f"{aspect:.6f}")
+        self.send_header("Cache-Control", "private, max-age=3600")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(png)
+
     def _read_json(self, limit: int):
         """Parse a JSON request body, or send the 400 and return None."""
         try:
@@ -469,7 +800,7 @@ class Handler(BaseHTTPRequestHandler):
             self._serve_quiz_record(body)
             return
         if op != "save":
-            self._send_json(400, {"error": f"Unknown poster operation: {op}"})
+            self._send_json(400, {"error": f"Unknown snapshot operation: {op}"})
             return
 
         doc = str(body.get("doc") or "")
@@ -484,8 +815,16 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(400, {"error": "Could not resolve a storage path for that document."})
             return
 
+        # A snapshot lands in the shared pack and every other record under
+        # study-data, so the location is named rather than made relative to a
+        # tree the file may not be in.
+        try:
+            where = saved.relative_to(self.app.study_root).as_posix()
+        except ValueError:
+            where = saved.parent.name
+
         log.info("saved study data: %s", saved.name)
-        self._send_json(200, {"saved": True, "path": saved.relative_to(self.app.study_root).as_posix()})
+        self._send_json(200, {"saved": True, "path": where})
 
     def _poster_ref(self, body: dict) -> tuple[str, str, str]:
         """The triple that identifies one saved poster, as the listing reports it."""
@@ -602,8 +941,8 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(200, payload)
 
     def _serve_prefs_post(self) -> None:
-        # Six numbers, one short string and a five-key nested record; the layout
-        # route's 1 MiB is generous enough and nothing here needs more.
+        # One short string and a five-key nested record; the layout route's 1 MiB is
+        # generous enough and nothing here needs more.
         body = self._read_json(1024 * 1024)
         if body is None:
             return
@@ -613,11 +952,13 @@ class Handler(BaseHTTPRequestHandler):
 
         stored = posters.read_prefs(self.app.study_root)
         merged = dict(stored) if isinstance(stored, dict) else {}
-        # A record saved while the reader still had two modes. Nothing reads either
-        # key now, and dropping them here is what stops them being merged forward
-        # forever.
+        # Keys nothing reads any more: two from when the reader still had modes, and
+        # the poster's three scales from when they were controls. Dropping them here is
+        # what stops them being merged forward forever.
         merged.pop("mode", None)
         merged.pop("fonts", None)
+        for key in _RETIRED_SCALE_KEYS:
+            merged.pop(key, None)
 
         cleaned = _clean_prefs(body["prefs"])
         # fsrs is the one nested record, so the shallow update below would replace
@@ -644,36 +985,52 @@ class Handler(BaseHTTPRequestHandler):
         return blob
 
     def _serve_ai_note_post(self) -> None:
-        """Save, rename or delete inside data\\files\\AI Notes.
+        """Save, rename or delete inside one of the two writable note folders.
 
-        This is the only route that can write into the notes tree. It never
-        builds a path itself - every name goes through ai_notes, which sanitises
-        and containment-checks it, so the rest of data\\files stays read-only.
+        This is the only route that can write into the notes tree. Which folder it
+        may write to is decided here from a fixed allow-list, never from a path in
+        the request, and every file name goes through ai_notes, which sanitises and
+        containment-checks it, so the rest of data\\files stays read-only.
         """
         body = self._read_json(64 * 1024 * 1024)
         if body is None:
             return
 
         op = str(body.get("op") or "").strip().lower()
-        ai_root = paths.ai_notes_dir(self.app.data_root)
+
+        # Matched case-insensitively because the library scanner reports a subject
+        # with the casing it happens to have on disk, and Windows folders are
+        # case-insensitive: a library whose folder reads "AI notes" has to resolve
+        # to the same root as one spelled "AI Notes".
+        writable = {
+            paths.MY_NOTES_SUBJECT.lower(): paths.my_notes_dir,
+            paths.AI_NOTES_SUBJECT.lower(): paths.ai_notes_dir,
+        }
+        wanted = str(body.get("folder") or "").strip().lower()
+        make_root = writable.get(wanted or paths.MY_NOTES_SUBJECT.lower())
+        if make_root is None:
+            self._send_json(400, {"error": "That folder is not writable."})
+            return
+
+        note_root = make_root(self.app.data_root)
         trash_root = paths.trash_dir(self.app.data_root)
 
         if op == "save":
             blob = self._decode_docx(body)
             if blob is None:
                 return
-            saved = ai_notes.save_note(ai_root, str(body.get("name") or ""), blob)
-            self._send_json(200, {"saved": True, "name": saved.name})
+            saved = ai_notes.save_note(note_root, str(body.get("name") or ""), blob)
+            self._send_json(200, {"saved": True, "name": saved.name, "folder": note_root.name})
         elif op == "rename":
             renamed = ai_notes.rename_note(
-                ai_root, str(body.get("name") or ""), str(body.get("newName") or "")
+                note_root, str(body.get("name") or ""), str(body.get("newName") or "")
             )
             self._send_json(200, {"renamed": True, "name": renamed.name})
         elif op == "delete":
-            moved = ai_notes.delete_note(ai_root, trash_root, str(body.get("name") or ""))
+            moved = ai_notes.delete_note(note_root, trash_root, str(body.get("name") or ""))
             self._send_json(200, {"deleted": True, "movedTo": moved.name})
         elif op == "delete-folder":
-            count = ai_notes.delete_folder(ai_root, trash_root)
+            count = ai_notes.delete_folder(note_root, trash_root)
             self._send_json(200, {"deleted": count})
         else:
             self._send_json(400, {"error": "Unknown or missing 'op'."})

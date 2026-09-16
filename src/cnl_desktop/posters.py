@@ -18,6 +18,16 @@ component at all. It exists because the server binds an ephemeral port, which
 makes every launch a fresh localStorage origin - without a file on disk no setting
 could survive a restart.
 
+A summary snapshot is the one record here that does not live in study-data as a
+file of its own. The phone app writes its snapshots into a single JSON pack and
+the user drops that pack into data/Snapshots by hand, so the pack is a shared
+store rather than a private one: this module reads the rows the phone wrote and
+appends its own to the same file. A row is matched on the note's file name plus
+its scope key and never on documentKey, because the two apps hash different
+extracts of the same DOCX and would otherwise each think the other's row was a
+stranger's. Flashcards, quiz results, activity logs, layout and preferences are
+unaffected and still one file each under study-data.
+
 A missing record is not an error. The app treats HTTP 404 as "nothing saved yet"
 and anything else as a failure, so absence must stay distinguishable from a bug.
 """
@@ -30,8 +40,12 @@ import math
 import os
 import re
 import tempfile
+import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
+
+from . import paths
 
 log = logging.getLogger("cnl_desktop.posters")
 
@@ -128,6 +142,397 @@ def _write_json(path: Path, payload) -> None:
         raise
 
 
+# ---- the snapshot pack -------------------------------------------------------
+
+# Re-entrant because a write reads the rows it is about to replace, and both ends
+# hold the same lock: two requests arriving together must not each read the old
+# pack and write back over the other's row.
+_PACK_LOCK = threading.RLock()
+_PACK_CACHE: dict = {}
+_PACK_REPLACE_TRIES = 4
+
+# A note's snapshots are a few kilobytes each and a long chapter has a few dozen.
+# Past this the file is not one of ours, and parsing it would stall the listing the
+# home screen waits on. The legacy pack held the whole library at once, so it is
+# allowed to be far larger than any single note's file.
+_MAX_PACK_BYTES = 8 * 1024 * 1024
+_MAX_LEGACY_PACK_BYTES = 64 * 1024 * 1024
+
+
+def _data_root(study_root: Path) -> Path:
+    """The data root, reached from the study-data root.
+
+    study_root is always <data>/study-data, so its parent is the data root the
+    snapshot resolver wants. Derived rather than threaded through as a second
+    parameter, because every function that touches a snapshot already takes
+    study_root and the five public ones would each grow an argument.
+    """
+    return Path(study_root).resolve().parent
+
+
+def _note_file(study_root: Path, doc: str) -> Path | None:
+    """The one file holding every snapshot of the note `doc` names, or None.
+
+    A file per note rather than one pack for the whole library, which is the shape
+    the phone writes now. A pack has no append - it is one array, and the array is
+    what the phone reads back - so every save rewrote the entire library's
+    snapshots, and two headings summarised at once raced for the same file. Split
+    per note, a save rewrites only the note it belongs to.
+    """
+    name, folder = _doc_parts(doc)
+    if not name:
+        return None
+    return paths.snapshot_file(folder, name, _data_root(study_root))
+
+
+def _is_snapshot_scope(scope: str) -> bool:
+    """Whether a scope names a summary rather than another kind of study record.
+
+    The app posts four unrelated records to one route and tells them apart by
+    scope alone, so the way in has to apply the same test the listing does: a
+    deck, a score sheet and an activity log stay files under study-data, and only
+    a summary is a row in the pack.
+    """
+    scope = str(scope or "").strip()
+    if not scope:
+        return False
+    return not (
+        scope == ACTIVITY_SCOPE
+        or scope == QUIZ_SCOPE
+        or scope.startswith(FLASHCARD_SCOPE_PREFIX)
+    )
+
+
+def _doc_parts(doc: str) -> tuple[str, str]:
+    """A note's file name and subject folder, out of a doc reference.
+
+    The reader sends "Cardiology/09_Cardiomyopathy.docx" and the phone stores the
+    same fact as two fields, so the split happens here rather than being asked of
+    the client - which could not supply the folder name the phone used anyway.
+    """
+    parts = [p for p in re.split(r"[\\/]+", str(doc or "")) if p not in ("", ".", "..")]
+    if not parts:
+        return "", ""
+    return parts[-1], (parts[-2] if len(parts) > 1 else "")
+
+
+def _row_identity(payload) -> tuple[str, str] | None:
+    """The (file name, scope key) pair a row is found by again, or None.
+
+    The file name is case-folded because the two apps read it off the same DOCX
+    through different APIs and neither is authoritative on its case.
+    """
+    if not isinstance(payload, dict):
+        return None
+
+    source = payload.get("source")
+    scope = payload.get("scope")
+    name = str(source.get("fileName") or "").strip() if isinstance(source, dict) else ""
+    key = str(scope.get("scopeKey") or "").strip() if isinstance(scope, dict) else ""
+    return (name.casefold(), key) if name and key else None
+
+
+def _rows_of(path: Path, label: str, limit: int) -> list:
+    """Every usable row in one snapshot file, parsed once per change to it.
+
+    Cached on mtime and size because the server is threaded and the reader fires
+    a burst of one request per heading at it; without the cache each of those
+    would re-parse the same file. An absent or unreadable file is an empty list,
+    which is what a note with no snapshots looks like.
+    """
+    try:
+        info = path.stat()
+    except OSError:
+        with _PACK_LOCK:
+            _PACK_CACHE.pop(str(path), None)
+        return []
+
+    stamp = (info.st_mtime_ns, info.st_size)
+    with _PACK_LOCK:
+        cached = _PACK_CACHE.get(str(path))
+        if cached is not None and cached[0] == stamp:
+            return cached[1]
+
+    if info.st_size > limit:
+        log.warning("skipping oversized %s: %s (%d bytes)", label, path, info.st_size)
+        return []
+
+    payload = _read_json(path, label)
+    stored = payload.get("posters") if isinstance(payload, dict) else None
+    rows = (
+        [r for r in stored if isinstance(r, dict) and isinstance(r.get("payload"), dict)]
+        if isinstance(stored, list)
+        else []
+    )
+
+    with _PACK_LOCK:
+        _PACK_CACHE[str(path)] = (stamp, rows)
+    return rows
+
+
+def _wanted_identity(doc: str, scope: str) -> tuple[str, str] | None:
+    """The identity a row for this heading of this note would carry, or None.
+
+    Built exactly the way _row_identity() builds a stored row's, strip included.
+    The two halves reach this module by different routes - one off the doc
+    reference the page sent, one out of the record the phone wrote - so a name
+    whose edges are spaces is only found again if both sides trim it.
+    """
+    name, _ = _doc_parts(doc)
+    name = name.strip()
+    key = str(scope or "").strip()
+    return (name.casefold(), key) if name and key else None
+
+
+def _pack_rows(study_root: Path, doc: str) -> list:
+    """Every snapshot saved against one note."""
+    path = _note_file(study_root, doc)
+    if path is None:
+        return []
+    return _rows_of(path, "snapshot file", _MAX_PACK_BYTES)
+
+
+def _pack_find(study_root: Path, doc: str, scope: str):
+    """The row for one heading of one note, or None.
+
+    The row and not its payload, because a write has to keep the key the phone
+    chose and that key sits beside the payload rather than inside it.
+    """
+    wanted = _wanted_identity(doc, scope)
+    if wanted is None:
+        return None
+    for row in _pack_rows(study_root, doc):
+        if _row_identity(row.get("payload")) == wanted:
+            return row
+    return None
+
+
+def _write_pack(study_root: Path, doc: str, rows: list) -> Path:
+    """Replace one note's snapshot file atomically, and return its path.
+
+    Whole-file because JSON has no append: the snapshots are one array, and the
+    array is what the phone reads back. Retried because the file normally sits
+    inside OneDrive, which holds it open while it uploads and so makes the first
+    replace fail on a share violation rather than on anything wrong here.
+
+    An emptied file is deleted rather than left holding a bare header, so a note
+    whose last snapshot was deleted leaves nothing behind in Explorer.
+    """
+    path = _note_file(study_root, doc)
+    if path is None:
+        raise PosterError("Could not tell which note that snapshot belongs to.")
+
+    name, folder = _doc_parts(doc)
+    stem = re.sub(r"\.docx$", "", name, flags=re.I)
+    pack = {
+        "folder": paths.folder_key(folder),
+        "document": stem,
+        "fileName": name,
+        "path": str(doc),
+        "posters": rows,
+    }
+
+    with _PACK_LOCK:
+        for attempt in range(_PACK_REPLACE_TRIES):
+            try:
+                if rows:
+                    _write_json(path, pack)
+                elif path.is_file():
+                    path.unlink()
+                break
+            except PermissionError:
+                if attempt == _PACK_REPLACE_TRIES - 1:
+                    raise PosterError(
+                        "The snapshots file is in use. Give it a moment to sync and try again."
+                    ) from None
+                time.sleep(0.25 * (attempt + 1))
+        _PACK_CACHE.pop(str(path), None)
+    return path
+
+
+def import_legacy_pack(study_root: Path) -> int:
+    """Split the phone's one-file export into a file per note, and return how many moved.
+
+    The phone used to hand its whole library over as a single pack and now writes a
+    file per note, so a library that predates the change holds snapshots the listing
+    would otherwise stop finding. A row already on disk is left alone, so running
+    this again on an unchanged pack adds nothing the second time.
+
+    The pack itself is left where it is rather than deleted or moved aside. It is
+    the user's own file, dropped into the folder by hand, and a program that
+    silently removes something a person put somewhere is a program they stop
+    trusting with the rest of the folder.
+    """
+    path = paths.snapshots_pack(_data_root(study_root))
+    rows = _rows_of(path, "snapshot pack", _MAX_LEGACY_PACK_BYTES)
+    if not rows:
+        return 0
+
+    # Grouped before anything is written, so a pack holding twenty snapshots of one
+    # note costs that note one rewrite rather than twenty.
+    grouped: dict[str, list] = {}
+    for row in rows:
+        payload = row.get("payload")
+        if not isinstance(payload.get("data"), dict) or _row_identity(payload) is None:
+            continue
+
+        source = payload.get("source")
+        source = source if isinstance(source, dict) else {}
+        name = str(source.get("fileName") or "").strip()
+        folder = str(source.get("folderName") or "").strip()
+        if not name.lower().endswith(".docx"):
+            name = f"{name}.docx"
+        grouped.setdefault(f"{folder}/{name}" if folder else name, []).append(row)
+
+    moved = 0
+    for doc, incoming in grouped.items():
+        with _PACK_LOCK:
+            existing = list(_pack_rows(study_root, doc))
+            known = {_row_identity(r.get("payload")) for r in existing}
+            added = []
+            for row in incoming:
+                identity = _row_identity(row.get("payload"))
+                if identity in known:
+                    continue
+                known.add(identity)
+                added.append(row)
+            if not added:
+                continue
+            try:
+                _write_pack(study_root, doc, existing + added)
+            except (PosterError, OSError):
+                log.exception("could not import snapshots for %s", doc)
+                continue
+            moved += len(added)
+
+    if moved:
+        log.info("imported %d snapshot(s) from %s into one file per note", moved, path.name)
+    return moved
+
+
+def read_pack_poster(study_root: Path, doc: str, scope: str):
+    """The snapshot this note's file holds for one heading, or None."""
+    row = _pack_find(study_root, doc, scope)
+    return row.get("payload") if row else None
+
+
+def write_pack_poster(study_root: Path, doc: str, document_key: str, scope: str, payload) -> Path:
+    """Add or replace one snapshot in the pack, and return the pack's path.
+
+    The record is completed here rather than stored exactly as sent, because the
+    phone finds a row by the note's file name and folder and the reader sends
+    neither: it sends the doc reference, which is the same fact in a different
+    shape. A row that is already there keeps the key the phone gave it, so a
+    snapshot edited on the desktop is still the snapshot the phone will find.
+    """
+    if not isinstance(payload, dict) or not isinstance(payload.get("data"), dict):
+        raise PosterError("A snapshot needs its content.")
+
+    name, folder = _doc_parts(doc)
+    if not name:
+        raise PosterError("Could not tell which note that snapshot belongs to.")
+
+    scope_key = str(scope or "").strip()
+    stored = dict(payload)
+    stored["source"] = {"fileName": name, "folderName": folder}
+
+    block = stored.get("scope")
+    block = dict(block) if isinstance(block, dict) else {}
+    block["scopeKey"] = scope_key or str(block.get("scopeKey") or "")
+    stored["scope"] = block
+
+    meta = stored.get("meta")
+    meta = dict(meta) if isinstance(meta, dict) else {}
+    meta.setdefault("docName", re.sub(r"\.docx$", "", name, flags=re.I))
+    meta.setdefault("scopeLabel", str(block.get("scopeLabel") or ""))
+    stored["meta"] = meta
+
+    stored.setdefault("documentKey", str(document_key or ""))
+    stored.setdefault("version", 1)
+    if not stored.get("savedAt"):
+        stored["savedAt"] = _saved_now()
+
+    with _PACK_LOCK:
+        rows = list(_pack_rows(study_root, doc))
+        key = f"{_safe(document_key, 'document')[:48]}::{_safe(scope_key, 'scope')}"
+        wanted = _wanted_identity(doc, block["scopeKey"])
+        for index, row in enumerate(rows):
+            if _row_identity(row.get("payload")) == wanted:
+                key = str(row.get("key") or key)
+                rows[index] = {"key": key, "payload": stored}
+                break
+        else:
+            rows.append({"key": key, "payload": stored})
+        path = _write_pack(study_root, doc, rows)
+
+    log.info("saved snapshot: %s (%s)", name, block["scopeKey"])
+    return path
+
+
+def rename_pack_poster(study_root: Path, doc: str, scope: str, title: str) -> Path | None:
+    """Change the name one packed snapshot is listed under, and return the pack.
+
+    Returns None when the pack holds no row for that heading, which leaves the
+    caller to try study-data; the title itself is validated by the caller so both
+    stores refuse the same names with the same wording.
+    """
+    with _PACK_LOCK:
+        rows = list(_pack_rows(study_root, doc))
+        name, _ = _doc_parts(doc)
+        wanted = _wanted_identity(doc, scope)
+        for index, row in enumerate(rows):
+            if wanted is None or _row_identity(row.get("payload")) != wanted:
+                continue
+            payload = dict(row.get("payload"))
+            stored = payload.get("data")
+            data = dict(stored) if isinstance(stored, dict) else {}
+            data["title"] = title
+            payload["data"] = data
+            rows[index] = {"key": row.get("key"), "payload": payload}
+            path = _write_pack(study_root, doc, rows)
+            log.info("renamed snapshot: %s (%s)", name, wanted[1])
+            return path
+    return None
+
+
+def delete_pack_poster(
+    study_root: Path, trash_root: Path, doc: str, document_key: str, scope: str
+) -> Path | None:
+    """Take one snapshot out of its note's file and leave it in the trash folder.
+
+    Written out rather than dropped, on the same policy as a study-data poster:
+    removing a row from a file that holds several is invisible in Explorer, so
+    without a copy in the trash a mis-click would be unrecoverable. What lands
+    there is the whole row, key and payload, which is the shape the note's file
+    itself takes and so can be pasted back in by hand. Returns None when the note
+    has no snapshot for that heading.
+    """
+    name, _ = _doc_parts(doc)
+    wanted = _wanted_identity(doc, scope)
+    if wanted is None:
+        return None
+
+    with _PACK_LOCK:
+        rows = list(_pack_rows(study_root, doc))
+        for index, row in enumerate(rows):
+            if _row_identity(row.get("payload")) == wanted:
+                removed = rows.pop(index)
+                break
+        else:
+            return None
+        _write_pack(study_root, doc, rows)
+
+    key = _safe(document_key, "document")[:48]
+    filename = f"{key}__{_safe(scope, 'scope')}{POSTER_SUFFIX}"
+    trash_root = Path(trash_root).resolve()
+    trash_root.mkdir(parents=True, exist_ok=True)
+    dest = _trash_path(trash_root, filename)
+    _write_json(dest, removed)
+
+    log.info("moved snapshot to trash: %s (%s) -> %s", name, wanted[1], dest.name)
+    return dest
+
+
 def poster_path(study_root: Path, doc: str, document_key: str, scope: str) -> Path | None:
     """Map a (doc, documentKey, scope) triple onto a file inside study_root.
 
@@ -149,7 +554,17 @@ def layout_path(study_root: Path, doc: str, document_key: str) -> Path | None:
 
 
 def read_poster(study_root: Path, doc: str, document_key: str, scope: str):
-    """Return the saved payload, or None if absent or unreadable."""
+    """Return the saved payload, or None if absent or unreadable.
+
+    A snapshot is looked for in the pack first: that is where every save goes
+    now, so a copy still sitting in study-data is the older of the two and only
+    worth reading when the pack has no row for that heading.
+    """
+    if _is_snapshot_scope(scope):
+        packed = read_pack_poster(study_root, doc, scope)
+        if packed is not None:
+            return packed
+
     path = poster_path(study_root, doc, document_key, scope)
     if path is None:
         return None
@@ -157,7 +572,15 @@ def read_poster(study_root: Path, doc: str, document_key: str, scope: str):
 
 
 def write_poster(study_root: Path, doc: str, document_key: str, scope: str, payload) -> Path | None:
-    """Persist a payload atomically so a crash cannot leave a half-written file."""
+    """Persist a payload atomically so a crash cannot leave a half-written file.
+
+    A snapshot goes into the shared pack and the other records into study-data,
+    which means the returned path is not always inside study_root - the caller
+    must not assume it is.
+    """
+    if _is_snapshot_scope(scope):
+        return write_pack_poster(study_root, doc, document_key, scope, payload)
+
     path = poster_path(study_root, doc, document_key, scope)
     if path is None:
         return None
@@ -166,19 +589,24 @@ def write_poster(study_root: Path, doc: str, document_key: str, scope: str, payl
 
 
 def rename_poster(study_root: Path, doc: str, document_key: str, scope: str, title: str) -> Path | None:
-    """Change the name one saved poster is listed under, and return its path.
+    """Change the name one saved snapshot is listed under, and return where it lives.
 
-    The title is a field inside the record rather than part of its filename: the
-    name is built from documentKey and scope, which is how the poster is found
-    again, so renaming the file would orphan it. Returns None when the triple does
-    not resolve inside study_root, and raises when the record is gone or the new
-    name is unusable.
+    The title is a field inside the record rather than part of its name: a packed
+    row is found by the note and its scope key and a study-data file by
+    documentKey and scope, so renaming either would orphan it. Returns None when
+    neither store resolves that document, and raises when the record is gone or
+    the new name is unusable.
     """
     clean = str(title or "").strip()
     if not clean:
-        raise PosterError("A poster needs a name.")
+        raise PosterError("A snapshot needs a name.")
     if len(clean) > _MAX_TITLE:
         raise PosterError(f"Keep the name under {_MAX_TITLE} characters.")
+
+    if _is_snapshot_scope(scope):
+        renamed = rename_pack_poster(study_root, doc, scope, clean)
+        if renamed is not None:
+            return renamed
 
     path = poster_path(study_root, doc, document_key, scope)
     if path is None:
@@ -186,7 +614,7 @@ def rename_poster(study_root: Path, doc: str, document_key: str, scope: str, tit
 
     payload = _read_json(path, "study-data")
     if not isinstance(payload, dict):
-        raise PosterError("That poster is no longer saved.")
+        raise PosterError("That snapshot is no longer saved.")
 
     # Rewritten whole rather than patched in place, so a record whose data block is
     # missing or corrupt still gains a title instead of failing the rename.
@@ -196,35 +624,42 @@ def rename_poster(study_root: Path, doc: str, document_key: str, scope: str, tit
     payload["data"] = data
     _write_json(path, payload)
 
-    log.info("renamed poster: %s", path.name)
+    log.info("renamed snapshot: %s", path.name)
     return path
 
 
 def _trash_path(trash_root: Path, filename: str) -> Path:
-    """Timestamp-prefixed so the same poster deleted twice keeps both copies."""
+    """Timestamp-prefixed so the same snapshot deleted twice keeps both copies."""
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     candidate = trash_root / f"{stamp}__{filename}"
     for index in range(2, 1000):
         if not candidate.exists():
             return candidate
         candidate = trash_root / f"{stamp}__{index}_{filename}"
-    raise PosterError("Too many posters share that name. Empty the trash folder first.")
+    raise PosterError("Too many snapshots share that name. Empty the trash folder first.")
 
 
 def delete_poster(
     study_root: Path, trash_root: Path, doc: str, document_key: str, scope: str
 ) -> Path | None:
-    """Move one saved poster out of study-data and into the trash folder.
+    """Move one saved snapshot out of its store and into the trash folder.
 
     Moved rather than unlinked, on the same policy as an AI note: a mis-click is
-    recoverable from Explorer without the app needing an undo. Returns the path it
-    landed at, or None when the triple does not resolve inside study_root.
+    recoverable from Explorer without the app needing an undo. A packed row is
+    written out to the trash as a file of its own, since removing a row leaves
+    nothing in Explorer to recover from. Returns the path it landed at, or None
+    when neither store resolves that document.
     """
+    if _is_snapshot_scope(scope):
+        moved = delete_pack_poster(study_root, trash_root, doc, document_key, scope)
+        if moved is not None:
+            return moved
+
     path = poster_path(study_root, doc, document_key, scope)
     if path is None:
         return None
     if not path.is_file():
-        raise PosterError("That poster is no longer saved.")
+        raise PosterError("That snapshot is no longer saved.")
 
     trash_root = Path(trash_root).resolve()
     trash_root.mkdir(parents=True, exist_ok=True)
@@ -232,7 +667,7 @@ def delete_poster(
 
     # Same volume as study-data, so os.replace is an atomic move, not a copy.
     os.replace(path, dest)
-    log.info("moved poster to trash: %s -> %s", path.name, dest.name)
+    log.info("moved snapshot to trash: %s -> %s", path.name, dest.name)
     return dest
 
 
@@ -439,24 +874,18 @@ def _activity_today(path: Path | None, today: str) -> tuple[int, int]:
     return read, reviewed
 
 
-def _poster_entry(path: Path, doc: str, key: str, scope: str):
-    """Describe one saved poster, or None when the file is not usable.
+def _entry_from_payload(payload: dict, doc: str, key: str, scope: str) -> dict:
+    """Describe one saved snapshot for the listing, from its record.
 
     The reference carries everything needed to reopen it: doc and documentKey
-    locate the file again, and the stored scope is passed through verbatim so the
-    app writes any later save back to this file rather than to a key it rebuilt
+    locate it again, and the stored scope is passed through verbatim so the app
+    writes any later save back to this record rather than to a key it rebuilt
     from the open document.
-    """
-    try:
-        if path.stat().st_size > _MAX_SCAN_BYTES:
-            log.warning("skipping oversized study-data file: %s", path)
-            return None
-    except OSError:
-        return None
 
-    payload = _read_json(path, "study-data")
-    if not isinstance(payload, dict):
-        return None
+    Takes a payload rather than a path because the two stores hold the same
+    record in different shapes - a file each under study-data, one row among many
+    in the pack - and the listing must not be able to tell them apart.
+    """
 
     def part(name: str) -> dict:
         value = payload.get(name)
@@ -485,19 +914,36 @@ def _poster_entry(path: Path, doc: str, key: str, scope: str):
     }
 
 
+def _poster_entry(path: Path, doc: str, key: str, scope: str):
+    """Describe one study-data snapshot, or None when the file is not usable."""
+    try:
+        if path.stat().st_size > _MAX_SCAN_BYTES:
+            log.warning("skipping oversized study-data file: %s", path)
+            return None
+    except OSError:
+        return None
+
+    payload = _read_json(path, "study-data")
+    if not isinstance(payload, dict):
+        return None
+    return _entry_from_payload(payload, doc, key, scope)
+
+
 def scan_posters(study_root: Path, documents: list) -> dict:
-    """Group every saved poster under the note it belongs to, with today's counts.
+    """Group every saved snapshot under the note it belongs to, with today's counts.
 
     documents is the /api/library list. Walking the library rather than
-    study_root is what makes the result usable: each poster then carries the
+    study_root is what makes the result usable: each snapshot then carries the
     exact doc string it was saved under, so the app can open it again, whereas a
     directory walk would only have sanitised folder names to rebuild a path from.
+    It is also what lets the pack take part: a row in it names its note by file
+    name, which only a library scan can turn back into something openable.
 
-    A chapter's posters come back in heading order because headingIndex is the
-    heading's position in the document. A whole-document poster has no heading
+    A chapter's snapshots come back in heading order because headingIndex is the
+    heading's position in the document. A whole-document snapshot has no heading
     and sorts ahead of them as the chapter's overview.
 
-    Documents with activity but no posters are left out of the tree and still
+    Documents with activity but no snapshots are left out of the tree and still
     counted, since reading a long-form note is today's activity too.
     """
     today = _local_day_key()
@@ -511,33 +957,47 @@ def scan_posters(study_root: Path, documents: list) -> dict:
         if resolved is None:
             continue
 
+        file_name = str(record.get("fileName") or "") or _doc_parts(doc)[0]
+
+        # Keyed on scope so the two stores cannot list one heading twice. A note
+        # whose snapshots were all made on the phone has no folder here at all, so
+        # an absent folder is the normal case rather than a reason to skip it.
+        by_scope: dict[str, dict] = {}
+        activity = None
+
         base, dirs = resolved
         folder = base.joinpath(*dirs)
-        if not folder.is_relative_to(root) or not folder.is_dir():
-            continue
+        if folder.is_relative_to(root) and folder.is_dir():
+            for path in sorted(folder.glob(f"*{POSTER_SUFFIX}"), key=lambda p: p.name.lower()):
+                parts = _split_poster_name(path.name)
+                if parts is None:
+                    continue
+                key, scope = parts
+                if scope == ACTIVITY_SCOPE:
+                    activity = path
+                elif scope.startswith(FLASHCARD_SCOPE_PREFIX) or scope == QUIZ_SCOPE:
+                    # A deck and a score sheet are study records rather than summaries,
+                    # so neither is anything the Snapshots list could open.
+                    continue
+                else:
+                    entry = _poster_entry(path, doc, key, scope)
+                    if entry is not None:
+                        by_scope[scope] = entry
 
-        entries = []
-        activity = None
-        for path in sorted(folder.glob(f"*{POSTER_SUFFIX}"), key=lambda p: p.name.lower()):
-            parts = _split_poster_name(path.name)
-            if parts is None:
+        for row in _pack_rows(study_root, doc):
+            payload = row.get("payload")
+            scope = str((payload.get("scope") or {}).get("scopeKey") or "")
+            if not scope:
                 continue
-            key, scope = parts
-            if scope == ACTIVITY_SCOPE:
-                activity = path
-            elif scope.startswith(FLASHCARD_SCOPE_PREFIX) or scope == QUIZ_SCOPE:
-                # A deck and a score sheet are study records rather than summaries,
-                # so neither is anything Rapid Revision could open as a poster.
-                continue
-            else:
-                entry = _poster_entry(path, doc, key, scope)
-                if entry is not None:
-                    entries.append(entry)
+            by_scope[scope] = _entry_from_payload(
+                payload, doc, str(payload.get("documentKey") or ""), scope
+            )
 
         read_now, reviewed_now = _activity_today(activity, today)
         read_today += read_now
         reviewed_today += reviewed_now
 
+        entries = list(by_scope.values())
         if not entries:
             continue
 
@@ -548,7 +1008,7 @@ def scan_posters(study_root: Path, documents: list) -> dict:
             {
                 "doc": doc,
                 "displayName": str(record.get("displayName") or record.get("fileName") or doc),
-                "fileName": str(record.get("fileName") or ""),
+                "fileName": file_name,
                 "readToday": read_now,
                 "reviewedToday": reviewed_now,
                 "posters": entries,

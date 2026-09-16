@@ -31,6 +31,11 @@ datas += collect_data_files('clr_loader')
 binaries = collect_dynamic_libs('clr_loader')
 binaries += collect_dynamic_libs('pythonnet')
 
+# PyMuPDF draws the PDF pages. Its MuPDF binding is a compiled extension beside the
+# package rather than an import anything reaches by name, so collect it explicitly:
+# static analysis follows `import pymupdf` to the package and stops there.
+binaries += collect_dynamic_libs('pymupdf')
+
 # --- modules imported dynamically or behind try/except ------------------------
 hiddenimports = [
     'cnl_desktop',
@@ -38,6 +43,10 @@ hiddenimports = [
     'cnl_desktop.library',
     'cnl_desktop.server',
     'cnl_desktop.posters',
+    'cnl_desktop.ink',
+    'cnl_desktop.listen',
+    'cnl_desktop.paper',
+    'cnl_desktop.pdf_engine',
     'cnl_desktop.html_transform',
     'cnl_desktop.view_modes',
     'cnl_desktop.save_js',
@@ -54,6 +63,7 @@ hiddenimports = [
     'clr_loader.ffi.mono',
     'bottle',
     'proxy_tools',
+    'pymupdf',
 ]
 
 a = Analysis(
@@ -65,7 +75,12 @@ a = Analysis(
     hookspath=[],          # see module docstring - do not add hooks here
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    # pywebview's optional SSL path does `from cryptography import x509` inside a
+    # function (webview/__init__.py:434), so static analysis drags in a 9.9 MB Rust
+    # extension the moment cryptography happens to be importable. This app serves
+    # plain HTTP on loopback and never passes ssl= to webview.start, and pywebview
+    # already guards that import, so exclude it rather than ship dead weight.
+    excludes=['cryptography'],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,
@@ -75,7 +90,7 @@ a = Analysis(
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
 # Windowed build: no console flash on launch. Diagnostics are not lost, because
-# every module logs to data/app-profile/cnl-desktop.log instead of stdout.
+# every module logs to data/cnl-desktop.log instead of stdout.
 exe = EXE(
     pyz,
     a.scripts,

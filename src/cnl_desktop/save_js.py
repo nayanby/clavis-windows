@@ -8,11 +8,12 @@ not exposed on window.
 Everything else works from the DOM and the local server, so a future HTML export
 that renames a private variable degrades one feature instead of breaking the page.
 
-Adds three things: AI notes save into data/files/AI Notes; the poster's Print
-button becomes Save as PDF beside an icon-only image button; each note's download
-button becomes a menu of an icon-only snapshot, Word and PDF. PDF and PNG are
-rendered server-side by headless Edge, so exports match the screen and need
-neither internet nor a new dependency.
+Adds three things: AI notes save into data/files/My Notes, with rename and delete
+on the cards of both writable note folders; the poster's Print button becomes
+Save as PDF beside an icon-only image button; each note's download button becomes
+a menu of an icon-only snapshot, Word and PDF. PDF and PNG are rendered
+server-side by headless Edge, so exports match the screen and need neither
+internet nor a new dependency.
 """
 
 from __future__ import annotations
@@ -36,7 +37,28 @@ SAVE_JS = r"""
 (() => {
 'use strict';
 
+const CNL_MY_SUBJECT = 'My Notes';
 const CNL_AI_SUBJECT = 'AI Notes';
+
+/* The two folders the app may write to. My Notes is where a generated note is
+   saved; AI Notes is the earlier destination, kept writable because live
+   libraries hold notes there that can still be renamed or trashed.
+
+   Resolved case-insensitively: Windows folders are case-insensitive and the
+   library scanner reports a subject with the casing it happens to have on disk,
+   so a library whose folder reads "AI notes" has to reach the same handler as
+   one spelled "AI Notes". cnlWritableSubject answers with the canonical
+   spelling, which is what the server's allow-list is keyed on. Everything the
+   app itself compares - docsForSubject, the saved folder list, pendingDocuments
+   - keeps using the string exactly as it was observed, because those all match
+   with === and would silently miss a case-corrected name. */
+const CNL_WRITABLE_SUBJECTS = [CNL_MY_SUBJECT, CNL_AI_SUBJECT];
+
+function cnlWritableSubject(name) {
+  const key = String(name || '').trim().toLowerCase();
+  return CNL_WRITABLE_SUBJECTS.find(s => s.toLowerCase() === key) || null;
+}
+
 const cnl$ = (sel, root) => (root || document).querySelector(sel);
 const cnl$$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
@@ -184,7 +206,7 @@ async function cnlRunWithButton(btn, idleLabel, busyLabel, work) {
 function cnlPosterTarget() {
   const page = cnl$('#aiPosterPage');
   if (!page || !page.innerHTML.trim()) {
-    throw new Error('Open a poster first.');
+    throw new Error('Open a snapshot first.');
   }
   const width = Math.max(320, Math.ceil(page.getBoundingClientRect().width));
   const height = Math.max(200, Math.ceil(page.scrollHeight));
@@ -209,7 +231,7 @@ function cnlPosterTarget() {
 
 function cnlPosterName() {
   const heading = cnl$('#aiPosterPage h1, #aiPosterPage h2, #aiPosterPage .ai-poster-title');
-  return cnlSafeName(heading && heading.textContent, 'Poster ' + new Date().toISOString().slice(0, 10));
+  return cnlSafeName(heading && heading.textContent, 'Snapshot ' + new Date().toISOString().slice(0, 10));
 }
 
 function cnlInstallPosterButtons() {
@@ -252,27 +274,83 @@ function cnlInstallPosterButtons() {
   toolbar.appendChild(png);
 }
 
-/* ---------- poster: text size, spacing and line spacing ---------- */
+/* ---------- poster: the three baked type tokens ---------- */
 
 function cnlApplyPosterType() {
   const page = cnl$('#aiPosterPage');
   if (!page) return;
   // Inline rather than on a sheet, because cnlPosterTarget() exports
-  // page.outerHTML: an inline custom property is what carries the chosen size into
-  // the PDF and the PNG. The same write is also what makes the preview live.
+  // page.outerHTML: an inline custom property is what carries the size into the PDF
+  // and the PNG. The same write is also what makes the preview live.
   //
   // The three tokens are unitless ratios in which 1 is the design, and the three
-  // preferences are now percentages of that same design, so each is a straight
-  // division. 100 lands on exactly 1 and every calc() in the poster sheet collapses
-  // back to the number it was written as.
+  // preferences are percentages of that same design, so each is a straight division.
+  // Nothing offers them for picking any more - they sit at 103/90/120 in
+  // CNL_PREFS_DEFAULT - but the write stays, because it is the only thing that puts
+  // those numbers onto the page and into an export.
   page.style.setProperty('--cnl-poster-text', String(cnlPrefs.posterText / 100));
   page.style.setProperty('--cnl-poster-space', String(cnlPrefs.posterSpace / 100));
   page.style.setProperty('--cnl-poster-line', String(cnlPrefs.posterLine / 100));
 }
 
-/* ---------- the reader's More menu: Snapshot / Word / PDF ---------- */
+/* ---------- the reader's More menu: Image / Word / PDF ---------- */
 
-function cnlNoteTarget() {
+/* The reader builds every picture with URL.createObjectURL, so the live DOM carries
+   blob: URLs. An export is re-rendered by a separate headless Edge process against a
+   file:// page, where this document's blob store does not exist - the pictures come
+   back blank. Rewriting them to data URIs first makes the HTML self-contained.
+
+   The MIME type has to be sniffed rather than asked for: the blobs come out of JSZip
+   and a canvas with no usable type on them, and FileReader.readAsDataURL then writes
+   data:text/plain, which Chromium will not decode as a picture. So the bytes are read
+   directly and named from their magic number, and anything that is not a format the
+   renderer can decode is left exactly as it was rather than turned into a URI that
+   lies about itself.
+
+   Runs on the detached clone, never the live root, so the reader keeps its own URLs
+   and nothing is revoked out from under it. */
+const CNL_IMAGE_SIGNATURES = [
+  [[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'image/png'],
+  [[0xff, 0xd8, 0xff], 'image/jpeg'],
+  [[0x47, 0x49, 0x46, 0x38], 'image/gif'],
+  [[0x42, 0x4d], 'image/bmp'],
+  [[0x52, 0x49, 0x46, 0x46], 'image/webp']
+];
+
+function cnlImageMime(bytes) {
+  for (const [signature, mime] of CNL_IMAGE_SIGNATURES) {
+    if (signature.every((value, i) => bytes[i] === value)) return mime;
+  }
+  return null;
+}
+
+function cnlBase64(bytes) {
+  // String.fromCharCode over a whole 400 KB image blows the argument stack, so it is
+  // encoded a chunk at a time.
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    text += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(text);
+}
+
+async function cnlInlineImages(root) {
+  const imgs = cnl$$('img', root).filter(im => String(im.src).indexOf('blob:') === 0);
+  await Promise.all(imgs.map(async im => {
+    const src = im.src;
+    try {
+      const bytes = new Uint8Array(await (await fetch(src)).arrayBuffer());
+      const mime = cnlImageMime(bytes);
+      if (mime) im.src = 'data:' + mime + ';base64,' + cnlBase64(bytes);
+    } catch (e) {
+      // A picture that cannot be read keeps its blob: URL: the export loses that one
+      // image, which is what it did before, instead of the whole save failing.
+    }
+  }));
+  return imgs.length;
+}
+
+async function cnlNoteTarget() {
   const paper = cnl$('#paper');
   const root = cnl$('#paper .doc-root') || paper;
   if (!root || !root.innerHTML.trim()) {
@@ -289,7 +367,7 @@ function cnlNoteTarget() {
     + '.paper{box-shadow:none!important;margin:0!important;padding:0!important;'
     + 'background:#fff!important;width:auto!important;max-width:none!important}'
     + '.doc-root{width:auto!important;max-width:none!important}'
-    + '@page{margin:16mm}';
+    + '@page{size:letter;margin:16mm}';
 
   // Every rule in the view stylesheet is keyed off #paper, but the app styles the
   // page through the .paper CLASS and contains no #paper selector at all. So a
@@ -306,8 +384,286 @@ function cnlNoteTarget() {
     el.classList.remove('cnl-dragging', 'cnl-drop-target', 'cnl-drop-end', 'cnl-active');
   });
 
+  await cnlInlineImages(clean);
+
   const html = (root === paper) ? clean.outerHTML : '<div id="paper">' + clean.outerHTML + '</div>';
   return { html: html, extraCss: extraCss, width: width, height: height };
+}
+
+/* ---------- the page-break rule (PDF only) ---------- */
+
+/* Stated here and in the @page rule above rather than read back out of a finished
+   PDF, so the box this engine fills is by construction the box Edge prints. Both
+   numbers were measured on the shipped path: --print-to-pdf over @page{margin:16mm}
+   gives an 816 x 1056 CSS px page - Letter - with a 695 x 936 px content box. */
+const CNL_PAGE_MM = { width: 215.9, height: 279.4, margin: 16 };
+
+function cnlPageBox() {
+  const px = mm => mm / 25.4 * 96;
+  return {
+    width: Math.floor(px(CNL_PAGE_MM.width) - 2 * px(CNL_PAGE_MM.margin)),
+    height: Math.floor(px(CNL_PAGE_MM.height) - 2 * px(CNL_PAGE_MM.margin))
+  };
+}
+
+/* Unused space, counted in body-text lines, at which splitting a section becomes the
+   better of the two choices. At or above its number the section starts on the
+   current page and runs over; below it the section moves to the next page whole.
+   A table gets no number of its own - the rule protects its rows, not its position -
+   so it moves whole unless it cannot fit on a page by itself. */
+const CNL_WASTE_LINES = {
+  heading: { 1: 16, 2: 16, 3: 10, 4: 10 },
+  boldside: { 1: 7, 2: 7, 3: 5 },
+  bulletGroup: 8
+};
+
+/* Chromium honours break-inside but its break-after:avoid cannot be relied on, so
+   "never split a heading from the first bullet beneath it" is decided by the fill
+   below rather than asked of the engine. What is left here is what only CSS can do:
+   keep the protected blocks and the table rows in one piece, and give a split body
+   paragraph three lines on each side. */
+const CNL_BREAK_CSS = '.cnl-keep{break-inside:avoid;page-break-inside:avoid}'
+  + '.cnl-page-break{break-before:page;page-break-before:always}'
+  + '.doc-root table tr{break-inside:avoid;page-break-inside:avoid}'
+  + '.doc-root table thead{display:table-header-group}'
+  + '.doc-root .doc-p{orphans:3;widows:3}';
+
+/* The reader emits one .doc-block per paragraph and bare <table> elements, both as
+   direct children of .doc-root, so those children are the units this fills. */
+function cnlUnitKind(unit) {
+  if (unit.matches('table') || unit.querySelector('table')) return { kind: 'table' };
+  const p = unit.matches('.doc-p') ? unit : unit.querySelector('.doc-p');
+  if (!p) return { kind: 'body' };
+  const heading = Number(p.dataset.headingLevel || 0);
+  if (heading) return { kind: 'heading', level: heading };
+  for (let level = 1; level <= 3; level++) {
+    if (p.classList.contains('boldside' + level)) return { kind: 'boldside', level: level };
+  }
+  if (p.classList.contains('doc-list')) {
+    return { kind: 'list', level: Number(p.dataset.listLevel || 0) };
+  }
+  if (p.querySelector('img')) return { kind: 'image' };
+  return { kind: 'body' };
+}
+
+/* What counts as one section, which is what the waste thresholds are measured
+   against: a heading or BoldSide paragraph together with the content under it, up
+   to the next heading, BoldSide paragraph, table or picture. A level-2 or level-3
+   bullet belongs to the level-1 bullet that opened the group, however many siblings
+   sit between them - compared against that group's head, not the unit before, or two
+   sibling level-2 bullets would part company. So "between completed Level-1 bullet
+   groups" and "after a completed heading and its content" come out as the same
+   decision: a boundary between two of these. */
+function cnlStartsGroup(kind, head) {
+  if (!head) return true;
+  if (kind.kind === 'heading' || kind.kind === 'boldside') return true;
+  if (kind.kind === 'table' || kind.kind === 'image') return true;
+  const inSection = (head.kind === 'heading' || head.kind === 'boldside');
+  if (kind.kind === 'list' && head.kind === 'list') return kind.level <= head.level;
+  return !inSection;
+}
+
+/* soft: an ordinary body paragraph is on none of the rule's protected lists, so it
+   is left for the engine to split under the orphans and widows above instead of
+   being pushed to the next page whole. Everything else either moves whole or breaks
+   at a member boundary once its waste threshold is reached. */
+function cnlGroupLimits(units) {
+  const head = units[0].kind;
+  if (head.kind === 'heading') {
+    return { lines: CNL_WASTE_LINES.heading[head.level] || 16, soft: false };
+  }
+  if (head.kind === 'boldside') {
+    return { lines: CNL_WASTE_LINES.boldside[head.level] || 7, soft: false };
+  }
+  if (head.kind === 'list') return { lines: CNL_WASTE_LINES.bulletGroup, soft: false };
+  if (head.kind === 'body') return { lines: 0, soft: true };
+  return { lines: Infinity, soft: false };
+}
+
+/* The rule protects bullets, headings, BoldSide paragraphs, tables and pictures from
+   being cut in half. An ordinary body paragraph is not on that list. */
+function cnlMustKeep(kind) {
+  return kind.kind !== 'body';
+}
+
+function cnlGroupUnits(units) {
+  const groups = [];
+  units.forEach(unit => {
+    const open = groups.length ? groups[groups.length - 1] : null;
+    const head = open ? open.units[0].kind : null;
+    if (cnlStartsGroup(unit.kind, head)) groups.push({ units: [] });
+    groups[groups.length - 1].units.push(unit);
+  });
+  groups.forEach(group => {
+    const limits = cnlGroupLimits(group.units);
+    group.lines = limits.lines;
+    group.soft = limits.soft;
+  });
+  return groups;
+}
+
+/* Height a block consumes on the page it starts on. One taller than a page runs
+   over, and only its tail is left standing on the last page it touches - without
+   this a single long table would poison the cursor and push every later block onto
+   a page of its own. */
+function cnlConsume(cursor, advance, pageHeight) {
+  const total = cursor + advance;
+  return total <= pageHeight ? total : (total - pageHeight) % pageHeight;
+}
+
+function cnlPlanBreaks(groups, pageHeight, linePx) {
+  const breaks = [];
+  let cursor = 0;
+
+  groups.forEach(group => {
+    const height = group.units.reduce((sum, u) => sum + u.advance, 0);
+    if (cursor + height <= pageHeight) {
+      cursor += height;
+      return;
+    }
+
+    if (group.soft) {
+      cursor = cnlConsume(cursor, height, pageHeight);
+      return;
+    }
+
+    const waste = linePx > 0 ? (pageHeight - cursor) / linePx : 0;
+    const maySplit = height > pageHeight || waste >= group.lines;
+    if (!maySplit) {
+      breaks.push(group.units[0].index);
+      cursor = height;
+      return;
+    }
+
+    // Filling member by member. The first member of a group is bonded to the one
+    // after it, which is what keeps a heading with its first bullet and a level-1
+    // bullet with its first level-2 child.
+    const members = group.units;
+    for (let m = 0; m < members.length; m++) {
+      const last = members.length - 1;
+      const bonded = (m === 0 && last > 0) ? 1 : 0;
+      let take = members[m].advance;
+      if (bonded) take += members[m + 1].advance;
+      if (cursor > 0 && cursor + take > pageHeight) {
+        breaks.push(members[m].index);
+        cursor = 0;
+      }
+      cursor = cnlConsume(cursor, take, pageHeight);
+      m += bonded;
+    }
+  });
+
+  return breaks.filter(index => index > 0);
+}
+
+/* One body-text line, in px, out of the document's own body text: every threshold
+   in the rule is counted in these, so the number has to come from the note rather
+   than from a constant here. */
+function cnlBodyLinePx(doc, win) {
+  const body = doc.querySelector('.doc-root .doc-p:not(.h1):not(.h2):not(.h3):not(.h4)'
+      + ':not(.boldside1):not(.boldside2):not(.boldside3)')
+    || doc.querySelector('.doc-root .doc-p');
+  if (!body) return 19;
+  const style = win.getComputedStyle(body);
+  const size = parseFloat(style.fontSize) || 16;
+  const lineHeight = parseFloat(style.lineHeight);
+  return (isFinite(lineHeight) && lineHeight > 0) ? lineHeight : size * 1.2;
+}
+
+/* Lay the exact export HTML out once, offscreen, at the printed content width, and
+   measure it. An iframe rather than a hidden div because the export is a whole
+   document - its own <style> blocks, its own body classes, an #paper id that must
+   not collide with the live one - and this way what is measured is byte-for-byte
+   what Edge is handed. Screen media is the right media to measure in: the app's
+   only @media print block changes visibility, never a box height. */
+async function cnlMeasureBreaks(html, extraCss) {
+  const box = cnlPageBox();
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  frame.style.cssText = 'position:fixed;left:-30000px;top:0;border:0;width:'
+    + box.width + 'px;height:2000px;overflow:hidden';
+  document.body.appendChild(frame);
+
+  try {
+    // overflow:hidden is for the measure only: an inner scrollbar would narrow the
+    // layout below the printed content width and every height would come out wrong.
+    await new Promise(resolve => {
+      frame.onload = resolve;
+      setTimeout(resolve, 20000);
+      frame.srcdoc = cnlStandaloneHtml(html, extraCss + 'html,body{overflow:hidden!important}');
+    });
+
+    const doc = frame.contentDocument;
+    const win = frame.contentWindow;
+    if (!doc || !win) return null;
+    if (doc.fonts && doc.fonts.ready) { try { await doc.fonts.ready; } catch (_) {} }
+    await Promise.all(Array.from(doc.images).filter(im => !im.complete).map(im =>
+      new Promise(resolve => {
+        im.onload = resolve; im.onerror = resolve; setTimeout(resolve, 5000);
+      })));
+
+    const paper = doc.querySelector('#paper') || doc.body;
+    const scope = paper.querySelector('.doc-root') || paper;
+    const elements = Array.from(scope.children);
+    if (!elements.length) return null;
+
+    const origin = doc.body.getBoundingClientRect().top;
+    const tops = elements.map(el => el.getBoundingClientRect().top - origin);
+    const linePx = cnlBodyLinePx(doc, win);
+
+    // Each unit's advance is the distance to the next unit's top, which folds in
+    // the gap after it. Every gap in the view stylesheet is !important padding on
+    // .doc-block, so nothing collapses away and the box really is what it costs.
+    const units = elements.map((el, i) => ({
+      index: i,
+      kind: cnlUnitKind(el),
+      advance: (i + 1 < elements.length)
+        ? Math.max(0, tops[i + 1] - tops[i])
+        : Math.max(0, el.getBoundingClientRect().height)
+    }));
+
+    const groups = cnlGroupUnits(units);
+
+    return {
+      units: units,
+      groups: groups,
+      linePx: linePx,
+      pageHeight: box.height,
+      breaks: cnlPlanBreaks(groups, box.height, linePx)
+    };
+  } finally {
+    frame.remove();
+  }
+}
+
+/* Mark the serialized clone with what the plan decided. Returns null when the note
+   could not be measured, and the caller then exports exactly as before - Edge's own
+   pagination - rather than failing the save. */
+async function cnlPaginateNote(html, extraCss) {
+  const plan = await cnlMeasureBreaks(html, extraCss);
+  if (!plan) return null;
+
+  const parsed = new DOMParser().parseFromString(html, 'text/html');
+  const paper = parsed.querySelector('#paper');
+  if (!paper) return null;
+  const scope = paper.querySelector('.doc-root') || paper;
+  const elements = Array.from(scope.children);
+
+  plan.units.forEach(unit => {
+    if (elements[unit.index] && cnlMustKeep(unit.kind)) {
+      elements[unit.index].classList.add('cnl-keep');
+    }
+  });
+  plan.breaks.forEach(index => {
+    if (elements[index]) elements[index].classList.add('cnl-page-break');
+  });
+
+  return {
+    html: paper.outerHTML,
+    lines: Math.round(plan.linePx * 10) / 10,
+    breaks: plan.breaks.length
+  };
 }
 
 function cnlNoteName() {
@@ -339,7 +695,7 @@ function cnlSectionHeading() {
   return null;
 }
 
-function cnlSnapshotName() {
+function cnlImageName() {
   const base = cnlNoteName();
   const head = cnlSectionHeading();
   if (!head) return base;
@@ -380,7 +736,7 @@ function cnlInstallMoreMenu() {
   btn.id = 'cnlMoreBtn';
   btn.type = 'button';
   btn.className = 'icon-btn reader-only';
-  btn.title = 'Snapshot, Word and PDF';
+  btn.title = 'Image, Word and PDF';
   btn.setAttribute('aria-label', 'More options for this note');
   btn.setAttribute('aria-haspopup', 'true');
   btn.setAttribute('aria-expanded', 'false');
@@ -399,7 +755,7 @@ function cnlInstallMoreMenu() {
   // With no visible label the title is the only thing on screen that says what this
   // does, and aria-label is what an assistive tech reads - a title on a button is not
   // reliably exposed as its accessible name.
-  pngOpt.setAttribute('aria-label', 'Snapshot (.png)');
+  pngOpt.setAttribute('aria-label', 'Image (.png)');
   pngOpt.title = 'Save what is on screen as an image. Pick a heading in the outline'
     + ' first to narrow the note to that one section.';
 
@@ -449,9 +805,9 @@ function cnlInstallMoreMenu() {
   // section on screen and not the whole note, with no extra slicing here.
   pngOpt.addEventListener('click', () => {
     close();
-    cnlRunToastExport(btn, 'Snapshot saved.', async () => {
-      const t = cnlNoteTarget();
-      await cnlExport(t.html, t.extraCss, cnlSnapshotName(), 'png', t.width, t.height);
+    cnlRunToastExport(btn, 'Image saved.', async () => {
+      const t = await cnlNoteTarget();
+      await cnlExport(t.html, t.extraCss, cnlImageName(), 'png', t.width, t.height);
     });
   });
 
@@ -463,15 +819,25 @@ function cnlInstallMoreMenu() {
   pdfOpt.addEventListener('click', () => {
     close();
     cnlRunToastExport(btn, 'PDF saved.', async () => {
-      const t = cnlNoteTarget();
-      await cnlExport(t.html, t.extraCss, cnlNoteName(), 'pdf', t.width, t.height);
+      const t = await cnlNoteTarget();
+      // The image export is one continuous picture with no pages in it, so only the
+      // PDF is paginated. If the note cannot be measured this falls back to Edge's own
+      // pagination rather than failing the save.
+      let html = t.html;
+      try {
+        const paged = await cnlPaginateNote(t.html, t.extraCss);
+        if (paged) html = paged.html;
+      } catch (err) {
+        console.warn('page-break rule skipped', err);
+      }
+      await cnlExport(html, t.extraCss + CNL_BREAK_CSS, cnlNoteName(), 'pdf', t.width, t.height);
     });
   });
 
   original.after(btn);
 }
 
-/* ---------- AI-generated notes save into data\files\AI Notes ---------- */
+/* ---------- AI-generated notes save into data\files\My Notes ---------- */
 
 function cnlInstallAiNoteSave() {
   // The app's own button handler resolves window.cnlSaveGeneratedAiNote when it
@@ -493,25 +859,36 @@ function cnlInstallAiNoteSave() {
     const base64 = await cnlBlobToBase64(blob);
     const res = await cnlPostJson('/api/ai-note', {
       op: 'save',
+      folder: CNL_MY_SUBJECT,
       name: record.fileName || record.displayName || 'AI Note',
       base64: base64
     });
 
+    // Quoted from the response, not restated: the server picks the root from its
+    // own allow-list, and a hardcoded string here would be the one place left to
+    // go stale if that ever changes.
+    const where = 'data\\files\\' + (res.folder || CNL_MY_SUBJECT) + '\\' + res.name;
     record.aiDocxSavedAt = new Date().toISOString();
     const btn = cnl$('#saveGeneratedAiDocxBtn');
-    if (btn) btn.title = 'Saved into data\\files\\AI Notes\\' + res.name;
-    cnlToast('Saved to data\\files\\AI Notes\\' + res.name
+    if (btn) btn.title = 'Saved into ' + where;
+    cnlToast('Saved to ' + where
       + '\nIt joins your library the next time you open the app.');
     return record;
   };
 }
 
-/* ---------- rename and delete, for the AI Notes folder only ---------- */
+/* ---------- rename and delete, for the two writable folders ---------- */
 
-async function cnlAiNoteList() {
+// Scoped to the folder being viewed, and matched case-insensitively for the same
+// reason cnlWritableSubject is. Cards are paired with documents by display name
+// alone, so a list spanning both writable folders could hand a rename to a
+// same-named note sitting in the other one.
+async function cnlAiNoteList(subject) {
   const res = await fetch('/api/library', { cache: 'no-store' });
   const data = await res.json();
-  return (data.documents || []).filter(d => d.subject === CNL_AI_SUBJECT);
+  const key = String(subject || '').trim().toLowerCase();
+  return (data.documents || []).filter(
+    d => String(d.subject || '').trim().toLowerCase() === key);
 }
 
 function cnlFail(err) {
@@ -519,10 +896,15 @@ function cnlFail(err) {
   alert(err && err.message ? err.message : String(err));
 }
 
-function cnlManageChapterCard(card, doc) {
+function cnlManageChapterCard(card, doc, subject) {
   if (card.dataset.cnlManaged) return;
   card.dataset.cnlManaged = '1';
   card.classList.add('cnl-managed');
+
+  // The canonical spelling goes to the server, whose allow-list is keyed on it;
+  // the observed one stays with every app-side lookup below, which matches with
+  // === against names carrying the folder's on-disk casing.
+  const folder = cnlWritableSubject(subject);
 
   // Capture phase on the card, so stopping propagation here means the app's own
   // handlers on the buttons - which only edit an in-memory array - never run.
@@ -535,14 +917,15 @@ function cnlManageChapterCard(card, doc) {
 
     try {
       if (isEdit) {
-        const next = prompt('Rename this AI note\n\nThe file in data\\files\\AI Notes is renamed.',
+        const next = prompt('Rename this AI note\n\nThe file in data\\files\\' + subject
+          + ' is renamed.',
           doc.displayName || '');
         if (next == null) return;
         const clean = String(next).trim();
         if (!clean) return;
 
         const res = await cnlPostJson('/api/ai-note', {
-          op: 'rename', name: doc.fileName, newName: clean
+          op: 'rename', folder: folder, name: doc.fileName, newName: clean
         });
         doc.fileName = res.name;
         doc.displayName = res.name.replace(/\.docx$/i, '');
@@ -555,7 +938,9 @@ function cnlManageChapterCard(card, doc) {
           + 'so you can restore it from Explorer.');
         if (!ok) return;
 
-        await cnlPostJson('/api/ai-note', { op: 'delete', name: doc.fileName });
+        await cnlPostJson('/api/ai-note', {
+          op: 'delete', folder: folder, name: doc.fileName
+        });
         card.remove();
         // Trashing the last note empties the subject. Tested outright rather than
         // through cnlDropEmptySubjects, whose "is the library loaded" gate cannot be
@@ -563,7 +948,7 @@ function cnlManageChapterCard(card, doc) {
         // needs no removal here: the next renderHomeScreen rebuilds the grid, and by
         // then the name is gone from the list it builds from.
         cnlForgetPendingNote(doc);
-        if (cnlSubjectIsEmpty(CNL_AI_SUBJECT)) cnlForgetSubject(CNL_AI_SUBJECT);
+        if (cnlSubjectIsEmpty(subject)) cnlForgetSubject(subject);
         cnlToast('Moved to data\\trash. Restore it from Explorer if that was a mistake.');
       }
     } catch (err) {
@@ -572,7 +957,7 @@ function cnlManageChapterCard(card, doc) {
   }, true);
 }
 
-function cnlManageSubjectCard(card) {
+function cnlManageSubjectCard(card, subject) {
   if (card.dataset.cnlManaged) return;
   card.dataset.cnlManaged = '1';
   card.classList.add('cnl-managed');
@@ -587,22 +972,24 @@ function cnlManageSubjectCard(card) {
     e.stopPropagation();
     e.preventDefault();
 
-    const ok = confirm('Move every note in \u201cAI Notes\u201d to the trash folder?\n\n'
+    const ok = confirm('Move every note in \u201c' + subject + '\u201d to the trash folder?\n\n'
       + 'The files go to data\\trash and can be restored from Explorer. '
       + 'The folder itself stays.');
     if (!ok) return;
 
     try {
-      const res = await cnlPostJson('/api/ai-note', { op: 'delete-folder' });
+      const res = await cnlPostJson('/api/ai-note', {
+        op: 'delete-folder', folder: cnlWritableSubject(subject)
+      });
       card.remove();
       // Without these two the name stays in clinicalNotesFolders and the next
       // renderHomeScreen puts the card straight back - empty, and with a delete
       // button that can now only answer "already empty".
-      cnlForgetPendingSubject(CNL_AI_SUBJECT);
-      cnlForgetSubject(CNL_AI_SUBJECT);
+      cnlForgetPendingSubject(subject);
+      cnlForgetSubject(subject);
       cnlToast(res.deleted
         ? 'Moved ' + res.deleted + ' note(s) to data\\trash.'
-        : 'The AI Notes folder was already empty.');
+        : 'The ' + subject + ' folder was already empty.');
     } catch (err) {
       cnlFail(err);
     }
@@ -613,8 +1000,8 @@ function cnlManageSubjectCard(card) {
 
 // A subject with nothing behind it is a dead end: opening it leads to a screen whose
 // only advice is to upload a DOCX, which this app has no way to do. Nor can it be
-// cleared by hand, because only AI Notes is deletable - so once the last note in it
-// is trashed the card sits there for good, answering "already empty" every time.
+// cleared by hand, because only the two writable note folders carry a delete control
+// at all - so an empty card for any other subject sits there for good.
 // The card goes and the stored name goes with it. Nothing is removed from disk: an
 // empty folder under data\files belongs to the user, and the scanner never reports
 // one as a subject in the first place.
@@ -650,12 +1037,19 @@ function cnlForgetSubject(name) {
 function cnlForgetPendingNote(doc) {
   const path = String((doc && doc.path) || '');
   const name = String((doc && doc.fileName) || '');
+  // Scoped to the folder the note was listed from, because the same filename can
+  // now sit in either writable one. Compared loosely: a note generated this
+  // session carries the canonical spelling in folderName while one already on
+  // disk carries the folder's own casing. An unknown subject matches nothing -
+  // better to leave a stale record than to splice one from the wrong folder.
+  const subject = String((doc && doc.subject) || '').trim().toLowerCase();
   for (let i = pendingDocuments.length - 1; i >= 0; i -= 1) {
     const p = pendingDocuments[i];
     // A note generated this session has no serverRelativePath yet, so the filename
-    // is the fallback - scoped to AI Notes, the only folder these handlers reach.
+    // is the fallback.
     const hit = (path && p.serverRelativePath === path)
-      || (name && p.fileName === name && p.folderName === CNL_AI_SUBJECT);
+      || (name && p.fileName === name && !!subject
+          && String(p.folderName || '').trim().toLowerCase() === subject);
     if (hit) pendingDocuments.splice(i, 1);
   }
 }
@@ -692,19 +1086,6 @@ function cnlDropEmptySubjects() {
 const CNL_PREFS_KEY = 'cnlPrefsV1';
 const CNL_VIEW_FONTS = { averia: 'Averia Serif Libre', inter: 'Inter' };
 const CNL_VIEW_FONT_ORDER = ['averia', 'inter'];
-// Two ladders, one per kind of control, and each shared by the reader and the poster
-// so the six scales cannot drift apart.
-//
-// Text size steps 1% at a time, stopping 5% above the design and 1% below it. The
-// asymmetry is the point: the direction anyone travels is up, and going down is only
-// ever a small nudge to fit one more line on the screen.
-//
-// The spacing ladders keep the coarser 5% run they always had - line height is
-// perceived in bands rather than in single percent - and gain the 70 and 80 the
-// reader was missing, which is where a dense note starts to fit without the type
-// having to shrink for it.
-const CNL_TEXT_STEPS = [99, 100, 101, 102, 103, 104, 105];
-const CNL_SPACE_STEPS = [70, 80, 90, 95, 100, 105, 110, 115, 120];
 
 /* ---------- flashcard scheduler ---------- */
 
@@ -723,10 +1104,10 @@ const CNL_FSRS_DEFAULT = {
 };
 
 // One list per setting, and the same five lists the server clamps against. A value
-// outside its list is dropped rather than snapped to the nearest, unlike the three
-// scale controls above: a percentage the menu does not offer is still a percentage,
-// whereas a retention the scheduler was never asked about moves every deck's gaps
-// in a way no menu item would have predicted.
+// outside its list is dropped rather than nudged onto the nearest one it offers: a
+// retention the scheduler was never asked about moves every deck's gaps in a way
+// nothing on the panel would have predicted, so an unknown number falls back to the
+// default rather than being rounded into a setting that looks chosen.
 const CNL_FSRS_CHOICES = {
   desiredRetention: [0.9, 0.91, 0.92],
   newCardsPerDay: [20, 30, 40],
@@ -744,47 +1125,79 @@ const CNL_FSRS_STORAGE = 'cnlFlashcardFsrsSettings';
 // time, which is exactly why the durable copy lives in a file instead.
 const CNL_PREFS_DEFAULT = {
   font: 'averia',
-  textScale: 100,
-  lineScale: 100,
-  paraScale: 100,
-  // The poster speaks the same percentage of its own design that the reader does,
-  // so all three of these are 100 rather than a point size and two ratios.
-  posterText: 100,
-  posterSpace: 100,
-  posterLine: 100,
+  // The reader's three are what its "Aa" menu opens at, and the middle rung of each
+  // of its three ladders. The poster's three are not controls: each is frozen at the
+  // value the app was being read at when that menu came out, so taking the menu away
+  // moved nothing on screen. The two were never set alike and each keeps its own look.
+  //
+  // They stay percentages of a design rather than being multiplied out into the
+  // stylesheets, because both apply paths and both export paths already read them and
+  // every token they feed is a ratio in which 1 is that design. Folding them in would
+  // mean restating a hundred-odd declared sizes as new numbers, and the result would
+  // be the same pixels reached by a longer route.
+  textScale: 102,
+  lineScale: 95,
+  paraScale: 70,
+  posterText: 103,
+  posterSpace: 90,
+  posterLine: 120,
   // A copy, not the object itself: a normalised record is handed around freely and
   // one in-place edit to it would otherwise rewrite the fallback below.
   fsrs: { ...CNL_FSRS_DEFAULT }
 };
 
-// A hand-edited record could ask for 107%, which no menu item offers and which
-// would therefore leave the picker with nothing ticked. Snapping to the nearest
-// step keeps the menu honest without discarding the user's intent. Which ladder to
-// snap against belongs to the caller, because text and spacing no longer share one -
-// and a value that was legal under an older build's wider text ladder lands on the
-// nearest rung of the new one rather than being thrown away.
-function cnlSnapScale(value, steps, fallback) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return fallback;
-  return steps.reduce(
-    (best, step) => (Math.abs(step - n) < Math.abs(best - n) ? step : best),
-    fallback);
+/* What each reader scale steps by, and how far it reaches.
+
+   Two rungs either side of the default and no further, so the pair is there to nudge
+   a note that reads too small or too airy rather than to offer the whole range the old
+   ladders did: at the ends the button goes dead instead of a list running out. All
+   three move far enough for one click to be worth seeing - text 5% a step, the two
+   spacings 10% - so two rungs is a real reach on each: ±10% of a size, ±20% of a
+   spacing.
+
+   The ladders are built from the default and the step rather than written out, so the
+   ends cannot drift away from the middle when either of those changes. The server
+   validates a posted scale against the same five numbers. */
+const CNL_SCALE_STEP = { textScale: 5, lineScale: 10, paraScale: 10 };
+const CNL_SCALE_RUNGS = 2;
+
+/* What a row shows is the rung it sits on counted from the default, not the
+   percentage underneath it. The three scales step by different amounts, so a bare
+   number would mean something different on each row, while "+1" means one click up
+   on all of them. The absolute percentages are still reachable: the Aa button's own
+   tooltip recites them. */
+function cnlScaleStepLabel(key) {
+  const rung = Math.round(
+    (cnlPrefs[key] - CNL_PREFS_DEFAULT[key]) / CNL_SCALE_STEP[key]);
+  if (!rung) return '0';
+  return (rung > 0 ? '+' : '\u2212') + Math.abs(rung);
 }
 
-// The point size the poster was designed at. It survives only as the divisor that
-// turns an old record's posterText back into a percentage; the poster's scales are
-// percentages now and the stylesheet tokens are ratios of that same design.
-const CNL_POSTER_DESIGNED_PT = 10.5;
+function cnlScaleLadder(key) {
+  const rungs = [];
+  for (let i = -CNL_SCALE_RUNGS; i <= CNL_SCALE_RUNGS; i++) {
+    rungs.push(CNL_PREFS_DEFAULT[key] + i * CNL_SCALE_STEP[key]);
+  }
+  return rungs;
+}
 
-// A record written before the poster joined this system stored a point size for text
-// and a unitless ratio for each of the two spacings: 10.5 and 1 where this build
-// wants 100. Nothing on the new ladders reaches below 70 and nothing on the old ones
-// reached above 14, so one threshold tells the two units apart and the conversion is
-// exact rather than a guess at what the user had meant.
-function cnlPosterPercent(value, designedAt) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return NaN;
-  return n < 50 ? (n / designedAt) * 100 : n;
+const CNL_SCALE_LADDERS = {
+  textScale: cnlScaleLadder('textScale'),
+  lineScale: cnlScaleLadder('lineScale'),
+  paraScale: cnlScaleLadder('paraScale')
+};
+
+// One preference key, one ladder, one step. The value is the rung the pair is sitting
+// on, so the menu reads it back rather than counting clicks. What the row shows is the
+// rung counted from the default, not the percentage it stands for.
+function cnlScaleGroup(label, key) {
+  return {
+    kind: key, label: label, values: CNL_SCALE_LADDERS[key],
+    step: CNL_SCALE_STEP[key],
+    read: () => cnlPrefs[key],
+    write: value => { cnlPrefs[key] = Number(value); },
+    display: () => cnlScaleStepLabel(key)
+  };
 }
 
 function cnlNormaliseFsrs(raw) {
@@ -803,20 +1216,25 @@ function cnlNormalisePrefs(raw) {
   // build - which carried a mode and a font per mode - or edited by hand, must not
   // leave the page with a face it has no rule for. The old keys are not read: both
   // slots always held the same value, and that value is the default.
+  //
+  // The reader's three scales come off the record when the record offers a rung this
+  // build's menu also offers, and off the defaults otherwise: a hand-edited 130 opens
+  // at 102 rather than being clamped to the top of a ladder it was never picked from.
+  // The poster's three always come off the defaults, because nothing offers them and
+  // honouring a stored one would leave a poster at a size this build cannot change.
   const src = (raw && typeof raw === 'object') ? raw : {};
-  return {
+  const out = {
+    ...CNL_PREFS_DEFAULT,
     font: CNL_VIEW_FONTS[src.font] ? src.font : CNL_PREFS_DEFAULT.font,
-    textScale: cnlSnapScale(src.textScale, CNL_TEXT_STEPS, CNL_PREFS_DEFAULT.textScale),
-    lineScale: cnlSnapScale(src.lineScale, CNL_SPACE_STEPS, CNL_PREFS_DEFAULT.lineScale),
-    paraScale: cnlSnapScale(src.paraScale, CNL_SPACE_STEPS, CNL_PREFS_DEFAULT.paraScale),
-    posterText: cnlSnapScale(cnlPosterPercent(src.posterText, CNL_POSTER_DESIGNED_PT),
-      CNL_TEXT_STEPS, CNL_PREFS_DEFAULT.posterText),
-    posterSpace: cnlSnapScale(cnlPosterPercent(src.posterSpace, 1),
-      CNL_SPACE_STEPS, CNL_PREFS_DEFAULT.posterSpace),
-    posterLine: cnlSnapScale(cnlPosterPercent(src.posterLine, 1),
-      CNL_SPACE_STEPS, CNL_PREFS_DEFAULT.posterLine),
+    // Built fresh, so the spread's shared fsrs object is replaced rather than handed
+    // out to a caller free to edit it in place.
     fsrs: cnlNormaliseFsrs(src.fsrs)
   };
+  Object.keys(CNL_SCALE_LADDERS).forEach(key => {
+    const wanted = Number(src[key]);
+    if (CNL_SCALE_LADDERS[key].indexOf(wanted) >= 0) out[key] = wanted;
+  });
+  return out;
 }
 
 function cnlReadStoredPrefs() {
@@ -959,10 +1377,12 @@ function cnlApplyViewClasses() {
   body.classList.toggle('cnl-font-averia', font === 'averia');
 }
 
-// The paragraph-spacing control. Every gap between blocks in the view stylesheet is
-// written as `calc(<the spec's own em> * var(--cnl-para-scale,1))`, so this one
-// property moves all of them and the spec stays the only place that says how much
-// room each level takes.
+// The paragraph spacing. Every gap between blocks in the view stylesheet is written
+// as `calc(<the spec's own em> * var(--cnl-para-scale,1))`, so this one property
+// moves all of them and the spec stays the only place that says how much room each
+// level takes. It reads a baked 70 now rather than a percentage off a control, but
+// the mechanism is the one that was built for the control: one token, and the fifteen
+// block paddings plus the tight-pair gap all hang off it.
 //
 // Inline on #paper, not on body and not in a stylesheet: a note export rebuilds the
 // page around a copy of #paper, and an inline property on that copy is what carries
@@ -1978,42 +2398,30 @@ function cnlApplyReaderType(root) {
 // without touching the app's own aria-expanded buttons.
 function cnlCloseOtherMenus(menu, btn) {
   cnl$$('.cnl-save-menu').forEach(other => { if (other !== menu) other.hidden = true; });
-  cnl$$('#cnlMoreBtn,#cnlTypeBtn,#cnlPosterTypeBtn').forEach(other => {
+  cnl$$('#cnlMoreBtn,#cnlTypeBtn').forEach(other => {
     if (other !== btn) other.setAttribute('aria-expanded', 'false');
   });
 }
 
-// The five percentage groups, reader and poster alike: one preference key, one
-// ladder, and a dataset string that has to be parsed back into a number on the way
-// in. The font group is written out by hand at its own call site because it is a
-// name validated against a known set rather than a number.
-function cnlScaleGroup(kind, label, key, steps) {
-  return {
-    kind: kind, label: label, values: steps, suffix: '%',
-    read: () => cnlPrefs[key],
-    write: value => { cnlPrefs[key] = Number(value); }
-  };
-}
-
-/* One builder for both settings menus, because they are the same menu.
-
-   The reader's hangs off the centred "Aa" in the app header and offers a face plus
-   three scales. The poster's hangs off an "Aa" in the poster toolbar and offers the
-   same three scales against its own three preferences. Everything else - the tick
-   column, the aria-checked repaint, opening on click, closing on any other click or
-   on Escape, staying open while picking, and the measure-then-clamp positioning - is
-   identical, so it is written once here and each caller supplies only its host, its
-   two ids, its groups, the sentence that describes the current settings and what a
+/* The settings-menu builder: the tick column, the aria-checked repaint, the scale
+   rows, opening on click, closing on any other click or on Escape, staying open while
+   picking, and the measure-then-clamp positioning. The caller supplies the host, the
+   two ids, the groups, the sentence that describes the current settings and what a
    pick should re-apply.
 
-   menuHost is a separate field from host because the poster's menu cannot go on
-   document.body: #aiPosterBackdrop stacks at z-index 120000 and .cnl-save-menu at
-   80, so a fixed box on the body would sit behind the poster and never be seen.
-   Hanging it inside the backdrop puts it in that stacking context instead. The
-   backdrop's own overflow:hidden does not clip it, because an ancestor only clips a
-   fixed descendant when it is also that descendant's containing block, and nothing
-   on the backdrop establishes one. */
-function cnlInstallScaleMenu(cfg) {
+   One menu calls it now - the reader's "Aa", which offers a face and the three
+   scales - but it stays a builder over a group list rather than being folded into
+   that one call, because the shape is what holds a group's read, write and repaint
+   together, and a group is either a list of picks or a pair of steps around one.
+
+   menuHost is separate from host so a menu can be hung somewhere other than
+   document.body. Nothing needs that at the moment. The poster's menu did:
+   #aiPosterBackdrop stacks at z-index 120000 against .cnl-save-menu's 80, so a fixed
+   box on the body sat behind the poster and was never seen, while hanging it inside
+   the backdrop put it in that stacking context instead - the backdrop's own
+   overflow:hidden does not clip it, because an ancestor only clips a fixed descendant
+   when it is also that descendant's containing block. */
+function cnlInstallPickMenu(cfg) {
   const host = cnl$(cfg.host);
   if (!host || cnl$('#' + cfg.btnId)) return;
 
@@ -2034,11 +2442,38 @@ function cnlInstallScaleMenu(cfg) {
 
   const groups = cfg.groups;
   const picks = [];
+  const steppers = [];
   groups.forEach(group => {
     const heading = document.createElement('div');
     heading.className = 'cnl-view-menu-label';
     heading.textContent = group.label;
     menu.append(heading);
+
+    // A scale is a pair of buttons around the rung it sits on rather than a row per
+    // rung: the note behind the menu moves once per click either way, and the end of
+    // the ladder is two clicks away instead of two rows down.
+    if (group.step) {
+      const row = document.createElement('div');
+      row.className = 'cnl-view-step';
+
+      const minus = document.createElement('button');
+      minus.type = 'button';
+      minus.textContent = '\u2212';
+      minus.setAttribute('aria-label', 'Decrease ' + group.label + ' by one step');
+
+      const value = document.createElement('span');
+      value.className = 'cnl-view-step-value';
+
+      const plus = document.createElement('button');
+      plus.type = 'button';
+      plus.textContent = '+';
+      plus.setAttribute('aria-label', 'Increase ' + group.label + ' by one step');
+
+      row.append(minus, value, plus);
+      menu.append(row);
+      steppers.push({ group: group, minus: minus, plus: plus, value: value });
+      return;
+    }
 
     group.values.forEach(value => {
       const opt = document.createElement('button');
@@ -2050,7 +2485,7 @@ function cnlInstallScaleMenu(cfg) {
       const tick = document.createElement('span');
       tick.className = 'cnl-view-tick';
       tick.textContent = '\u2713';
-      const label = group.labels ? group.labels[value] : value + (group.suffix || '');
+      const label = group.labels ? group.labels[value] : String(value);
       opt.append(tick, document.createTextNode(label));
 
       menu.append(opt);
@@ -2065,6 +2500,14 @@ function cnlInstallScaleMenu(cfg) {
     picks.forEach(opt => {
       const group = groups.filter(g => g.kind === opt.dataset.kind)[0];
       opt.setAttribute('aria-checked', String(String(group.read()) === opt.dataset.value));
+    });
+    steppers.forEach(s => {
+      const at = s.group.values.indexOf(Number(s.group.read()));
+      s.value.textContent = s.group.display();
+      // Dead at the ends rather than wrapping or clamping: there is nothing past two
+      // rungs from the default for either button to offer.
+      s.minus.disabled = at <= 0;
+      s.plus.disabled = at < 0 || at >= s.group.values.length - 1;
     });
   };
 
@@ -2109,6 +2552,22 @@ function cnlInstallScaleMenu(cfg) {
     cfg.onChange();
   }));
 
+  // One rung a click, then the same save and re-apply a face pick runs. The row is
+  // inside the menu, which stops propagation, so the menu survives its own buttons and
+  // the note behind it can be watched moving.
+  steppers.forEach(s => {
+    const move = by => () => {
+      const at = s.group.values.indexOf(Number(s.group.read()));
+      const next = s.group.values[at + by];
+      if (next === undefined) return;
+      s.group.write(next);
+      cnlSavePrefs();
+      cfg.onChange();
+    };
+    s.minus.addEventListener('click', move(-1));
+    s.plus.addEventListener('click', move(1));
+  });
+
   cnlPickerPainters.push(paint);
   paint();
 }
@@ -2116,10 +2575,12 @@ function cnlInstallScaleMenu(cfg) {
 /* The reading-settings menu, hung off the centred "Aa" button.
 
    It used to be two menus, and then three groups with a Compact/Relaxed switch at
-   the top. Compact is gone, so what is left is a face choice and three scales, all
-   sharing one button, one menu and one apply path. */
+   the top. Compact went first, then the three scales went with the poster's, and now
+   the reader's three are back - as a pair of steps around the value rather than the
+   long ladders they were, so the menu is a face and three rows instead of thirty-one
+   rows. The poster's three stay baked: its own "Aa" did not come back with them. */
 function cnlInstallTypeMenu() {
-  cnlInstallScaleMenu({
+  cnlInstallPickMenu({
     // On the header itself rather than in either toolbar cluster: html_transform.py
     // centres it in the bar absolutely, so it has to be out of both flows.
     host: '.app-header',
@@ -2134,56 +2595,20 @@ function cnlInstallTypeMenu() {
       { kind: 'font', label: 'Font', values: CNL_VIEW_FONT_ORDER, labels: CNL_VIEW_FONTS,
         read: () => cnlPrefs.font,
         write: value => { cnlPrefs.font = value; } },
-      cnlScaleGroup('text', 'Text size', 'textScale', CNL_TEXT_STEPS),
-      cnlScaleGroup('line', 'Line spacing', 'lineScale', CNL_SPACE_STEPS),
-      cnlScaleGroup('para', 'Paragraph spacing', 'paraScale', CNL_SPACE_STEPS)
+      cnlScaleGroup('Text size', 'textScale'),
+      cnlScaleGroup('Line spacing', 'lineScale'),
+      cnlScaleGroup('Paragraph spacing', 'paraScale')
     ],
     onChange: () => {
-      // The whole apply, not just the part this group owns. A change of face swaps
-      // the stylesheet the type pass multiplies into, so the scales have to be
-      // re-read against the new base even when only the face moved; cnlApplyPrefs
-      // repaints every picker's ticks on its way out.
+      // The whole apply, not just the part this group owns. A change of face swaps the
+      // stylesheet the type pass multiplies into, so the scales have to be re-read
+      // against the new base even when only the face moved; cnlApplyPrefs repaints the
+      // ticks and the three step rows on its way out.
       cnlApplyPrefs();
       // Nothing here re-renders the open note, so the palette has to be recomputed
       // on the elements already on the page: the app wrote it as inline !important,
       // which no stylesheet can override.
       cnlApplyTablePalette();
-    }
-  });
-}
-
-/* The poster's own settings menu, hung off an "Aa" in the poster toolbar.
-
-   It replaces three range sliders that wrote the same three preferences from the
-   same bar. What was wrong with them was not the widget but the vocabulary: they
-   spoke a point size from 8 to 14 and two unitless ratios, where the reader has
-   always spoken in percentages of its own design. One system covers both now, so a
-   percentage means the same thing on a poster as it does in a note - and the three
-   stylesheet tokens were already ratios in which 1 is the design, which is the same
-   statement as 100%. */
-function cnlInstallPosterMenu() {
-  cnlInstallScaleMenu({
-    host: '.ai-poster-toolbar-inner',
-    menuHost: '#aiPosterBackdrop',
-    btnId: 'cnlPosterTypeBtn',
-    menuId: 'cnlPosterTypeMenu',
-    // The toolbar's own button chrome, so the control reads as part of the bar the
-    // sliders used to sit in rather than as something bolted onto it.
-    btnClass: 'ai-poster-tool-btn',
-    ariaLabel: 'Poster settings: ',
-    describe: () => 'text ' + cnlPrefs.posterText + '%, spacing ' + cnlPrefs.posterSpace
-      + '%, lines ' + cnlPrefs.posterLine + '%',
-    groups: [
-      cnlScaleGroup('text', 'Text size', 'posterText', CNL_TEXT_STEPS),
-      cnlScaleGroup('space', 'Spacing', 'posterSpace', CNL_SPACE_STEPS),
-      cnlScaleGroup('line', 'Line spacing', 'posterLine', CNL_SPACE_STEPS)
-    ],
-    onChange: () => {
-      // Only the poster's own tokens move. Running the reader's apply here would
-      // walk every element of the note behind the overlay for nothing, so this
-      // repaints the ticks itself instead of letting cnlApplyPrefs do it.
-      cnlApplyPosterType();
-      cnlRepaintPickers();
     }
   });
 }
@@ -2216,6 +2641,9 @@ function cnlWatchRender() {
     try { cnlApplyTablePalette(); } catch (_) {}
     try { cnlInstallLayoutGrips(root); } catch (_) {}
     try { cnlApplyReaderType(root); } catch (_) {}
+    // Last, and after the type pass: the canvases are sized to the laid-out page,
+    // so they have to be measured once nothing else is going to move it.
+    try { cnlInkOnRender(); } catch (_) {}
     return result;
   };
   wrapped.cnlWrapsRender = true;
@@ -2229,21 +2657,25 @@ function cnlTagCards() {
   cnlTagQueued = true;
 
   // setTimeout, not requestAnimationFrame: a page that is never painted (a
-  // backgrounded or zero-size window) would starve rAF and leave the AI Notes
-  // cards unmanaged.
+  // backgrounded or zero-size window) would starve rAF and leave the note cards
+  // unmanaged.
   setTimeout(async () => {
     cnlTagQueued = false;
 
     cnl$$('#subjectGrid .subject-card').forEach(card => {
       const name = card.querySelector('.subject-name');
-      if (name && String(name.textContent).trim() === CNL_AI_SUBJECT) {
-        cnlManageSubjectCard(card);
-      }
+      if (!name) return;
+      const subject = String(name.textContent).trim();
+      if (cnlWritableSubject(subject)) cnlManageSubjectCard(card, subject);
     });
 
     if (!document.body.classList.contains('view-subject')) return;
     const title = cnl$('#subjectTitle');
-    if (!title || String(title.textContent).trim() !== CNL_AI_SUBJECT) return;
+    if (!title) return;
+    // The observed spelling, not the canonical one: everything downstream that
+    // looks a subject up in the app's own state compares with ===.
+    const subject = String(title.textContent).trim();
+    if (!cnlWritableSubject(subject)) return;
 
     const cards = cnl$$('#chapterGrid .chapter-card');
     if (!cards.length) return;
@@ -2251,19 +2683,19 @@ function cnlTagCards() {
     // Real filenames come from the server rather than from the card, because the
     // card only carries the display name and the two are not interchangeable.
     let list;
-    try { list = await cnlAiNoteList(); } catch (_) { return; }
+    try { list = await cnlAiNoteList(subject); } catch (_) { return; }
 
     cards.forEach(card => {
       const label = card.querySelector('.chapter-name');
       if (!label) return;
       const want = String(label.textContent).trim().toLowerCase();
       const doc = list.find(d => String(d.displayName || '').trim().toLowerCase() === want);
-      if (doc) cnlManageChapterCard(card, doc);
+      if (doc) cnlManageChapterCard(card, doc, subject);
     });
   });
 }
 
-/* ---------- home: Deep Dive / Rapid Revision / Performance ---------- */
+/* ---------- home: Deep Dive / Snapshots / Performance ---------- */
 
 // The home tab has four states and they hang off #homeScreen rather than body,
 // because setAppView owns the body classes and only ever shows or hides the whole
@@ -2280,7 +2712,7 @@ const CNL_HOME_PERFORMANCE = 'performance';
 const CNL_HOME_BREADCRUMB = {
   landing: 'Library',
   deep: 'Deep Dive',
-  rapid: 'Rapid Revision',
+  rapid: 'Snapshots',
   performance: 'Performance'
 };
 
@@ -2365,7 +2797,7 @@ function cnlEmptyPanel(title, hint) {
 
 function cnlRapidSetPath(parts) {
   const path = cnl$('#cnlRapidPath');
-  if (path) path.textContent = ['Rapid Revision', ...parts].join('  \u203a  ');
+  if (path) path.textContent = ['Snapshots', ...parts].join('  \u203a  ');
 }
 
 function cnlHomeModeCard(id, name, hint) {
@@ -2416,12 +2848,12 @@ function cnlInstallHomeLanding() {
   modes.append(
     cnlHomeModeCard('cnlHomeBack', 'HOME', 'Back to the home screen'),
     cnlHomeModeCard('cnlHomeDeepDive', 'DEEP DIVE', 'Long form notes, flashcards and quiz'),
-    cnlHomeModeCard('cnlHomeRapidRevision', 'RAPID REVISION', 'Concise notes'),
+    cnlHomeModeCard('cnlHomeRapidRevision', 'SNAPSHOTS', 'Concise notes'),
     cnlHomeModeCard('cnlHomePerformance', 'PERFORMANCE', 'How your quizzes and flashcards are going')
   );
 
   // Create with AI and AI Settings are reparented out of the app's own action
-  // row. That row is hidden on the landing and in Rapid Revision, which had left
+  // row. That row is hidden on the landing and in Snapshots, which had left
   // the API keys unreachable from both - the reader's own keys button was
   // removed, so the home screen is the only way in. Moved rather than cloned:
   // the app binds its own click handlers to these nodes during its boot, and a
@@ -2638,7 +3070,7 @@ function cnlInstallRapidRevision() {
   refresh.id = 'cnlRapidRefresh';
   refresh.className = 'icon-btn';
   refresh.textContent = '\u27f3';
-  refresh.title = 'Refresh saved posters';
+  refresh.title = 'Refresh saved snapshots';
 
   const bar = document.createElement('div');
   bar.className = 'cnl-rapid-bar';
@@ -3061,7 +3493,7 @@ function cnlInstallPerformance() {
   panel.className = 'cnl-perf';
   panel.append(bar, body);
 
-  // Appended after Rapid Revision and before the credit, which stays the last child of
+  // Appended after Snapshots and before the credit, which stays the last child of
   // #homeScreen so the signature lands below whichever state is showing.
   home.appendChild(panel);
 }
@@ -3095,8 +3527,8 @@ function cnlInstallHome() {
   cnlHomeInstalled = true;
 
   // HOME goes straight to the landing, where the AI controls and the log live.
-  // Rapid Revision's own back arrow is different: it steps out of a chapter,
-  // then a subject, and only then leaves the mode.
+  // The Snapshots mode's own back arrow is different: it steps out of a
+  // chapter, then a subject, and only then leaves the mode.
   cnl$('#cnlHomeBack').addEventListener('click', () => cnlSetHomeMode(CNL_HOME_LANDING));
   cnl$('#cnlHomeDeepDive').addEventListener('click', () => cnlSetHomeMode(CNL_HOME_DEEP));
   cnl$('#cnlHomeRapidRevision').addEventListener('click', () => {
@@ -3144,15 +3576,15 @@ function cnlRapidRenderSubjects(body) {
   cnlRapidSetPath([]);
   const groups = cnlHomePosters.subjects;
   if (!groups.length) {
-    body.appendChild(cnlEmptyPanel('No saved posters yet.',
-      'Create a poster in any note and its subject folder appears here.'));
+    body.appendChild(cnlEmptyPanel('No saved snapshots yet.',
+      'Create a snapshot in any note and its subject folder appears here.'));
     return;
   }
 
   const grid = document.createElement('div');
   grid.className = 'subject-grid';
   groups.forEach(group => {
-    // The app's own subject cards, so Rapid Revision reads as the same library and not
+    // The app's own subject cards, so Snapshots reads as the same library and not
     // a second one. They carry no edit or delete actions: a saved poster follows
     // its note, so deleting the note is what removes it.
     const card = document.createElement('article');
@@ -3167,7 +3599,7 @@ function cnlRapidRenderSubjects(body) {
     name.textContent = group.subject;
     const count = document.createElement('div');
     count.className = 'subject-count';
-    count.textContent = `${cnlCount(group.posters, 'poster')} in ${cnlCount(group.documents.length, 'chapter')}`;
+    count.textContent = `${cnlCount(group.posters, 'snapshot')} in ${cnlCount(group.documents.length, 'chapter')}`;
 
     inner.append(icon, name, count);
     card.appendChild(inner);
@@ -3191,7 +3623,7 @@ function cnlRapidRenderChapters(body, group) {
     // only be the order of whichever notes happen to have posters.
     const eyebrow = document.createElement('div');
     eyebrow.className = 'chapter-number';
-    eyebrow.textContent = cnlCount(chapter.posters.length, 'poster');
+    eyebrow.textContent = cnlCount(chapter.posters.length, 'snapshot');
 
     const name = document.createElement('div');
     name.className = 'chapter-name';
@@ -3230,7 +3662,7 @@ function cnlRapidRenderPosters(body, group, chapter) {
 
     const name = document.createElement('span');
     name.className = 'cnl-rapid-item-name';
-    name.textContent = ref.title || ref.scopeLabel || 'Poster';
+    name.textContent = ref.title || ref.scopeLabel || 'Snapshot';
 
     const meta = document.createElement('span');
     meta.className = 'cnl-rapid-item-meta';
@@ -3249,14 +3681,14 @@ function cnlRapidRenderPosters(body, group, chapter) {
     const rename = document.createElement('button');
     rename.type = 'button';
     rename.className = 'card-action cnl-poster-rename';
-    rename.title = 'Rename poster';
+    rename.title = 'Rename snapshot';
     rename.textContent = '\u270e';
     rename.addEventListener('click', () => cnlPosterRename(ref, name));
 
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'card-action danger cnl-poster-delete';
-    remove.title = 'Delete poster';
+    remove.title = 'Delete snapshot';
     remove.textContent = '\u00d7';
     remove.addEventListener('click', () => cnlPosterDelete(ref, rowWrap));
 
@@ -3270,13 +3702,13 @@ function cnlRapidRenderPosters(body, group, chapter) {
 
 /* Renaming and deleting a poster are offered here and nowhere else. A poster is
    study data this app wrote, so unlike a note in data\files it is the user's to
-   change; and Rapid Revision is the only place that lists posters one by one, so
+   change; and Snapshots is the only place that lists posters one by one, so
    it is the only place with a row to hang the controls on. */
 
 async function cnlPosterRename(ref, label) {
-  const current = ref.title || ref.scopeLabel || 'Poster';
+  const current = ref.title || ref.scopeLabel || 'Snapshot';
   const next = prompt(
-    'Rename this poster\n\nOnly the name it is listed under changes. '
+    'Rename this snapshot\n\nOnly the name it is listed under changes. '
     + 'It stays attached to the same part of the same note.',
     current);
   if (next == null) return;
@@ -3301,8 +3733,8 @@ async function cnlPosterRename(ref, label) {
 }
 
 async function cnlPosterDelete(ref, row) {
-  const name = ref.title || ref.scopeLabel || 'Poster';
-  const ok = confirm('Move the poster \u201c' + name + '\u201d to the trash folder?\n\n'
+  const name = ref.title || ref.scopeLabel || 'Snapshot';
+  const ok = confirm('Move the snapshot \u201c' + name + '\u201d to the trash folder?\n\n'
     + 'It goes to data\\trash, so you can restore it from Explorer. '
     + 'The note it was made from is not touched.');
   if (!ok) return;
@@ -3356,7 +3788,7 @@ async function cnlRapidOpen(ref) {
   renderReaderSidebar(getCurrentReaderDocument() || record);
 
   const opened = await window.cnlOpenSavedPosterByRef?.(ref);
-  if (!opened) cnlToast('That saved poster could not be loaded.');
+  if (!opened) cnlToast('That saved snapshot could not be loaded.');
 }
 
 async function cnlRefreshHomePosters(force) {
@@ -3372,7 +3804,7 @@ async function cnlRefreshHomePosters(force) {
     if (res.ok) data = await res.json();
   } catch (_) { data = null; }
 
-  // A failed request leaves the last good listing alone. An empty Rapid Revision would
+  // A failed request leaves the last good listing alone. An empty Snapshots would
   // read as "your posters are gone", which is not what happened.
   if (!data) return;
 
@@ -3410,11 +3842,869 @@ function cnlWatchHomeScreen() {
   renderHomeScreen = wrapped;
 }
 
+/* ---------- stylus: ink drawn over a note ----------
+
+   Ten tools in three families and an eraser, the same set and the same colours the
+   phone draws with. What separates the families is not the colour but which of two
+   canvases the stroke lands on: a wash highlighter paints behind the glyphs so the
+   text stays crisp on top of it, while an underliner and a pen paint over them. A
+   stroke carries both flags rather than a family name, because the pair is what the
+   two layers are sorted by and it is what the stored record already holds.
+
+   Coordinates are the page's own, measured from the top-left of #paper and never
+   from the screen, so a stroke stays on the word it was drawn under while the page
+   is scrolled. The page's width at the time of drawing is stored beside them: type
+   size and window width both reflow the note, and a stroke drawn at one width is
+   scaled to whatever the width is now when it is read back. Without that the ink
+   would drift off its words the first time the reader changed its type.
+
+   A stylus always draws when a tool is up. A finger never does - it is left to
+   scroll the page, which is also what rejects a resting palm - and a mouse draws,
+   because a desktop without a pen would otherwise have no way in. */
+
+const CNL_INK_TOOLS = {
+  'pen-fine': { color: '#555879', width: 2, hl: false, wash: false, label: 'Fine' },
+  'pen-medium': { color: '#6F826A', width: 2, hl: false, wash: false, label: 'Medium' },
+  'pen-bold': { color: '#AF3E3E', width: 2, hl: false, wash: false, label: 'Bold' },
+  'highlight-rose': { color: '#FFEAEA', width: 14, hl: true, wash: true, label: 'Rose' },
+  'highlight-lemon': { color: '#FFF9BD', width: 14, hl: true, wash: true, label: 'Lemon' },
+  'highlight-peach': { color: '#FFD6BA', width: 14, hl: true, wash: true, label: 'Peach' },
+  'underline-rose': { color: '#E89090', width: 2, hl: true, wash: false, label: 'Rose' },
+  'underline-lemon': { color: '#D4C04A', width: 2, hl: true, wash: false, label: 'Lemon' },
+  'underline-peach': { color: '#E8A070', width: 2, hl: true, wash: false, label: 'Peach' },
+  eraser: { color: '#667395', width: 22, hl: false, wash: false, eraser: true, label: 'Eraser' }
+};
+
+const CNL_INK_FAMILIES = [
+  { key: 'pen', label: 'Pen', tools: ['pen-fine', 'pen-medium', 'pen-bold'] },
+  { key: 'highlight', label: 'Highlighter', tools: ['highlight-rose', 'highlight-lemon', 'highlight-peach'] },
+  { key: 'underline', label: 'Underliner', tools: ['underline-rose', 'underline-lemon', 'underline-peach'] }
+];
+
+/* One ladder per family, middle rung the baked-in default. A tip is a width in CSS
+   points, so the same number means the same thickness whatever the note's type is
+   set to. */
+const CNL_INK_LADDERS = {
+  pen: [1, 1.5, 2, 3, 4],
+  highlight: [8, 11, 14, 18, 22],
+  underline: [1, 1.5, 2, 3, 4]
+};
+
+const CNL_INK_TIP_KEY = 'cnlInkTipsV1';
+
+// Undo is bounded because every entry holds the stroke it removed. A revision pass
+// over one chapter is tens of strokes; this is far past it and still cheap.
+const CNL_INK_MAX_UNDO = 200;
+
+// A stroke is sampled per pointer event, which on a 240Hz pen is a lot of points
+// for one line. Anything closer than this to the previous point adds nothing the
+// curve does not already say.
+const CNL_INK_MIN_STEP = 1.1;
+
+const cnlInkState = {
+  doc: null, host: null, wash: null, pen: null,
+  strokes: [], undone: [], live: null,
+  tool: null, shown: true, width: 0, height: 0,
+  // The page width the stroke coordinates in memory are expressed in. Kept beside
+  // them rather than folded into them, so moving the ink onto a reflowed page is
+  // one multiplication from a known base instead of a chain of deltas that drifts.
+  baseWidth: 0,
+  saveTimer: null, loadToken: 0, dirty: false, observer: null, sizeTimer: null
+};
+
+function cnlInkFamilyOf(id) {
+  const found = CNL_INK_FAMILIES.find(f => f.tools.indexOf(id) >= 0);
+  return found ? found.key : null;
+}
+
+function cnlInkTips() {
+  let raw = {};
+  try { raw = JSON.parse(localStorage.getItem(CNL_INK_TIP_KEY) || '{}'); } catch (_) { raw = {}; }
+  const out = {};
+  Object.keys(CNL_INK_LADDERS).forEach(family => {
+    const ladder = CNL_INK_LADDERS[family];
+    const wanted = Number(raw[family]);
+    // Off the ladder falls back to its middle rung rather than being nudged onto the
+    // nearest one, for the reason the reader's scales do: a width nothing offered is
+    // a record written by hand, not a size anybody picked.
+    out[family] = ladder.indexOf(wanted) >= 0 ? wanted : ladder[(ladder.length - 1) / 2 | 0];
+  });
+  return out;
+}
+
+function cnlInkSetTip(family, value) {
+  const tips = cnlInkTips();
+  tips[family] = value;
+  try { localStorage.setItem(CNL_INK_TIP_KEY, JSON.stringify(tips)); } catch (_) {}
+}
+
+function cnlInkWidthFor(id) {
+  const tool = CNL_INK_TOOLS[id];
+  if (!tool) return 2;
+  const family = cnlInkFamilyOf(id);
+  return family ? cnlInkTips()[family] : tool.width;
+}
+
+function cnlInkDoc() {
+  // The same record the layout and snapshot routes resolve against, so a note's ink
+  // is filed under the path the rest of its study data already uses.
+  let record = null;
+  try {
+    record = (typeof getCurrentReaderDocument === 'function') ? getCurrentReaderDocument() : null;
+  } catch (_) { record = null; }
+  const path = (record && record.serverRelativePath) ? String(record.serverRelativePath) : '';
+  return path || null;
+}
+
+/* ---------- the two canvases ---------- */
+
+function cnlInkStyle() {
+  if (cnl$('#cnlInkStyle')) return;
+  const style = document.createElement('style');
+  style.id = 'cnlInkStyle';
+  style.textContent = [
+    /* The wash layer sits at the bottom of #paper's own stacking context and
+       everything the reader rendered is lifted one above it, which is what puts a
+       highlighter behind the glyphs without touching how the note is built. */
+    '#paper{position:relative}',
+    '#paper>*:not(.cnl-ink-layer){position:relative;z-index:1}',
+    '.cnl-ink-layer{position:absolute;left:0;top:0;pointer-events:none;touch-action:none}',
+    '.cnl-ink-wash{z-index:0}',
+    '.cnl-ink-pen{z-index:4}',
+    '.cnl-ink-layer.cnl-ink-live{pointer-events:auto;cursor:crosshair}',
+    '.cnl-ink-off{display:none}',
+    /* The menu hangs inside the toolbar rather than on body, for the reason the
+       type menu does: the snapshot backdrop stacks above body-level boxes. */
+    '.cnl-pen-wrap{position:relative;display:inline-block}',
+    '.cnl-pen-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:400;',
+    'background:#fff;border:1px solid rgba(41,38,100,.18);border-radius:12px;',
+    'box-shadow:0 12px 32px rgba(23,20,60,.18);padding:10px;min-width:232px}',
+    '.cnl-pen-menu[hidden]{display:none}',
+    '.cnl-pen-row{display:flex;align-items:center;gap:7px;margin:0 0 8px}',
+    '.cnl-pen-row:last-child{margin-bottom:0}',
+    '.cnl-pen-name{font:600 11px/1 "Inter",sans-serif;letter-spacing:.04em;',
+    'text-transform:uppercase;color:rgba(41,38,100,.62);width:64px;flex:none}',
+    '.cnl-pen-dot{width:24px;height:24px;border-radius:50%;border:2px solid transparent;',
+    'cursor:pointer;padding:0;flex:none;box-shadow:inset 0 0 0 1px rgba(23,20,60,.16)}',
+    '.cnl-pen-dot[aria-pressed="true"]{border-color:#292664}',
+    '.cnl-pen-tip{margin-left:auto;display:flex;align-items:center;gap:4px}',
+    '.cnl-pen-tip button{width:20px;height:20px;border-radius:6px;cursor:pointer;',
+    'border:1px solid rgba(41,38,100,.2);background:#fff;font:600 12px/1 "Inter",sans-serif;',
+    'color:#292664;padding:0}',
+    '.cnl-pen-tip button:disabled{opacity:.35;cursor:default}',
+    '.cnl-pen-tip span{font:600 11px/1 "Inter",sans-serif;color:#292664;min-width:20px;text-align:center}',
+    '.cnl-pen-acts{display:flex;gap:6px;border-top:1px solid rgba(41,38,100,.12);padding-top:8px;margin-top:9px}',
+    '.cnl-pen-acts button{flex:1;padding:5px 6px;border-radius:8px;cursor:pointer;',
+    'border:1px solid rgba(41,38,100,.2);background:#fff;font:600 11px/1.2 "Inter",sans-serif;color:#292664}',
+    '.cnl-pen-acts button:disabled{opacity:.35;cursor:default}',
+    '.cnl-pen-acts button.danger{color:#AF3E3E;border-color:rgba(175,62,62,.34)}'
+  ].join('');
+  document.head.appendChild(style);
+}
+
+function cnlInkLayer(cls) {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'cnl-ink-layer ' + cls;
+  canvas.setAttribute('aria-hidden', 'true');
+  return canvas;
+}
+
+function cnlInkAttach() {
+  const paper = cnl$('#paper');
+  if (!paper) return false;
+
+  if (cnlInkState.host === paper && cnlInkState.pen && cnlInkState.pen.isConnected) {
+    cnlInkResize();
+    return true;
+  }
+
+  cnlInkStyle();
+  cnlInkDetachLayers();
+
+  const wash = cnlInkLayer('cnl-ink-wash');
+  const pen = cnlInkLayer('cnl-ink-pen');
+  // Wash first so it is beneath everything the reader rendered; the pen layer last
+  // so it is above. Both are children of #paper, so both scroll with the note.
+  paper.insertBefore(wash, paper.firstChild);
+  paper.appendChild(pen);
+
+  cnlInkState.host = paper;
+  cnlInkState.wash = wash;
+  cnlInkState.pen = pen;
+
+  pen.addEventListener('pointerdown', cnlInkDown);
+  pen.addEventListener('pointermove', cnlInkMove);
+  pen.addEventListener('pointerup', cnlInkUp);
+  pen.addEventListener('pointercancel', cnlInkUp);
+  pen.addEventListener('pointerleave', cnlInkUp);
+  // Drawing must not also select the paragraph under the nib.
+  pen.addEventListener('contextmenu', e => { if (cnlInkState.tool) e.preventDefault(); });
+
+  /* The render pass runs before the reader is on screen, so #paper measures zero at
+     that point and a canvas sized from it would be one pixel square. Watching the
+     element is what catches the size it reaches a frame later - and the same watch
+     then covers every later reflow, which is most of them: the outline panel
+     opening, the window resizing, the type scale stepping. */
+  if (cnlInkState.observer) cnlInkState.observer.disconnect();
+  if (typeof ResizeObserver === 'function') {
+    cnlInkState.observer = new ResizeObserver(() => {
+      clearTimeout(cnlInkState.sizeTimer);
+      // Coalesced: a reflow fires this several times as the note settles, and only
+      // the size it settles at is worth redrawing for.
+      cnlInkState.sizeTimer = setTimeout(() => {
+        if (cnlInkState.host) cnlInkResize();
+      }, 60);
+    });
+    cnlInkState.observer.observe(paper);
+  }
+
+  cnlInkResize();
+  return true;
+}
+
+function cnlInkDetachLayers() {
+  ['wash', 'pen'].forEach(key => {
+    const layer = cnlInkState[key];
+    if (layer && layer.parentNode) layer.parentNode.removeChild(layer);
+    cnlInkState[key] = null;
+  });
+  cnlInkState.host = null;
+}
+
+/* The canvas is sized in device pixels and scaled back down in CSS, so a stroke is
+   as sharp as the screen allows rather than as sharp as a CSS pixel. Everything
+   above this line works in CSS pixels and never learns the ratio. */
+function cnlInkResize() {
+  const paper = cnlInkState.host;
+  if (!paper) return;
+
+  const width = Math.max(1, Math.ceil(paper.scrollWidth));
+  const height = Math.max(1, Math.ceil(paper.scrollHeight));
+  const ratio = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+
+  cnlInkState.width = width;
+  cnlInkState.height = height;
+  cnlInkRebase();
+
+  [cnlInkState.wash, cnlInkState.pen].forEach(canvas => {
+    if (!canvas) return;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    canvas.style.width = width + 'px';
+    canvas.style.height = height + 'px';
+    const ctx = canvas.getContext('2d');
+    if (ctx) ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  });
+
+  cnlInkRepaint();
+}
+
+/* Move the strokes from the width they were drawn at onto the width the page is
+   now. A stroke is glued to the words rather than to the page, and the note reflows
+   when its type size or the window changes, so without this the ink would sit where
+   the words used to be.
+
+   Only the width scales. A note grows taller as it reflows without its lines
+   getting taller, so scaling by the height would stretch every stroke down the page.
+
+   Idempotent: it is the distance from baseWidth that is applied, so being called
+   twice at the same width does nothing the second time. That matters because the
+   page is measured on render, on resize and again whenever the reader reflows it. */
+function cnlInkRebase() {
+  const width = cnlInkState.width;
+  const base = cnlInkState.baseWidth;
+
+  if (!width || width <= 1) return;
+  if (!base || base <= 1) {
+    // Nothing has been drawn at a known width yet - the first real measurement
+    // becomes the base rather than scaling anything onto it.
+    cnlInkState.baseWidth = width;
+    return;
+  }
+  if (Math.abs(width - base) < 0.5) return;
+
+  const factor = width / base;
+  cnlInkState.baseWidth = width;
+  if (!(factor > 0.2 && factor < 5)) return;
+
+  const move = stroke => {
+    stroke.w *= factor;
+    stroke.pts.forEach(p => { p[0] *= factor; p[1] *= factor; });
+  };
+  cnlInkState.strokes.forEach(move);
+  // The undo stack holds strokes that are not on the page, and they have to land on
+  // the reflowed text too if they are put back.
+  cnlInkState.undone.forEach(entry => move(entry.stroke));
+
+  if (cnlInkState.strokes.length) {
+    cnlInkState.dirty = true;
+    cnlInkQueueSave();
+  }
+}
+
+/* ---------- painting ---------- */
+
+function cnlInkRepaint() {
+  cnlInkPaint(cnlInkState.wash, true);
+  cnlInkPaint(cnlInkState.pen, false);
+}
+
+function cnlInkPaint(canvas, wantWash) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  ctx.clearRect(0, 0, cnlInkState.width, cnlInkState.height);
+  if (!cnlInkState.shown) return;
+
+  const all = cnlInkState.live
+    ? cnlInkState.strokes.concat([cnlInkState.live])
+    : cnlInkState.strokes;
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  all.forEach(stroke => {
+    // A wash goes on the layer behind the text and everything else on the one in
+    // front, which is the whole reason there are two.
+    if (!!(stroke.hl && stroke.wash) !== wantWash) return;
+    cnlInkDraw(ctx, stroke);
+  });
+}
+
+function cnlInkDraw(ctx, stroke) {
+  const pts = stroke.pts;
+  if (!pts || !pts.length) return;
+
+  ctx.save();
+  ctx.strokeStyle = stroke.c;
+  ctx.lineWidth = Math.max(0.2, stroke.w);
+  // A wash is laid down with multiply so overlapping passes deepen the way a real
+  // marker does, instead of the second pass hiding the first.
+  ctx.globalCompositeOperation = (stroke.hl && stroke.wash) ? 'multiply' : 'source-over';
+  ctx.globalAlpha = (stroke.hl && stroke.wash) ? 0.85 : 1;
+
+  if (pts.length === 1) {
+    ctx.beginPath();
+    ctx.arc(pts[0][0], pts[0][1], Math.max(0.2, stroke.w) / 2, 0, Math.PI * 2);
+    ctx.fillStyle = stroke.c;
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // Through the midpoints rather than through the samples: a quadratic anchored at
+  // each midpoint with the sample as its control point is continuous where two
+  // segments meet, so a fast stroke reads as one curve instead of a chain of
+  // corners.
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length - 1; i += 1) {
+    const mx = (pts[i][0] + pts[i + 1][0]) / 2;
+    const my = (pts[i][1] + pts[i + 1][1]) / 2;
+    ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+  }
+  const last = pts[pts.length - 1];
+  ctx.lineTo(last[0], last[1]);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- input ---------- */
+
+function cnlInkPoint(event) {
+  const rect = cnlInkState.pen.getBoundingClientRect();
+  return [
+    event.clientX - rect.left,
+    event.clientY - rect.top,
+    typeof event.pressure === 'number' && event.pressure > 0 ? event.pressure : 1
+  ];
+}
+
+function cnlInkDraws(event) {
+  if (!cnlInkState.tool) return false;
+  // A finger is left to the page underneath so one still scrolls it, which is also
+  // what keeps a resting palm from drawing.
+  return event.pointerType !== 'touch';
+}
+
+function cnlInkDown(event) {
+  if (!cnlInkDraws(event)) return;
+  event.preventDefault();
+
+  const point = cnlInkPoint(event);
+  try { cnlInkState.pen.setPointerCapture(event.pointerId); } catch (_) {}
+
+  if (cnlInkState.tool === 'eraser') {
+    cnlInkState.live = null;
+    cnlInkErase(point[0], point[1]);
+    return;
+  }
+
+  const tool = CNL_INK_TOOLS[cnlInkState.tool];
+  cnlInkState.live = {
+    c: tool.color,
+    w: cnlInkWidthFor(cnlInkState.tool),
+    hl: tool.hl,
+    wash: tool.wash,
+    pts: [point]
+  };
+  cnlInkRepaint();
+}
+
+function cnlInkMove(event) {
+  if (!cnlInkDraws(event)) return;
+
+  if (cnlInkState.tool === 'eraser') {
+    if (event.buttons) {
+      const point = cnlInkPoint(event);
+      cnlInkErase(point[0], point[1]);
+    }
+    return;
+  }
+
+  const live = cnlInkState.live;
+  if (!live) return;
+  event.preventDefault();
+
+  // Coalesced events are the samples the browser buffered between frames, so a fast
+  // stroke keeps the shape the pen actually made rather than the one two frames
+  // apart suggest.
+  const raw = (typeof event.getCoalescedEvents === 'function')
+    ? event.getCoalescedEvents() : [];
+  const batch = raw.length ? raw : [event];
+
+  batch.forEach(sample => {
+    const point = cnlInkPoint(sample);
+    const previous = live.pts[live.pts.length - 1];
+    const dx = point[0] - previous[0];
+    const dy = point[1] - previous[1];
+    if (dx * dx + dy * dy >= CNL_INK_MIN_STEP * CNL_INK_MIN_STEP) live.pts.push(point);
+  });
+
+  cnlInkRepaint();
+}
+
+function cnlInkUp(event) {
+  try { cnlInkState.pen.releasePointerCapture(event.pointerId); } catch (_) {}
+
+  const live = cnlInkState.live;
+  cnlInkState.live = null;
+  if (!live) return;
+
+  cnlInkState.strokes.push(live);
+  // A new mark is a new branch: what was undone before it can no longer be redone
+  // onto a page that has moved on.
+  cnlInkState.undone.length = 0;
+  if (cnlInkState.strokes.length > CNL_INK_MAX_UNDO * 4) {
+    cnlInkState.strokes.splice(0, cnlInkState.strokes.length - CNL_INK_MAX_UNDO * 4);
+  }
+
+  cnlInkState.dirty = true;
+  cnlInkRepaint();
+  cnlInkQueueSave();
+  cnlInkPaintMenu();
+}
+
+/* Whole strokes, not pixels. A pixel eraser would have to rewrite the points of a
+   stroke it clipped, which is neither what the phone does nor what a reader wants
+   from a mark they drew in one motion. */
+function cnlInkErase(x, y) {
+  const reach = cnlInkWidthFor('eraser') / 2;
+  let removed = false;
+
+  for (let i = cnlInkState.strokes.length - 1; i >= 0; i -= 1) {
+    if (cnlInkNear(cnlInkState.strokes[i], x, y, reach)) {
+      cnlInkState.undone.push({ at: i, stroke: cnlInkState.strokes[i] });
+      cnlInkState.strokes.splice(i, 1);
+      removed = true;
+    }
+  }
+
+  if (!removed) return;
+  if (cnlInkState.undone.length > CNL_INK_MAX_UNDO) {
+    cnlInkState.undone.splice(0, cnlInkState.undone.length - CNL_INK_MAX_UNDO);
+  }
+  cnlInkState.dirty = true;
+  cnlInkRepaint();
+  cnlInkQueueSave();
+  cnlInkPaintMenu();
+}
+
+function cnlInkNear(stroke, x, y, reach) {
+  const limit = reach + stroke.w / 2;
+  const pts = stroke.pts;
+  if (pts.length === 1) {
+    return Math.hypot(x - pts[0][0], y - pts[0][1]) <= limit;
+  }
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    if (cnlInkToSegment(x, y, pts[i], pts[i + 1]) <= limit) return true;
+  }
+  return false;
+}
+
+function cnlInkToSegment(px, py, a, b) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = dx * dx + dy * dy;
+  if (len < 0.0001) return Math.hypot(px - a[0], py - a[1]);
+  let t = ((px - a[0]) * dx + (py - a[1]) * dy) / len;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy));
+}
+
+/* ---------- undo, redo, clear ---------- */
+
+function cnlInkUndo() {
+  if (!cnlInkState.strokes.length) return;
+  cnlInkState.undone.push({ at: cnlInkState.strokes.length - 1, stroke: cnlInkState.strokes.pop() });
+  if (cnlInkState.undone.length > CNL_INK_MAX_UNDO) cnlInkState.undone.shift();
+  cnlInkState.dirty = true;
+  cnlInkRepaint();
+  cnlInkQueueSave();
+  cnlInkPaintMenu();
+}
+
+function cnlInkRedo() {
+  const entry = cnlInkState.undone.pop();
+  if (!entry) return;
+  // Back where it was, so a stroke erased from under a later one returns beneath it
+  // rather than on top.
+  const at = Math.min(Math.max(0, entry.at), cnlInkState.strokes.length);
+  cnlInkState.strokes.splice(at, 0, entry.stroke);
+  cnlInkState.dirty = true;
+  cnlInkRepaint();
+  cnlInkQueueSave();
+  cnlInkPaintMenu();
+}
+
+function cnlInkClear() {
+  if (!cnlInkState.strokes.length) return;
+  if (!window.confirm('Remove every mark on this note?')) return;
+  cnlInkState.strokes = [];
+  cnlInkState.undone = [];
+  cnlInkState.dirty = true;
+  cnlInkRepaint();
+  cnlInkQueueSave();
+  cnlInkPaintMenu();
+}
+
+/* ---------- the note's file ---------- */
+
+function cnlInkQueueSave() {
+  clearTimeout(cnlInkState.saveTimer);
+  // A stroke is one decision and a pass over a paragraph is a dozen of them a second
+  // apart; only the last needs to reach disk.
+  cnlInkState.saveTimer = setTimeout(cnlInkSave, 900);
+}
+
+async function cnlInkSave() {
+  clearTimeout(cnlInkState.saveTimer);
+  const doc = cnlInkState.doc;
+  if (!doc || !cnlInkState.dirty) return;
+
+  const payload = {
+    strokes: cnlInkState.strokes.map(s => ({
+      c: s.c, w: s.w, hl: s.hl, wash: s.wash,
+      // Rounded on the way out: a tenth of a pixel is past what any screen shows and
+      // three decimals a point would double the file for nothing.
+      pts: s.pts.map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10,
+        Math.round(p[2] * 100) / 100])
+    })),
+    pw: cnlInkState.width,
+    ph: cnlInkState.height
+  };
+
+  try {
+    await cnlPostJson('/api/ink', { doc: doc, scope: 'note', ink: payload });
+    cnlInkState.dirty = false;
+  } catch (err) {
+    // Left dirty on purpose, so the next stroke tries again rather than the page
+    // quietly deciding the note was saved.
+    cnlToast('Could not save your marks. They are still on screen.');
+  }
+}
+
+async function cnlInkLoad(doc) {
+  const token = ++cnlInkState.loadToken;
+  cnlInkState.strokes = [];
+  cnlInkState.undone = [];
+  cnlInkState.live = null;
+  cnlInkState.dirty = false;
+  cnlInkRepaint();
+
+  if (!doc) return;
+
+  let payload = null;
+  try {
+    const res = await fetch('/api/ink?doc=' + encodeURIComponent(doc) + '&scope=note');
+    // 404 is "nothing drawn yet", which is what most notes are.
+    if (res.status === 404) return;
+    if (!res.ok) throw new Error(String(res.status));
+    payload = await res.json();
+  } catch (_) {
+    return;
+  }
+
+  // A second note opened while the first was still loading must not have the first
+  // one's ink land on it.
+  if (token !== cnlInkState.loadToken) return;
+
+  const strokes = Array.isArray(payload && payload.strokes) ? payload.strokes : [];
+  cnlInkState.strokes = strokes
+    .filter(s => s && Array.isArray(s.pts) && s.pts.length)
+    .map(s => ({
+      c: String(s.c || '#555879'),
+      w: Number(s.w) || 2,
+      hl: !!s.hl,
+      wash: !!s.wash,
+      pts: s.pts.map(p => [Number(p[0]) || 0, Number(p[1]) || 0,
+        typeof p[2] === 'number' ? p[2] : 1])
+    }));
+
+  // The width these coordinates were written at. Declaring it as the base and then
+  // rebasing is what moves them onto the page as it is now - a different window, or
+  // a different type size - rather than leaving them where the pixels used to be. A
+  // record with no width stored is taken to have been drawn at the present one.
+  const was = Number(payload && payload.pw);
+  cnlInkState.baseWidth = (was > 1) ? was : cnlInkState.width;
+  cnlInkRebase();
+
+  // Opening a note is not an edit, whatever the rebase just had to move. The file
+  // keeps the width it was written at, and the next real stroke saves the lot at
+  // the width the page is then - so nothing is lost by not writing back here, and a
+  // library browsed through would otherwise rewrite every note it opened.
+  clearTimeout(cnlInkState.saveTimer);
+  cnlInkState.dirty = false;
+
+  cnlInkRepaint();
+  cnlInkPaintMenu();
+}
+
+/* ---------- the pen menu ---------- */
+
+function cnlInkSetTool(id) {
+  cnlInkState.tool = (cnlInkState.tool === id) ? null : id;
+  // Only a live layer takes pointer events; with no tool up the note selects and
+  // scrolls exactly as it did before any of this was added.
+  if (cnlInkState.pen) cnlInkState.pen.classList.toggle('cnl-ink-live', !!cnlInkState.tool);
+  const button = cnl$('#cnlPenBtn');
+  if (button) button.setAttribute('aria-pressed', cnlInkState.tool ? 'true' : 'false');
+  cnlInkPaintMenu();
+}
+
+function cnlInkToggleShown() {
+  cnlInkState.shown = !cnlInkState.shown;
+  [cnlInkState.wash, cnlInkState.pen].forEach(c => {
+    if (c) c.classList.toggle('cnl-ink-off', !cnlInkState.shown);
+  });
+  if (!cnlInkState.shown && cnlInkState.tool) cnlInkSetTool(cnlInkState.tool);
+  cnlInkRepaint();
+  cnlInkPaintMenu();
+}
+
+function cnlInkBuildMenu() {
+  const menu = document.createElement('div');
+  menu.className = 'cnl-pen-menu';
+  menu.id = 'cnlPenMenu';
+  menu.hidden = true;
+
+  CNL_INK_FAMILIES.forEach(family => {
+    const row = document.createElement('div');
+    row.className = 'cnl-pen-row';
+
+    const name = document.createElement('span');
+    name.className = 'cnl-pen-name';
+    name.textContent = family.label;
+    row.appendChild(name);
+
+    family.tools.forEach(id => {
+      const tool = CNL_INK_TOOLS[id];
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'cnl-pen-dot';
+      dot.dataset.cnlTool = id;
+      dot.style.background = tool.color;
+      dot.title = family.label + ' \u00b7 ' + tool.label;
+      dot.setAttribute('aria-label', family.label + ' ' + tool.label);
+      dot.addEventListener('click', () => cnlInkSetTool(id));
+      row.appendChild(dot);
+    });
+
+    const tip = document.createElement('div');
+    tip.className = 'cnl-pen-tip';
+    const down = document.createElement('button');
+    down.type = 'button'; down.textContent = '\u2212';
+    down.title = 'Thinner';
+    down.addEventListener('click', () => cnlInkStepTip(family.key, -1));
+    const size = document.createElement('span');
+    size.dataset.cnlTipFor = family.key;
+    const up = document.createElement('button');
+    up.type = 'button'; up.textContent = '+';
+    up.title = 'Thicker';
+    up.addEventListener('click', () => cnlInkStepTip(family.key, 1));
+    tip.append(down, size, up);
+    row.appendChild(tip);
+
+    menu.appendChild(row);
+  });
+
+  const eraserRow = document.createElement('div');
+  eraserRow.className = 'cnl-pen-row';
+  const eraserName = document.createElement('span');
+  eraserName.className = 'cnl-pen-name';
+  eraserName.textContent = 'Eraser';
+  const eraserDot = document.createElement('button');
+  eraserDot.type = 'button';
+  eraserDot.className = 'cnl-pen-dot';
+  eraserDot.dataset.cnlTool = 'eraser';
+  eraserDot.style.background = CNL_INK_TOOLS.eraser.color;
+  eraserDot.title = 'Eraser';
+  eraserDot.setAttribute('aria-label', 'Eraser');
+  eraserDot.addEventListener('click', () => cnlInkSetTool('eraser'));
+  eraserRow.append(eraserName, eraserDot);
+  menu.appendChild(eraserRow);
+
+  const acts = document.createElement('div');
+  acts.className = 'cnl-pen-acts';
+  const undo = document.createElement('button');
+  undo.type = 'button'; undo.id = 'cnlPenUndo'; undo.textContent = 'Undo';
+  undo.addEventListener('click', cnlInkUndo);
+  const redo = document.createElement('button');
+  redo.type = 'button'; redo.id = 'cnlPenRedo'; redo.textContent = 'Redo';
+  redo.addEventListener('click', cnlInkRedo);
+  const hide = document.createElement('button');
+  hide.type = 'button'; hide.id = 'cnlPenHide'; hide.textContent = 'Hide';
+  hide.addEventListener('click', cnlInkToggleShown);
+  const clear = document.createElement('button');
+  clear.type = 'button'; clear.id = 'cnlPenClear'; clear.className = 'danger';
+  clear.textContent = 'Clear';
+  clear.addEventListener('click', cnlInkClear);
+  acts.append(undo, redo, hide, clear);
+  menu.appendChild(acts);
+
+  return menu;
+}
+
+function cnlInkStepTip(family, direction) {
+  const ladder = CNL_INK_LADDERS[family];
+  const current = cnlInkTips()[family];
+  const at = ladder.indexOf(current);
+  const next = ladder[Math.min(ladder.length - 1, Math.max(0, at + direction))];
+  if (next === current) return;
+  cnlInkSetTip(family, next);
+  cnlInkPaintMenu();
+}
+
+function cnlInkPaintMenu() {
+  const menu = cnl$('#cnlPenMenu');
+  if (!menu) return;
+
+  cnl$$('.cnl-pen-dot', menu).forEach(dot => {
+    dot.setAttribute('aria-pressed', dot.dataset.cnlTool === cnlInkState.tool ? 'true' : 'false');
+  });
+
+  const tips = cnlInkTips();
+  Object.keys(CNL_INK_LADDERS).forEach(family => {
+    const ladder = CNL_INK_LADDERS[family];
+    const at = ladder.indexOf(tips[family]);
+    const label = cnl$('[data-cnl-tip-for="' + family + '"]', menu);
+    if (label) label.textContent = String(tips[family]);
+    const row = label && label.closest('.cnl-pen-tip');
+    if (row) {
+      const buttons = cnl$$('button', row);
+      if (buttons[0]) buttons[0].disabled = at <= 0;
+      if (buttons[1]) buttons[1].disabled = at >= ladder.length - 1;
+    }
+  });
+
+  const undo = cnl$('#cnlPenUndo');
+  if (undo) undo.disabled = !cnlInkState.strokes.length;
+  const redo = cnl$('#cnlPenRedo');
+  if (redo) redo.disabled = !cnlInkState.undone.length;
+  const clear = cnl$('#cnlPenClear');
+  if (clear) clear.disabled = !cnlInkState.strokes.length;
+  const hide = cnl$('#cnlPenHide');
+  if (hide) hide.textContent = cnlInkState.shown ? 'Hide' : 'Show';
+}
+
+function cnlInstallPenMenu() {
+  if (cnl$('#cnlPenBtn')) return;
+  const anchor = cnl$('#aiPosterTopBtn');
+  const bar = anchor && anchor.parentNode;
+  if (!bar) return;
+
+  cnlInkStyle();
+
+  const wrap = document.createElement('span');
+  wrap.className = 'cnl-pen-wrap';
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'cnlPenBtn';
+  // The same class the neighbouring reader buttons carry, so it inherits their look
+  // and their reader-only visibility rather than restating either.
+  button.className = 'study-top-btn reader-only';
+  button.title = 'Pen, highlighter and underliner';
+  button.textContent = 'Pen';
+  button.setAttribute('aria-pressed', 'false');
+
+  const menu = cnlInkBuildMenu();
+  wrap.append(button, menu);
+  bar.insertBefore(wrap, anchor);
+
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    menu.hidden = !menu.hidden;
+    if (!menu.hidden) cnlInkPaintMenu();
+  });
+  menu.addEventListener('click', event => event.stopPropagation());
+  document.addEventListener('click', () => { menu.hidden = true; });
+
+  cnlInkPaintMenu();
+}
+
+/* Called after every render, which is also every time the note changes. */
+function cnlInkOnRender() {
+  if (!cnlInkAttach()) return;
+  const doc = cnlInkDoc();
+  if (doc === cnlInkState.doc) {
+    // Same note re-rendered - a type change, say. The marks are already loaded and
+    // cnlInkResize has just moved them onto the reflowed text.
+    cnlInkRepaint();
+    return;
+  }
+  // Whatever is still unsaved belongs to the note being left, not the one arriving.
+  cnlInkSave();
+  cnlInkState.doc = doc;
+  cnlInkLoad(doc);
+}
+
+let cnlInkResizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(cnlInkResizeTimer);
+  cnlInkResizeTimer = setTimeout(() => { if (cnlInkState.host) cnlInkResize(); }, 180);
+});
+
+// A page closed mid-stroke should still have its marks. The debounce is the normal
+// path; this is the one that catches a window shut two hundred milliseconds after
+// the last line.
+window.addEventListener('beforeunload', () => {
+  if (!cnlInkState.dirty || !cnlInkState.doc) return;
+  try {
+    navigator.sendBeacon('/api/ink', new Blob([JSON.stringify({
+      doc: cnlInkState.doc,
+      scope: 'note',
+      ink: { strokes: cnlInkState.strokes, pw: cnlInkState.width, ph: cnlInkState.height }
+    })], { type: 'application/json' }));
+  } catch (_) {}
+});
+
 function cnlInit() {
   cnlInstallPosterButtons();
-  cnlInstallPosterMenu();
   cnlInstallMoreMenu();
   cnlInstallAiNoteSave();
+  cnlInstallPenMenu();
   // After the More menu, so the outline toggle is appended to the right of it.
   cnlMoveSidebarToggle();
   cnlInstallTypeMenu();
