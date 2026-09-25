@@ -554,14 +554,14 @@ body{font-family:"Averia Serif Libre",serif}
   font-size:12pt !important;
   line-height:1.15 !important;
   background:#E7E1E4 !important;
-  color:#5C3A52 !important;
+  color:#6F3D5D !important;
   border-top:0 !important;
   border-right:0 !important;
   border-bottom:0 !important;
   border-left:3pt solid #E7E1E4 !important;
 }
 .doc-root .doc-p.h2 *{
-  color:#5C3A52 !important;
+  color:#6F3D5D !important;
   background:transparent !important;
 }
 
@@ -6130,6 +6130,216 @@ class DocxPrototype {
   }
 }
 
+(function () {
+  if (typeof DocxPrototype === 'undefined' || !DocxPrototype.prototype) return;
+  var proto = DocxPrototype.prototype;
+  var MATH_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/math';
+
+  function localName(node) {
+    return String((node && node.localName) || '').replace(/^.*:/, '');
+  }
+
+  function mathAttr(el, name) {
+    if (!el || !el.getAttribute) return '';
+    return el.getAttributeNS(MATH_NS, name) ||
+      el.getAttribute('m:' + name) ||
+      el.getAttribute(name) || '';
+  }
+
+  function firstChild(node, tag) {
+    var kids = node && node.children ? node.children : [];
+    for (var i = 0; i < kids.length; i++) {
+      if (localName(kids[i]) === tag) return kids[i];
+    }
+    return null;
+  }
+
+  function skipPr(name) {
+    return /Pr$/.test(name) || name === 'ctrlPr';
+  }
+
+  function wrapScript(s, mark) {
+    s = String(s || '').trim();
+    if (!s) return '';
+    return mark + (s.length === 1 ? s : '(' + s + ')');
+  }
+
+  function ommlText(node) {
+    if (!node) return '';
+    if (node.nodeType === 3) return node.nodeValue || '';
+    var name = localName(node);
+    if (name === 't') return node.textContent || '';
+    if (skipPr(name)) return '';
+    if (name === 'f') {
+      return '(' + ommlText(firstChild(node, 'num')).trim() + ') / (' +
+        ommlText(firstChild(node, 'den')).trim() + ')';
+    }
+    if (name === 'sSup') {
+      return ommlText(firstChild(node, 'e')) + wrapScript(ommlText(firstChild(node, 'sup')), '^');
+    }
+    if (name === 'sSub') {
+      return ommlText(firstChild(node, 'e')) + wrapScript(ommlText(firstChild(node, 'sub')), '_');
+    }
+    if (name === 'sSubSup') {
+      return ommlText(firstChild(node, 'e')) +
+        wrapScript(ommlText(firstChild(node, 'sub')), '_') +
+        wrapScript(ommlText(firstChild(node, 'sup')), '^');
+    }
+    if (name === 'rad') {
+      var deg = ommlText(firstChild(node, 'deg')).trim();
+      return (deg ? deg : '') + '√(' + ommlText(firstChild(node, 'e')).trim() + ')';
+    }
+    if (name === 'd') {
+      return '(' + ommlText(firstChild(node, 'e')) + ')';
+    }
+    if (name === 'nary') {
+      var chr = mathAttr(firstChild(firstChild(node, 'naryPr'), 'chr'), 'val') || '∑';
+      return chr +
+        wrapScript(ommlText(firstChild(node, 'sub')), '_') +
+        wrapScript(ommlText(firstChild(node, 'sup')), '^') +
+        ommlText(firstChild(node, 'e'));
+    }
+    var kids = node.children ? Array.from(node.children) : [];
+    return kids.map(ommlText).join('');
+  }
+
+  function readable(text) {
+    text = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!text) return '';
+    var clean = typeof window.cnlCleanPasteText === 'function' ? window.cnlCleanPasteText : null;
+    if (clean && (/\\[a-zA-Z]/.test(text) || /\$/.test(text))) {
+      try { text = clean(text) || text; } catch (ignore) {}
+    }
+    return text;
+  }
+
+  function appendFormula(node, target) {
+    var text = readable(ommlText(node));
+    if (!text || !target) return;
+    var span = document.createElement('span');
+    span.className = 'doc-formula';
+    span.textContent = text;
+    target.appendChild(span);
+  }
+
+  function hasMath(p) {
+    if (!p) return false;
+    if (p.getElementsByTagNameNS) {
+      if (p.getElementsByTagNameNS(MATH_NS, 'oMath').length) return true;
+      if (p.getElementsByTagNameNS(MATH_NS, 'oMathPara').length) return true;
+      var ts = p.getElementsByTagNameNS(MATH_NS, 't');
+      for (var i = 0; i < ts.length; i++) {
+        if (String(ts[i].textContent || '').replace(/\u00a0/g, ' ').trim()) return true;
+      }
+    }
+    var all = p.getElementsByTagName ? p.getElementsByTagName('*') : [];
+    for (var j = 0; j < all.length; j++) {
+      var n = localName(all[j]);
+      if (n === 'oMath' || n === 'oMathPara') return true;
+    }
+    return false;
+  }
+
+  var origEmpty = proto.isEmptyParagraph;
+  proto.isEmptyParagraph = function (p) {
+    if (hasMath(p)) return false;
+    return origEmpty.call(this, p);
+  };
+
+  proto.renderParagraphInlineContent = async function (p, target, baseR, context) {
+    var self = this;
+    async function walk(parent, dest) {
+      var nodes = Array.from((parent && parent.children) || []);
+      for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        var name = localName(node);
+        if (name === 'r') {
+          await self.renderRun(node, dest, baseR, context);
+        } else if (name === 'hyperlink') {
+          var a = document.createElement('span');
+          var runs = typeof directChildren === 'function' ? directChildren(node, 'r') : [];
+          if (runs.length) {
+            for (var r = 0; r < runs.length; r++) await self.renderRun(runs[r], a, baseR, context);
+          } else {
+            await walk(node, a);
+          }
+          dest.appendChild(a);
+        } else if (name === 'fldSimple') {
+          await walk(node, dest);
+        } else if (name === 'oMath' || name === 'oMathPara') {
+          appendFormula(node, dest);
+        } else if (name === 'sdt') {
+          await walk(firstChild(node, 'sdtContent') || node, dest);
+        } else if (name === 'ins' || name === 'smartTag' || name === 'customXml') {
+          await walk(node, dest);
+        } else if (name === 'AlternateContent') {
+          await walk(firstChild(node, 'Choice') || firstChild(node, 'Fallback') || node, dest);
+        }
+      }
+    }
+    await walk(p, target);
+  };
+
+  var origRun = proto.renderRun;
+  proto.renderRun = async function (r, target, baseR, context) {
+    var start = target ? target.childNodes.length : 0;
+    await origRun.call(this, r, target, baseR, context);
+    var kids = Array.from((r && r.children) || []);
+    for (var i = 0; i < kids.length; i++) {
+      var name = localName(kids[i]);
+      if (name === 'oMath' || name === 'oMathPara') appendFormula(kids[i], target);
+    }
+    var cleanRun = typeof window.cnlCleanPasteText === 'function' ? window.cnlCleanPasteText : null;
+    if (!target || !cleanRun) return;
+    for (var j = start; j < target.childNodes.length; j++) {
+      var el = target.childNodes[j];
+      if (!el || el.nodeType !== 1 || !el.textContent) continue;
+      var src = el.textContent;
+      if (/\\[a-zA-Z]/.test(src) || /\$[^$\n]+\$/.test(src)) {
+        try {
+          var next = cleanRun(src);
+          if (next) el.textContent = next;
+        } catch (ignore) {}
+      }
+    }
+  };
+
+  proto.render = async function () {
+    var self = this;
+    var root = document.createElement('div');
+    root.className = 'doc-root';
+    var body = typeof first === 'function' ? first(self.document, 'w\\:body, body') : null;
+    if (!body) throw new Error('document.xml has no body.');
+    for (var i = 0; i < body.children.length; i++) {
+      var child = body.children[i];
+      var name = localName(child);
+      if (name === 'p') {
+        var node = await self.renderParagraph(child);
+        if (node) root.appendChild(node);
+      } else if (name === 'tbl') {
+        var tbl = await self.renderTable(child);
+        if (tbl) {
+          root.appendChild(tbl);
+          self.report.tables++;
+        }
+      } else if (name === 'oMath' || name === 'oMathPara') {
+        var wrap = document.createElement('div');
+        wrap.className = 'doc-p';
+        appendFormula(child, wrap);
+        if (wrap.textContent.trim()) {
+          var block = document.createElement('div');
+          block.className = 'doc-block';
+          block.appendChild(wrap);
+          root.appendChild(block);
+        }
+      }
+    }
+    self.applyCompactSpacing(root);
+    self.applyFixedPalette(root);
+    return root;
+  };
+})();
+
 let activeDocumentId = null;
 let activeDocumentRoot = null;
 let navigationInitialised = false;
@@ -8393,7 +8603,7 @@ async function loadServerLibrary(){
       fileName:d.fileName,
       mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       blob:null,
-      headings:[],
+      headings:Array.isArray(d.headings)?d.headings:[],
       sortOrder:order++,
       serverPath:d.url,
       serverRelativePath:d.path,
@@ -11114,6 +11324,29 @@ let localMasterName='Master Folder';
   // aiPosterScopeDescriptor(): rebuilt from the open document it would guess the
   // heading level and could point a later Save at a different file than the one
   // on screen.
+  window.cnlOpenSavedPosterData=(data,meta={})=>{
+    if(!data) return false;
+    aiRenderSummaryPoster(data,{
+      ...(meta||{}),
+      saved: meta.saved !== false,
+      savedAt: meta.savedAt,
+      scopeLabel: meta.scopeLabel,
+      scopeValue: meta.scopeValue,
+      docName: meta.docName,
+      provider: meta.provider
+    });
+    if(aiCurrentPosterPayload && meta.scopeKey){
+      aiCurrentPosterPayload.scope={
+        ...(aiCurrentPosterPayload.scope||{}),
+        scopeKey: String(meta.scopeKey),
+        scopeValue: meta.scopeValue || (aiCurrentPosterPayload.scope||{}).scopeValue,
+        scopeLabel: meta.scopeLabel || (aiCurrentPosterPayload.scope||{}).scopeLabel,
+        headingIndex: Number.isInteger(meta.headingIndex) ? meta.headingIndex : (aiCurrentPosterPayload.scope||{}).headingIndex
+      };
+    }
+    return true;
+  };
+
   window.cnlOpenSavedPosterByRef=async ref=>{
     if(!ref?.scopeKey) return false;
     const record=aiCurrentSourceRecord();
@@ -13882,6 +14115,8 @@ function aiRenderFlashcards(data,opts={}){
 
 Create a complete, single-part MD/DNB General Medicine main note on **${topic}** using formal Harrison-like academic language and the latest relevant global and Indian guidance.
 
+The note MUST open with a topic introduction. After the title, the first heading in "blocks" is always {"type":"heading","level":2,"text":"I. INTRODUCTION"}. Under it, write 3–6 Level-1 bullets that: define **${topic}** in one precise sentence; name who it affects with global and Indian epidemiology when known; state why it matters in MD/DNB practice; and give the core mechanism or classification in one line. Do not start at Pathogenesis, Clinical Features, Diagnosis, or Management. A definition is not filler.
+
 # STRICT STRUCTURE AND FORMATTING CONTRACT
 
 These rules are mandatory and override your usual writing style.
@@ -13896,21 +14131,18 @@ These rules are mandatory and override your usual writing style.
 
 Create the visible hierarchy exactly through block type and level:
 
-- Roman major section: {"type":"heading","level":2,"text":"I. CLINICAL FEATURES"}
-- Terminal alphabetical heading with no headings inside it: {"type":"boldside","level":3,"text":"A. Clinical Presentation"}
-- Alphabetical heading containing one further heading level: {"type":"boldside","level":2,"text":"A. Clinical Presentation"}, followed by children such as {"type":"boldside","level":3,"text":"1. Typical Features"}.
-- Alphabetical heading containing two further heading levels: {"type":"boldside","level":1,"text":"A. Clinical Presentation"}, followed by BoldSide2 children and BoldSide3 grandchildren.
+- Roman major section: {"type":"heading","level":2,"text":"I. INTRODUCTION"}
+- Alphabetical A/B/C heading: {"type":"boldside","level":1,"text":"A. Clinical Presentation"}
+- A numbered heading under an A/B/C heading: {"type":"boldside","level":2,"text":"1. Typical Features"}
+- A heading under that numbered heading: {"type":"boldside","level":3,"text":"a. Variant"}
 
 Rules:
 
-- Use Roman-numeral Heading2 blocks sparingly and only for broad core sections such as Overview, Pathogenesis, Clinical Features, Diagnosis, Management, and Complications/Prognosis when applicable.
+- The first Roman heading is always I. INTRODUCTION. After that, use Roman-numeral Heading2 blocks sparingly and only for broad core sections such as Pathogenesis, Clinical Features, Diagnosis, Management, and Complications/Prognosis when applicable.
 - Do not create a Roman heading for every small subject; usually 4–7 Roman headings are sufficient for a complete disease note.
-- Every A/B/C heading must use BoldSide3 by default when it directly contains bullets, numbered lists, or tables and has no subordinate headings.
-- If an A/B/C heading contains one subordinate heading level, shift A/B/C one level upward to BoldSide2 and render its subordinate headings as BoldSide3.
-- If an A/B/C heading contains two subordinate heading levels, shift A/B/C to BoldSide1, render its immediate children as BoldSide2, and its deepest children as BoldSide3.
-- Choose the A/B/C level by looking ahead at its complete subsection before emitting any blocks; do not assign BoldSide1 automatically.
-- A parent heading must always have a smaller visual level number than its child: BoldSide1 → BoldSide2 → BoldSide3.
-- Do not generate Heading3 or Heading4 blocks; all hierarchy below a Roman Heading2 must use the adaptive BoldSide1–3 system.
+- Every Roman heading is Heading2. Never emit a heading block at level 1, 3 or 4.
+- Every A/B/C heading is BoldSide1, whether or not it has headings under it. Never demote A/B/C to BoldSide2 or BoldSide3.
+- Do not generate Heading3 or Heading4 blocks; all hierarchy below a Roman Heading2 uses BoldSide1–3.
 - Do not use unnumbered bold text as a substitute for a heading.
 - Do not create unnecessary headings merely to contain one bullet.
 - Restart A/B/C lettering within each Roman section and restart numbered child headings within each alphabetical subsection.
@@ -13951,7 +14183,7 @@ Rules:
 
 - Use fewer words to say more without becoming superficial.
 - Prefer focused medium-length bullets, usually containing one or two closely related facts.
-- Remove repetition, introductory filler, generic conclusions, and statements that do not change understanding or management.
+- Remove repetition, empty throat-clearing, generic conclusions, and statements that do not change understanding or management. Keep the I. INTRODUCTION definition, epidemiology, and clinical-importance bullets; those are the topic opening, not filler.
 - Preserve exact diagnostic thresholds, classifications, prognostic markers, and complete drug regimens.
 - Do not repeat a mechanism later unless it adds a new clinical implication.
 
@@ -14002,17 +14234,18 @@ Return valid JSON only in this exact shape:
 Before returning JSON, silently confirm that:
 
 1. The title appears once and "part" is "1/1".
-2. Roman numerals are limited to broad core sections; terminal A/B/C headings are BoldSide3 and move upward only when they contain subordinate headings.
-3. No body content uses a paragraph block.
-4. Most hierarchical content uses Level-1 parents with Level-2 children.
-5. True lists begin at Level 2.
-6. Independent facts are not compressed into oversized bullets.
-7. **Bold** and *italics* follow their assigned roles and bold remains below 50%.
-8. Exact thresholds and complete drug regimens are retained.
-9. Repetition and filler have been removed.
-10. Ordered content uses true numbered blocks without manually typed number prefixes.
-11. Tables are used where they materially improve classifications, criteria, or comparisons.
-12. The complete note is returned in one JSON response.`;
+2. The first heading in "blocks" is I. INTRODUCTION and has 3–6 Level-1 bullets that define the topic before any other Roman section.
+3. Later Roman numerals are limited to broad core sections and stay Heading2; every A/B/C heading is BoldSide1.
+4. No body content uses a paragraph block.
+5. Most hierarchical content uses Level-1 parents with Level-2 children.
+6. True lists begin at Level 2.
+7. Independent facts are not compressed into oversized bullets.
+8. **Bold** and *italics* follow their assigned roles and bold remains below 50%.
+9. Exact thresholds and complete drug regimens are retained.
+10. Repetition and empty throat-clearing have been removed; the Introduction definition remains.
+11. Ordered content uses true numbered blocks without manually typed number prefixes.
+12. Tables are used where they materially improve classifications, criteria, or comparisons.
+13. The complete note is returned in one JSON response.`;
   }
 
   function cnlXmlEscape(s){
@@ -14088,6 +14321,16 @@ Before returning JSON, silently confirm that:
     </w:tbl>`;
   }
 
+  function cnlNoteLineKind(text){
+    const raw=String(text||'').replace(/\*+/g,'').replace(/^#+\s+/,'').trim();
+    if(!raw||raw.length>90) return null;
+    const body=raw.replace(/^[IVXLCDM]+[.)]\s+/,'').replace(/^[A-Z][.)]\s+/,'');
+    if(/[.!?].+/.test(body)) return null;
+    if(/^[IVXLCDM]+[.)]\s+\S/.test(raw)) return {type:'heading',level:2};
+    if(/^[A-Z][.)]\s+\S/.test(raw)) return {type:'boldside',level:1};
+    return null;
+  }
+
   function cnlMainNoteBlocksToDocumentXml(data){
     const paras=[];
     const title=String(data?.title||'Untitled Note').trim();
@@ -14096,8 +14339,9 @@ Before returning JSON, silently confirm that:
     for(const block of (Array.isArray(data?.blocks)?data.blocks:[])){
       const text=String(block?.text||'').trim();
       if(!text) continue;
-      const type=String(block?.type||'paragraph');
-      const level=Math.max(1,Math.min(4,Number(block?.level)||1));
+      const marked=cnlNoteLineKind(text);
+      const type=String((marked&&marked.type)||block?.type||'paragraph');
+      const level=Math.max(1,Math.min(4,Number((marked&&marked.level)||block?.level)||1));
 
       if(type==='table'){
         if(text) paras.push(cnlDocxParagraphXml({text,style:'BoldSide2'}));
