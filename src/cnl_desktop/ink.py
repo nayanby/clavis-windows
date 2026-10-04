@@ -236,7 +236,9 @@ def clean_document(payload) -> dict:
 def read_ink(data_root: Path, doc: str, scope: str) -> dict | None:
     """The ink drawn on one surface of one note, or None if there is none."""
     path = ink_path(data_root, doc, scope)
-    if path is None or not path.is_file():
+    if path is None:
+        return None
+    if not path.is_file():
         return None
 
     try:

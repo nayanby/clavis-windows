@@ -43,6 +43,10 @@ def structure(page: str) -> None:
         "cnlInstallPdfShelf",
         "cnlPdfDrawPage",
         "cnlPdfStepZoom",
+        "cnlPageZoomBy",
+        "cnlNoteZoomApply",
+        "cnlPageZoomControl",
+        "cnlCssZoom",
         "cnlPdfToggleOutline",
         "cnlHomePdfs",
         "/api/pdf/page",
@@ -52,7 +56,10 @@ def structure(page: str) -> None:
 
     print("\nthe notebook is in the page")
     for needle in (
-        "cnlNbSection",
+        # Notebooks have a home-screen category of their own now, so the shelf is
+        # a panel rather than a section inside the PDF one; cnlNbSection went with
+        # the change and cnlInstallNotebookShelf is what builds the panel.
+        "cnlInstallNotebookShelf",
         "cnlNbRender",
         "cnlNbAddPage",
         "cnlNbTurn",
@@ -80,6 +87,7 @@ def structure(page: str) -> None:
         ".cnl-pdf-page",
         ".cnl-pdf-outline",
         ".cnl-pdf-zoom",
+        ".cnl-sheet-zoom",
         ".cnl-nb-sheet",
         ".cnl-nb-ruled",
         ".cnl-nb-stage",
@@ -87,20 +95,103 @@ def structure(page: str) -> None:
     ):
         check(f"{rule} is styled", rule in page)
 
-    print("\nthe mode switcher fits five")
+    print("\nthe mode switcher fits six")
+    # Six, not five: Notebooks is its own category beside PDFs rather than a
+    # section within it.
     check(
-        "the grid was widened to five",
-        "grid-template-columns:repeat(5,minmax(0,1fr))" in page,
+        "the grid was widened to six",
+        "grid-template-columns:repeat(6,minmax(0,1fr))" in page,
     )
     check(
         "the old four-column rule is gone",
         "grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;max-width:520px" not in page,
     )
 
+    print("\nslides are in the page")
+    for needle in (
+        "cnlInstallSlidesButton",
+        "cnlSlideGenerate",
+        "CNL_SLIDES_SCHEMA",
+        "cnlSlideTableHtml",
+        "cnlSlideFit",
+        ".cnl-slide-head",
+        ".cnl-slide-table",
+    ):
+        check(f"{needle} is injected", needle in page)
+
+    # The player lives outside the AI module's closure, so every name it borrows
+    # has to have been handed out on window from inside it. A missing export is a
+    # ReferenceError on the first click and nothing before it, which is the kind
+    # of break a page that renders fine still hides.
+    for name in (
+        "cnlReadingScopeDescriptor",
+        "aiPosterScopeDescriptor",
+        "aiResolveStudyMaterial",
+        "aiCallSelectedProvider",
+        "aiGetActiveKey",
+        "aiSavePosterPayload",
+        "aiLoadSavedPosterForDescriptor",
+    ):
+        check(f"{name} is exported for the player", f"window.{name}={name};" in page)
+
+    print("\nsnapshots match the notes column")
+    for needle in (
+        "cnlPosterPreparePrint",
+        "cnlPosterPdfTarget",
+        "column-count:1 !important",
+        "max-width:710px !important",
+        "CNL_POSTER_PRINT_CSS",
+        "@page{size:A4;margin:0}",
+        "cnlPosterCreditEl",
+        "Created with ",
+    ):
+        check(f"{needle} is injected", needle in page)
+
+    print("\nthe pen is on snapshots and PDFs, not only notes")
+    for needle in (
+        "cnlPosterPenBtn",
+        "cnlPosterTypeBtn",
+        "cnlPdfPenBtn",
+        "cnlNoteZoom",
+        "cnlNbZoom",
+        "cnlPosterZoom",
+        "function cnlPosterInkWatch",
+        "function cnlInstallPosterTypeMenu",
+        "function cnlPdfInkActivate",
+        "function cnlInkFileScope",
+        "function cnlInkTipPx",
+        "function cnlInkSizeCanvas",
+        "function cnlInkBindHost",
+        "function cnlInkBindPen",
+        "function cnlInkCursor",
+        "function cnlInkLastTool",
+        "cnlInkLastToolV1",
+        "cnl-scroll-light",
+        "function cnlCanvasSet",
+        "cnl-canvas-mode",
+        "cnlNbCanvasEnter",
+        "function cnlInkHolster",
+        "function cnlInkHostBox",
+        "function cnlInkEnsureSurface",
+        "function cnlInkWantedSurface",
+        "function cnlPosterInkCatch",
+        "function cnlNbInkCatch",
+        "CNL_INK_MIN_STEP = 0.25",
+        "function cnlInkDrawLiveFrom",
+        "ctx.lineTo(pts[i][0], pts[i][1])",
+        "window.cnlPosterInkDoc=function",
+        "pdf:' + row.id + ':'",
+    ):
+        check(f"{needle} is injected", needle in page)
+
     print("\nnothing was broken on the way in")
     js = save_js.SAVE_JS
+    # Braces are counted, parens are not. Both counts only ever meant anything
+    # because the payload used to hold no long prose; it now carries the slides
+    # teaching prompt, which is full of parenthetical asides and backticked field
+    # names inside a template literal, so a raw paren count is noise. The real
+    # check is the parse below, which is what a syntax error would actually fail.
     check("braces balance", js.count("{") == js.count("}"), f"{js.count('{')} vs {js.count('}')}")
-    check("parens balance", js.count("(") == js.count(")"))
     check("no leaked line numbers", not _leaked(js))
 
 
@@ -177,6 +268,9 @@ def in_browser(page: str) -> None:
         # document, so its own source would match a looser test.
         check("the reader starts on the shelf, not a page", '<div id="cnlPdfColumn"' not in dom)
         check("the shelf bar was built", 'id="cnlPdfBack"' in dom)
+        check("the snapshot toolbar has Pen", 'id="cnlPosterPenBtn"' in dom)
+        check("the snapshot toolbar has Aa", 'id="cnlPosterTypeBtn"' in dom)
+        check("the PDF bar has Pen", 'id="cnlPdfPenBtn"' in dom)
 
 
 def main() -> int:

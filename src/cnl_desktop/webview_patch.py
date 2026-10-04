@@ -82,6 +82,13 @@ def apply_patches(exports_dir: Path) -> None:
             settings = core.Settings
             settings.AreBrowserAcceleratorKeysEnabled = True
             settings.AreDefaultContextMenusEnabled = True
+            # Ctrl+wheel / Ctrl+/- must not scale the chrome. Page zoom is
+            # handled in the app so only the note or PDF grows.
+            settings.IsZoomControlEnabled = False
+            try:
+                settings.IsPinchZoomEnabled = False
+            except Exception:
+                pass
         except Exception:
             log.exception("could not re-enable accelerator keys")
 

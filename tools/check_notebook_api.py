@@ -83,6 +83,9 @@ def stroke(x: float) -> dict:
 
 def run() -> None:
     print("\nan empty shelf")
+    status, refresh = get("/api/refresh", {})
+    check("refresh answers", status == 200, str(status))
+    check("refresh reports counts", isinstance(refresh.get("notes"), int), str(refresh))
     status, data = get("/api/paper", {})
     check("the shelf is served", status == 200, str(status))
     check("it carries a notebooks list", isinstance(data.get("notebooks"), list))

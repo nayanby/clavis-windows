@@ -40,6 +40,10 @@ class AiNotesError(RuntimeError):
     """A refusal whose message is safe to show the user."""
 
 
+def _drop_remote(path: Path) -> None:
+    return
+
+
 def safe_name(name: str) -> str | None:
     """Reduce a supplied title to one safe ``.docx`` filename, or None."""
     stem = _UNSAFE.sub("_", str(name or "")).strip(" .")
@@ -145,6 +149,7 @@ def delete_note(note_root: Path, trash_root: Path, name: str) -> Path:
 
     # Same volume as data\files, so os.replace is an atomic move, not a copy.
     os.replace(src, dest)
+    _drop_remote(src)
     log.info("moved AI note to trash: %s -> %s", src.name, dest.name)
     return dest
 
@@ -167,6 +172,7 @@ def delete_folder(note_root: Path, trash_root: Path) -> int:
         if path.name.startswith("~$") or not path.is_file():
             continue
         os.replace(path, _trash_name(trash_root, path.name))
+        _drop_remote(path)
         moved += 1
     log.info("moved %d AI note(s) to trash", moved)
     return moved

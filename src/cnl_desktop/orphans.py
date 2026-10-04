@@ -5,10 +5,11 @@ its processes live. Ending the app through Task Manager (or a crash) orphans the
 msedgewebview2.exe children; the next launch then fails WebView2 init with
 0x800700AA "resource is in use" and shows a permanently blank window.
 
-This is called only after the single-instance mutex is acquired, so no
-legitimate owner of our profile exists. A process is reaped only when its
-command line references our own profile directory, which keeps other apps'
-WebView2 hosts untouched.
+This is called only for the profile this process will open, after we know
+no living sibling owns that same folder. Extra windows use a different
+profile, so reaping here cannot kill theirs. A process is reaped only when
+its command line references our own profile directory, which keeps other
+apps' WebView2 hosts untouched.
 """
 
 from __future__ import annotations

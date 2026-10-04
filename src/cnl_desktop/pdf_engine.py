@@ -331,12 +331,27 @@ def list_pdfs(data_root: Path) -> list:
         return []
 
     found = []
-    for path in sorted(root.glob("*.pdf"), key=lambda p: p.name.lower()):
+    for path in _pdf_files(root):
         found.append(_described(path, "", root))
     for folder in sorted((p for p in root.iterdir() if p.is_dir()), key=lambda p: p.name.lower()):
-        for path in sorted(folder.glob("*.pdf"), key=lambda p: p.name.lower()):
+        for path in _pdf_files(folder):
             found.append(_described(path, folder.name, root))
     return found
+
+
+def _pdf_files(folder: Path):
+    if not folder.is_dir():
+        return []
+    return sorted(
+        (
+            path
+            for path in folder.iterdir()
+            if path.is_file()
+            and path.suffix.lower() == ".pdf"
+            and not path.name.startswith(".")
+        ),
+        key=lambda path: path.name.lower(),
+    )
 
 
 def _described(path: Path, folder: str, root: Path) -> dict:

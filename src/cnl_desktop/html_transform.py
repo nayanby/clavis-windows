@@ -65,12 +65,11 @@ DESKTOP_UI_CSS = """
    edge reads as broken. The poster backdrop and every modal are siblings of
    <main>, so they are outside this element and keep covering the window.
 
-   The reading page is untouched by the cap. .reader-main .paper is already
-   width:min(100%,18cm) with max-width:20cm - about 680px and 756px - so it
-   never reached 1400px and does not reach 1000px either. What narrows is the
-   home and subject screens, and with them the balance between their display
-   type and the column it sits in: a 30px title reads larger over 960px of
-   content than it did over 1344px.
+   The reading page is exempt: body.view-reader .screen-area is uncapped so
+   the note meets the window. What narrows is the home and subject screens,
+   and with them the balance between their display type and the column it
+   sits in: a 30px title reads larger over 960px of content than it did
+   over 1344px.
 
    So the composition is scaled by the same ratio the column was, 1000/1400 =
    5/7, in the COLUMN SCALE block at the foot of this sheet and in the home and
@@ -91,10 +90,17 @@ DESKTOP_UI_CSS = """
    Rapid Revision breadcrumb stays 20px and the poster names under it stay 16px,
    and the subject card's 19px name still sits above the app's 17px chapter
    name. Nothing is enlarged, so the smallest sizes in the sheet are unchanged. */
-.screen-area{
+body:not(.view-reader) .screen-area{
   max-width:1000px!important;
   margin-left:auto!important;
   margin-right:auto!important;
+}
+/* Reader is not the 1000px home column. The note itself is still 710px;
+   this only lets that sheet centre in the window instead of in a nested
+   strip. */
+body.view-reader .screen-area{
+  max-width:none!important;
+  margin:0!important;
 }
 
 /* Browser-only controls: the desktop app owns data\\files, so folder pickers,
@@ -135,22 +141,55 @@ DESKTOP_UI_CSS = """
   opacity:1!important;pointer-events:auto!important;
 }
 
-/* Reader toolbar. The top bar is 36px tall and every button in it is 28px, but
-   #cnlTopReadControl stacks "Mark as read" over its "Last read" caption; that
-   ~38px column is the strip's tallest child, so align-items:center drops the
-   single-line buttons ~5px below "Mark as read" and pushes the strip past the
-   bar's bottom edge. Putting the caption beside its button makes every child
-   28px, and top:4px centres that in 36px, mirroring .top-left-nav at left:6px. */
+/* Reader toolbar. Mark as read is gone: opening a note is what Previously Read
+   records. The remaining 28px buttons sit in a 36px bar, top:4px centres them. */
 .reader-header-actions{
-  top:4px!important;right:6px!important;height:28px!important;
+  top:4px!important;right:8px!important;height:28px!important;
+  max-width:calc(100vw - 130px)!important;
   align-items:center!important;padding-bottom:0!important;
 }
-.cnl-top-read-control{
-  flex-direction:row!important;align-items:center!important;gap:7px!important;
-  min-width:0!important;margin-right:3px!important;padding-right:10px!important;
-  border-right:1px solid var(--cnl-line,#dde1ef)!important;
+#cnlTopReadControl,
+body.view-reader #cnlTopReadControl{display:none!important}
+body.view-reader #cnlSlidesTopBtn{display:flex!important}
+body:not(.view-reader) #cnlSlidesTopBtn{display:none!important}
+
+/* Snapshot / Slides / Flashcards / Quiz / Pen: square marks, hover name. */
+.reader-header-actions .study-top-btn.study-top-icon,
+.app-header .study-top-btn.study-top-icon,
+.cnl-pen-open.cnl-tool-icon,
+.cnl-nb-new.cnl-tool-icon{
+  width:28px!important;min-width:28px!important;padding:0!important;
+  display:inline-flex!important;align-items:center;justify-content:center;
 }
-.cnl-top-last-read{max-width:140px!important}
+.study-top-icon svg,
+.cnl-tool-icon svg{display:block;width:15px;height:15px}
+
+/* Folder over document name, two smaller lines instead of "folder / name". */
+body.view-reader #breadcrumb.cnl-reader-title,
+body.view-reader #breadcrumb{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  justify-content:center!important;
+  gap:0!important;
+  margin-top:0!important;
+  white-space:normal!important;
+  overflow:hidden!important;
+  text-overflow:clip!important;
+  font:inherit!important;
+  line-height:1.15!important;
+  max-width:min(420px,calc(46vw - 110px - var(--cnl-wordmark-w,0px)))!important;
+}
+body.view-reader #breadcrumb .cnl-reader-title-folder{
+  display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font:500 11px/1.15 "Averia Serif Libre",serif!important;
+  color:#6b7288!important;
+}
+body.view-reader #breadcrumb .cnl-reader-title-file{
+  display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font:700 13px/1.15 "Averia Serif Libre",serif!important;
+  color:var(--cnl-ink,#292664)!important;
+}
 
 /* The app's own download button saves a formatted DOCX directly. save_js.py
    hides it and puts #cnlMoreBtn beside it, whose menu offers a snapshot of the
@@ -356,6 +395,7 @@ body.reader-sidebar-open .reader-sidebar,
 body:not(.reader-sidebar-hidden) .reader-sidebar{
   transform:translateX(0)!important;
   opacity:1!important;pointer-events:auto!important;
+  z-index:120000!important;
 }
 
 /* Outline rows for H2. The vendor gives every generation the same 8px of vertical
@@ -396,7 +436,7 @@ body:not(.reader-sidebar-hidden) .reader-sidebar{
    app's rule for Home. padding is zeroed for the same reason: .app-header .icon-btn
    hands every header button 5px 7px, which inside a 30px border-box leaves a 14px
    content box for a 15px glyph. */
-body.view-reader .app-header{padding-left:76px!important}
+body.view-reader .app-header{padding-left:112px!important}
 .top-left-nav .icon-btn{
   width:30px!important;height:30px!important;flex:0 0 30px!important;
   border-radius:8px!important;font-size:15px!important;padding:0!important;
@@ -413,21 +453,45 @@ body.view-reader .app-header{padding-left:76px!important}
    border, so its padding box is 35px and centring in that puts a 30px button half a
    pixel above the .top-left-nav pair, which the app pins at top:3px. 3px is also
    what centres 30px in 36px, so this lands on the same row as Back and Home. */
-#cnlTypeBtn{
-  display:none!important;
-  position:absolute!important;left:50%;top:3px;
-  transform:translateX(-50%);z-index:100100;
-  flex:0 0 30px!important;width:30px!important;height:30px!important;
-  border-radius:8px!important;font-size:15px!important;padding:0!important;
+#cnlTypeBtn{display:none}
+body.view-reader #cnlTypeBtn,
+body.view-reader .reader-header-actions #cnlTypeBtn,
+body.cnl-canvas-mode.view-reader #cnlTypeBtn{
+  position:static!important;
+  top:auto!important;
+  right:auto!important;
+  left:auto!important;
+  transform:none!important;
+  z-index:auto!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  opacity:1!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+  order:-1;
+  flex:0 0 28px!important;
+  width:28px!important;
+  min-width:28px!important;
+  height:28px!important;
+  border-radius:7px!important;
+  font:700 12px/1 system-ui,-apple-system,"Segoe UI",sans-serif!important;
+  letter-spacing:0!important;
+  padding:0!important;
 }
-body.view-reader #cnlTypeBtn{display:inline-flex!important}
 
 /* Four groups make this the tallest menu in the app, about 595px, and the window
    resizes down to 620px - where a menu hung 39px below the bar would run off the
    bottom. It scrolls instead. The 52px of slack is the button's own 33px bottom
    edge, the 6px gap and a little air; the children are pinned because a flex column
-   with a capped height shrinks its items rather than overflowing them. */
-#cnlTypeMenu{max-height:calc(100vh - 52px);overflow-y:auto}
+   with a capped height shrinks its items rather than overflowing them.
+   z-index 80 sat the menu behind the 36px header, which hid Font and the
+   spacing rows. */
+#cnlTypeMenu{
+  z-index:150000!important;
+  max-height:calc(100vh - 52px);
+  overflow-y:auto;
+}
 #cnlTypeMenu > *{flex:0 0 auto}
 
 /* The outline toggle and the More button beside it join a strip whose children are
@@ -437,12 +501,125 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
    .icon-btn no longer reaches it now that it has left that cluster, so both take
    the strip's own 28px, 7px geometry instead. One rule for the pair because two
    unlike buttons sitting side by side at the far right read as a mistake. */
-.reader-header-actions #readerSidebarToggle,
 .reader-header-actions #cnlMoreBtn{
   width:28px!important;min-width:28px!important;height:28px!important;
   flex:0 0 28px!important;border-radius:7px!important;font-size:14px!important;
   padding:0!important;
 }
+#toc .reader-flashcard-count{display:none!important}
+#aiSavedPosterBtn{display:none!important}
+/* Corner pills sit on the page, not in the auto-hiding header. Undo/Redo
+   bottom-left, Outline top-right. */
+html body > #cnlInkEditPills,
+html body > #cnlOutlinePill,
+html body > #cnlPdfPagePills,
+body.view-reader #cnlInkEditPills,
+body.view-reader #cnlOutlinePill,
+body.cnl-canvas-mode.view-reader #cnlInkEditPills,
+body.cnl-canvas-mode.view-reader #cnlOutlinePill,
+body.cnl-pdf-open #cnlOutlinePill,
+body.cnl-pdf-open #cnlPdfPagePills{
+  display:none;
+  position:fixed!important;
+  z-index:130000!important;
+  align-items:center!important;
+  gap:8px!important;
+  pointer-events:none!important;
+  opacity:1!important;
+  visibility:visible!important;
+  transform:none!important;
+}
+html body > #cnlInkEditPills,
+body.view-reader #cnlInkEditPills,
+body.view-reader > #cnlInkEditPills,
+body.cnl-canvas-mode.view-reader #cnlInkEditPills{
+  left:16px!important;
+  right:auto!important;
+  bottom:16px!important;
+  top:auto!important;
+  justify-content:flex-start!important;
+}
+html body > #cnlOutlinePill,
+body.view-reader #cnlOutlinePill,
+body.view-reader > #cnlOutlinePill,
+body.cnl-canvas-mode.view-reader #cnlOutlinePill,
+body.cnl-pdf-open #cnlOutlinePill{
+  right:16px!important;
+  left:auto!important;
+  top:52px!important;
+  bottom:auto!important;
+  justify-content:flex-end!important;
+}
+html body > #cnlPdfPagePills,
+body.cnl-pdf-open #cnlPdfPagePills{
+  right:16px!important;
+  left:auto!important;
+  bottom:16px!important;
+  top:auto!important;
+  justify-content:flex-end!important;
+}
+body.view-reader #cnlInkEditPills,
+body.view-reader > #cnlInkEditPills,
+body.cnl-canvas-mode.view-reader #cnlInkEditPills,
+body.view-reader #cnlOutlinePill,
+body.view-reader > #cnlOutlinePill,
+body.cnl-canvas-mode.view-reader #cnlOutlinePill,
+body.cnl-pdf-open #cnlOutlinePill,
+body.cnl-pdf-open #cnlPdfPagePills{
+  display:flex!important;
+}
+body:not(.view-reader):not(.cnl-pdf-open) #cnlInkEditPills,
+body:not(.view-reader):not(.cnl-pdf-open) #cnlOutlinePill,
+body:not(.view-reader):not(.cnl-pdf-open) #cnlOutlineBtn,
+body:not(.view-reader) #cnlTypeBtn,
+#cnlPdfPagePills[hidden]{display:none!important}
+body.cnl-pdf-open #cnlPdfOutlineBtn{display:none!important}
+#cnlInkEditPills button,
+#cnlOutlinePill button,
+#cnlPdfPagePills button,
+#cnlOutlineBtn{
+  appearance:none;
+  pointer-events:auto!important;
+  width:32px;
+  min-width:32px;
+  height:32px;
+  padding:0;
+  margin:0;
+  border-radius:999px;
+  border:1px solid var(--ui-line,#d9dee7);
+  background:#fff!important;
+  color:var(--cnl-ink,#292664)!important;
+  cursor:pointer;
+  opacity:1!important;
+  font-size:0;
+  line-height:0;
+  box-shadow:0 1px 4px rgba(41,38,100,.08);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+#cnlInkEditPills button svg,
+#cnlOutlinePill button svg,
+#cnlPdfPagePills button svg,
+#cnlOutlineBtn svg{
+  display:block;
+  width:16px;
+  height:16px;
+}
+#cnlInkEditPills button:hover,
+#cnlOutlinePill button:hover,
+#cnlPdfPagePills button:hover,
+#cnlOutlineBtn:hover{background:#f6f7f9!important}
+#cnlInkEditPills button:disabled{opacity:.35!important;cursor:default;box-shadow:none}
+/* Home was pinned to the far right and sat on top of Outline. In the reader it
+   stays in the left cluster with Back. */
+body.view-reader #headerHomeBtn{
+  position:static!important;
+  top:auto!important;
+  right:auto!important;
+  z-index:auto!important;
+}
+body.view-reader .app-header{padding-right:8px!important}
 
 /* The app's own name, in the corner the fixed navigation cluster leaves free.
    .top-left-nav is position:fixed at left:6px and the header reserves 18px, 76px
@@ -453,14 +630,8 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
    it: 20px Averia bold sets "Cortex" at about 72px, plus 8px of padding and 1px
    of divider here and the row's own 8px gap. Rename the app and this is the
    number to re-measure. */
-.app-header{--cnl-wordmark-w:89px}
-.cnl-app-title{
-  flex:0 0 auto;
-  padding-right:8px;
-  border-right:1px solid var(--cnl-line,#dde1ef);
-  color:var(--cnl-ink,#292664);
-  font:700 20px/1.2 "Averia Serif Libre",serif;
-}
+.app-header{--cnl-wordmark-w:0px}
+.cnl-app-title{display:none!important}
 /* The row centres its items, and a 3px top margin on one of them shifts its text
    down half that against the wordmark beside it. */
 .breadcrumb-row .breadcrumb{margin-top:0}
@@ -491,7 +662,6 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
    all along. */
 @media(max-width:1000px){
   body.view-reader .app-header{padding-left:112px!important}
-  #cnlTypeBtn{left:76px;transform:none}
   .breadcrumb{max-width:min(calc(48vw - var(--cnl-wordmark-w,0px)),560px)!important}
 }
 
@@ -571,8 +741,7 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
    that, and it now scales with the token like the rest of the sheet. */
 #aiPosterBackdrop .ai-poster-page .ai-poster-section ul,
 #aiPosterBackdrop .ai-poster-page .ai-poster-section ul ul,
-#aiPosterBackdrop .ai-poster-page .ai-poster-numbered,
-#aiPosterBackdrop .ai-poster-page .ai-poster-table{line-height:calc(1.25 * var(--cnl-poster-line,1))!important}
+#aiPosterBackdrop .ai-poster-page .ai-poster-numbered{line-height:var(--body-lh) !important}
 
 /* Spacing: the poster's paragraph-spacing control, scoped the way the reading view
    scopes its own.
@@ -785,6 +954,21 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
    give one up. */
 .ai-poster-toolbar-inner{overflow-x:auto;scrollbar-width:none}
 .ai-poster-toolbar-inner::-webkit-scrollbar{display:none}
+/* The pen menu hangs below this row. overflow-x:auto would clip it, and a
+   visible y with a hidden x is computed as auto/auto, so the snapshot bar is
+   allowed to overflow rather than hide the menu. */
+#aiPosterBackdrop .ai-poster-toolbar{overflow:visible;position:relative;z-index:6}
+#aiPosterBackdrop .ai-poster-toolbar-inner{overflow:visible}
+
+/* Snapshot type follows the same face as the notes. Averia is pinned on
+   .ai-poster-page in the app sheet; these beat it so Inter is actually reachable. */
+body.cnl-font-inter #aiPosterBackdrop .ai-poster-page{
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif !important;
+}
+body.cnl-font-averia #aiPosterBackdrop .ai-poster-page{
+  font-family:"Averia Serif Libre",serif !important;
+}
+#cnlPosterTypeMenu{max-height:calc(100vh - 52px);overflow-y:auto;z-index:5}
 
 /* The image export lost its label, so it no longer gets a width from 9px of padding
    around 11px of text and has to state its own box. 23px is the height that padding
@@ -818,23 +1002,29 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
    container so the two would add rather than collapse. The non-landing states
    set their own 13px below. */
 #cnlHomeLanding{margin:0}
-.cnl-home-landing-title{
-  margin:0 0 11px;color:var(--cnl-ink,#292664);
-  font:700 21px/1.15 "Averia Serif Libre",serif;
-}
-.cnl-home-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(186px,1fr));gap:13px}
+.cnl-home-landing-title{display:none}
+.cnl-home-modes{display:flex;flex-direction:column;gap:14px}
 .cnl-home-mode{
-  display:flex;flex-direction:column;align-items:flex-start;gap:6px;
-  min-height:94px;padding:17px;text-align:left;cursor:pointer;
-  border:1px solid var(--cnl-line,#dde1ef);border-radius:11px;background:#fff;
-  box-shadow:var(--cnl-shadow,0 10px 26px rgba(41,38,100,.08));
-  font-family:inherit;color:var(--cnl-ink,#292664);
-  transition:border-color .16s ease,box-shadow .16s ease;
+  display:flex;flex-direction:row;align-items:center;gap:16px;
+  min-height:0;padding:18px;text-align:left;cursor:pointer;
+  border:0;border-radius:16px;background:#fff;
+  box-shadow:none;font-family:inherit;color:var(--cnl-ink,#292664);
 }
-.cnl-home-mode:hover{border-color:var(--cnl-sky,#7aa7e0)}
-.cnl-home-mode.cnl-active{border-color:var(--cnl-ink,#292664)}
-.cnl-home-mode-name{font:700 17px/1.1 "Averia Serif Libre",serif;letter-spacing:.06em}
-.cnl-home-mode-sub{font-size:13.5px;line-height:1.45;color:#5c627a}
+.cnl-home-mode:hover{filter:brightness(.98)}
+.cnl-home-mode.cnl-active{outline:2px solid var(--cnl-ink,#292664)}
+.cnl-home-mode-icon{
+  flex:0 0 46px;width:46px;height:46px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.72);font-size:20px;
+}
+.cnl-home-mode-text{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
+.cnl-home-mode-name{font:700 17px/1.1 "Averia Serif Libre",serif;letter-spacing:.04em}
+.cnl-home-mode-sub{font-size:13px;line-height:1.4;color:#667395}
+.cnl-home-mode-go{flex:0 0 auto;opacity:.45;font-size:18px}
+#cnlHomeDeepDive{background:linear-gradient(90deg,#EAF3FC,#CFE1F5)}
+#cnlHomeRapidRevision{background:linear-gradient(90deg,#F0E8EB,#E1D0DC)}
+#cnlHomePdfs{background:linear-gradient(90deg,#E8F2EA,#CFE4D4)}
+#cnlHomeNotebooks{background:linear-gradient(90deg,#F6EFE4,#E8D9C4)}
 
 /* Today's reading and reviewing, counted in headings because that is the
    granularity the activity log records. */
@@ -879,27 +1069,165 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
   display:block;width:160px;max-width:70%;height:auto;
   margin:auto auto 0;padding-top:44px;
 }
-#homeScreen{
+body.view-home #homeScreen{
   min-height:calc(100vh - 72px);
   display:flex;flex-direction:column;
 }
+/* #homeScreen{display:flex} used to apply even while a note was open, so the
+   landing kept a full viewport of height and the reader appeared under it. */
+body:not(.view-home) #homeScreen{display:none!important}
+body:not(.view-subject) #subjectScreen{display:none!important}
+body:not(.view-reader) #readerScreen{display:none!important}
+body.view-reader #readerScreen{display:grid!important}
 
-/* The two AI controls and the activity log sit in the landing, directly under
-   the mode buttons, so they are reachable before any mode is chosen. They go
-   again once one is: Deep Dive and Rapid Revision each show their own content,
-   and HOME in the switcher row is the way back up here. */
-.cnl-home-quick{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0 0}
+/* Three coverage cards under the mode buttons: H1 and H2 have / total for
+   flashcards, quizzes and snapshots. Create more still walks leftover H1s. */
+.cnl-home-quick{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 0
+}
+.cnl-h1-stat{
+  display:flex;flex-direction:column;align-items:center;gap:0;
+  padding:14px 8px;border:0;border-radius:16px;text-align:center;
+  color:var(--cnl-ink,#292664);
+}
+.cnl-h1-stat-flash{background:linear-gradient(90deg,#EAF3FC,#CFE1F5)}
+.cnl-h1-stat-quiz{background:linear-gradient(90deg,#F2F3FA,#E2E5F2)}
+.cnl-h1-stat-snapshot{background:linear-gradient(90deg,#F0E8EB,#E1D0DC)}
+.cnl-h1-stat-icon{
+  width:36px;height:36px;border-radius:10px;margin:0 auto;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.72);
+}
+.cnl-h1-stat-icon svg{display:block;width:18px;height:18px}
+.cnl-h1-stat-flash .cnl-h1-stat-icon{color:#294C7B}
+.cnl-h1-stat-quiz .cnl-h1-stat-icon{color:var(--cnl-ink,#292664)}
+.cnl-h1-stat-snapshot .cnl-h1-stat-icon{color:#5B3A52}
+.cnl-h1-stat-label{
+  margin-top:8px;font:700 12px/1.2 "Averia Serif Libre",serif;
+  letter-spacing:.06em;text-transform:uppercase;
+}
+.cnl-h1-stat-count{
+  margin-top:2px;font:700 16px/1.1 "Averia Serif Libre",serif;
+  font-variant-numeric:tabular-nums;
+}
+.cnl-h1-stat-count-h2{
+  margin-top:1px;font:700 13px/1.1 "Averia Serif Libre",serif;
+  font-variant-numeric:tabular-nums;opacity:.72;
+}
+.cnl-h1-stat-create{
+  margin-top:10px;width:100%;min-height:36px;padding:4px 8px;
+  border:0;border-radius:10px;background:rgba(255,255,255,.72);
+  color:var(--cnl-ink,#292664);font:600 12px/1.2 "Averia Serif Libre",serif;
+  cursor:pointer;
+}
+.cnl-h1-stat-create:disabled{opacity:.45;cursor:default}
 #cnlHomeLanding .cnl-home-activity{margin-top:17px}
+.cnl-h1-job-backdrop{z-index:1300}
+.cnl-wait-backdrop{z-index:150000}
+.cnl-wait-modal{text-align:center;min-width:min(92vw,280px)}
+.cnl-wait-copy{margin:12px 0 0;color:var(--poster-secondary);font-size:13px;line-height:1.4}
+.cnl-wait-spin{
+  width:28px;height:28px;margin:16px auto 0;border-radius:50%;
+  border:3px solid rgba(41,38,100,.12);border-top-color:var(--cnl-ink,#292664);
+  animation:cnl-wait-spin .7s linear infinite
+}
+@keyframes cnl-wait-spin{to{transform:rotate(360deg)}}
+.cnl-h1-job-bar{display:block;width:100%;height:8px;margin:10px 0 8px}
+.cnl-h1-job-count{margin:0 0 4px;font-size:13px}
+.cnl-h1-job-file{margin:0;color:var(--poster-secondary);font-size:12px;line-height:1.35}
+.folder-modal.cnl-storage-modal{width:min(92vw,460px)}
+.cnl-storage-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--ui-line)}
+.cnl-storage-row:last-of-type{border-bottom:0}
+.cnl-storage-row b{display:block;font-size:13px}
+.cnl-storage-row p{margin:4px 0 0;color:var(--poster-secondary);font-size:11.5px;line-height:1.35}
 
-/* Once a mode is chosen the landing collapses to one row of four small
-   buttons: HOME, then the three modes with the current one marked.
+/* Once a mode is chosen the landing (and its compact switcher row) goes away.
+   Back in the header returns to the landing. The attribute has to be present:
+   before cnlSetHomeMode runs there is no state to be in. */
+#homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) #cnlHomeLanding{display:none!important}
+body.view-home[data-cnl-home]:not([data-cnl-home="landing"]) #headerBackBtn,
+body.view-home[data-cnl-home]:not([data-cnl-home="landing"]) #headerHomeBtn{
+  display:inline-flex!important;
+}
+body.view-home[data-cnl-home]:not([data-cnl-home="landing"]) .app-header{
+  padding-left:120px!important;
+}
 
-   Written against "not the landing" rather than naming each mode, because every
-   mode collapses the landing identically and a fourth one would otherwise mean
-   four more lines in each of these lists. The attribute has to be present: before
-   cnlSetHomeMode runs there is no state to be in, and the app's own furniture must
-   not be hidden on its account. */
-#homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) #cnlHomeLanding{margin:0 0 13px}
+/* Pull-to-refresh from Master: on the home top bar, hidden in the reader and
+   while a PDF/notebook bar already has its own ↻. */
+#cnlLibraryRefresh{display:inline-flex!important}
+body.view-reader #cnlLibraryRefresh,
+body.view-home[data-cnl-home="pdf"] #cnlLibraryRefresh,
+body.view-home[data-cnl-home="notebook"] #cnlLibraryRefresh{display:none!important}
+#cnlLibraryRefresh.cnl-busy,
+#cnlPdfRefresh.cnl-busy,
+#cnlNbRefresh.cnl-busy,
+#cnlRapidRefresh.cnl-busy{
+  animation:cnlRefreshSpin .75s linear infinite;
+}
+@keyframes cnlRefreshSpin{to{transform:rotate(360deg)}}
+
+#cnlPdfHeaderBar,
+#cnlNbHeaderBar{display:none!important}
+/* PDF and notebook tools live in the app header, not on a second bar under it. */
+body.view-home[data-cnl-home="pdf"] .app-header,
+body.view-home[data-cnl-home="notebook"] .app-header{
+  height:40px!important;min-height:40px!important;
+  display:flex!important;grid-template-columns:none!important;
+  align-items:center!important;gap:8px!important;
+  padding-top:0!important;padding-bottom:0!important;padding-right:8px!important;
+}
+body.view-home[data-cnl-home="pdf"] .app-header-left,
+body.view-home[data-cnl-home="notebook"] .app-header-left{flex:0 0 auto}
+body.view-home[data-cnl-home="pdf"] #breadcrumb,
+body.view-home[data-cnl-home="pdf"] .cnl-app-title,
+body.view-home[data-cnl-home="pdf"] .reader-header-actions,
+body.view-home[data-cnl-home="notebook"] #breadcrumb,
+body.view-home[data-cnl-home="notebook"] .cnl-app-title,
+body.view-home[data-cnl-home="notebook"] .reader-header-actions{display:none!important}
+body.view-home[data-cnl-home="pdf"] #cnlPdfHeaderBar,
+body.view-home[data-cnl-home="notebook"] #cnlNbHeaderBar{
+  display:flex!important;flex:1 1 auto;min-width:0;align-items:center;gap:6px;
+  margin:0!important;padding:0!important;border:0!important;
+  overflow-x:auto;scrollbar-width:none;
+}
+body.view-home[data-cnl-home="pdf"] #cnlPdfHeaderBar::-webkit-scrollbar,
+body.view-home[data-cnl-home="notebook"] #cnlNbHeaderBar::-webkit-scrollbar{display:none}
+body.view-home[data-cnl-home="pdf"] #cnlPdfBack,
+body.view-home[data-cnl-home="notebook"] #cnlNbBack{display:none!important}
+body.view-home[data-cnl-home="pdf"] #cnlPdfPath,
+body.view-home[data-cnl-home="notebook"] #cnlNbPath{
+  flex:1 1 auto;min-width:0;font:700 14px/1.2 "Averia Serif Libre",serif!important;
+}
+body.view-home[data-cnl-home="pdf"] #cnlPdfHeaderBar .icon-btn,
+body.view-home[data-cnl-home="pdf"] #cnlPdfHeaderBar .cnl-nb-new,
+body.view-home[data-cnl-home="notebook"] #cnlNbHeaderBar .icon-btn,
+body.view-home[data-cnl-home="notebook"] #cnlNbHeaderBar .cnl-nb-new{
+  height:28px!important;min-height:28px!important;flex:0 0 auto;
+}
+body.view-home[data-cnl-home="pdf"] .cnl-pdf-split{height:calc(100vh - 56px)!important;min-height:0}
+body.view-home[data-cnl-home="notebook"] #homeScreen{
+  padding:0!important;max-width:none!important;margin:0!important;
+  min-height:calc(100vh - 40px)!important;
+}
+body.view-home[data-cnl-home="notebook"] #cnlNotebookShelf,
+body.view-home[data-cnl-home="notebook"] #cnlNbBody{
+  margin:0!important;padding:0!important;flex:1 1 auto;min-height:0;
+}
+body.view-home[data-cnl-home="notebook"] .cnl-nb-stage{
+  height:calc(100vh - 40px)!important;min-height:0;
+  padding:4px 0 8px!important;border-radius:0;
+}
+body.view-home[data-cnl-home="notebook"] .cnl-nb-sheet{
+  margin:0 auto 8px!important;width:min(180mm,100%)!important;background:#F7F2E8!important;
+}
+#cnlNbTools{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+#cnlNbTools[hidden],
+#cnlNbNew[hidden]{display:none!important}
+body.view-home[data-cnl-home="notebook"] #cnlNbCount{
+  min-width:0;font:600 12px/1 "Inter",system-ui,sans-serif;color:#5c627a;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
 #homeScreen[data-cnl-home="landing"] #cnlHomeBack{display:none!important}
 #homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) .cnl-home-landing-title,
 #homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) .cnl-home-quick,
@@ -907,11 +1235,14 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
 #homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) .cnl-home-stats,
 #homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) .cnl-home-mode-sub{display:none!important}
 #homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) .cnl-home-modes{
-  grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;max-width:640px;
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:760px;
 }
 #homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) .cnl-home-mode{
   min-height:0;padding:6px 10px;border-radius:7px;box-shadow:none;align-items:center;
+  background:#fff;border:1px solid var(--cnl-line,#dde1ef);
 }
+#homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) .cnl-home-mode-icon,
+#homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) .cnl-home-mode-go{display:none}
 #homeScreen[data-cnl-home]:not([data-cnl-home="landing"]) .cnl-home-mode-name{
   font-size:12px;letter-spacing:.08em;
 }
@@ -930,14 +1261,591 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
    #cnlHomeLanding, so they stop being children of #homeScreen and the child
    selectors that used to hide them per state would silently match nothing. The
    .cnl-home-activity rule above does that job now. */
+/* ---- Slides ----------------------------------------------------------------
+
+   A teaching deck, drawn in the snapshot's own language: a major heading in a
+   coloured head band, the body on that section's wash, navy `Label:` openers,
+   filled and hollow bullet markers and round-edged tables with a plum header.
+
+   The card holds 16:9 whatever the window is, and every size on it is a share of
+   the card's own width rather than of the viewport - that is what `container-type:
+   size` and the cqw unit below are for - so the whole slide scales as one piece
+   and a deck looks the same on any monitor. --fit is what the fitter steps down
+   when a crowded card would otherwise be cut. */
+
+.cnl-slide-backdrop{
+  position:fixed; inset:0; z-index:130000;
+  display:flex; flex-direction:column;
+  background:#F5F4FA;
+}
+.cnl-slide-backdrop[hidden]{display:none}
+/* !important because the app sets the reader's own overflow and would otherwise
+   leave the note scrolling under a full-screen deck: the wheel would turn the page
+   behind the card instead of doing nothing, and closing the deck would land the
+   reader somewhere the user never went. */
+body.cnl-slides-open{overflow:hidden !important}
+
+.cnl-slide-bar{
+  display:flex; align-items:center; gap:8px;
+  padding:8px 14px;
+  background:#FFFFFF;
+  border-bottom:1px solid #E7E1E4;
+  flex:none;
+}
+.cnl-slide-spacer{flex:1}
+.cnl-slide-status{font-size:12px; color:#667395}
+.cnl-slide-status.ok{color:#28467C; font-weight:600}
+.cnl-slide-status.err{color:#8A2E3B; font-weight:600}
+
+/* The stage is the query container the card is sized against. It has to be the
+   stage and not the card: an element cannot query itself, so a card asking for a
+   share of its own width would silently get a share of the window instead. */
+.cnl-slide-stage{
+  flex:1; min-height:0;
+  display:flex; align-items:center; justify-content:center;
+  padding:1.2vmin;
+  container-type:size;
+  --slide-scale:1;
+}
+.cnl-slide-empty{
+  max-width:32em; text-align:center;
+  font-size:15px; line-height:1.5; color:#667395;
+}
+
+.cnl-slide-nav{
+  display:flex; align-items:center; justify-content:center; gap:14px;
+  padding:6px 0 12px; flex:none;
+}
+.cnl-slide-count{font-size:12px; color:#667395; min-width:5em; text-align:center}
+
+/* 16:9 whichever way the window is shaped: as wide as the stage allows, or as
+   tall, whichever runs out first. The type is a share of the card's own width and
+   is written in px by the player, which measures the card once it is laid out. */
+.cnl-slide{
+  width:min(100cqw, calc(100cqh * 16 / 9));
+  height:min(100cqh, calc(100cqw * 9 / 16));
+  background:#EDF2F9;
+  border-radius:0.85em;
+  box-shadow:0 1px 6px rgba(40,70,124,0.14);
+  display:flex; flex-direction:column;
+  position:relative; overflow:hidden;
+}
+.cnl-slide.even{background:#F2EEF0}
+.cnl-slide.title-card{background:#FFFFFF; justify-content:center; padding:0 6%}
+
+/* The head band is the snapshot's section head, carried by every card the
+   heading runs across. */
+.cnl-slide-head{
+  display:flex; align-items:baseline; gap:0.7em;
+  padding:0.75em 1.1em;
+  background:#28467C; color:#FFFFFF;
+  font-weight:700; font-size:1.2em; line-height:1.25;
+}
+.cnl-slide.even .cnl-slide-head{background:#6F3D5D}
+.cnl-slide-head .cont{
+  margin-left:auto; flex:none;
+  font-weight:400; font-size:0.6em; opacity:0.85;
+}
+
+.cnl-slide-body{
+  flex:1; min-height:0; overflow:hidden;
+  padding:0.85em 1.25em 1.5em;
+  line-height:1.32;
+}
+.cnl-slide-body.two-column{
+  display:grid; grid-template-columns:1fr 1fr; gap:0 1.5em;
+  align-content:start;
+}
+.cnl-slide-body.two-column .full{grid-column:1 / -1}
+
+.cnl-slide-deck-title{
+  margin:0; color:#28467C;
+  font-weight:700; font-size:2.2em; line-height:1.12;
+}
+.cnl-slide-kicker{
+  font-weight:700; font-size:0.62em;
+  letter-spacing:.14em; text-transform:uppercase;
+  color:#6F3D5D; margin-bottom:0.9em;
+}
+.cnl-slide-deck-sub{
+  margin-top:0.7em; font-size:1em; line-height:1.35;
+  color:#667395; max-width:80%;
+}
+
+/* An internal heading inside a card: the snapshot's group head. */
+.cnl-slide-group-h{
+  margin:0.55em 0 0.25em;
+  font-weight:700; font-size:1.02em;
+  color:#28467C; line-height:1.3;
+}
+.cnl-slide-group-h:first-child{margin-top:0}
+
+.cnl-slide ul.cnl-slide-list,
+.cnl-slide ol.cnl-slide-list{margin:0; padding:0 0 0 1.35em; list-style:none}
+.cnl-slide ol.cnl-slide-list{list-style:decimal; padding-left:1.5em}
+.cnl-slide li.cnl-slide-li,
+.cnl-slide li.cnl-slide-num{margin:0 0 0.3em; padding:0; position:relative}
+.cnl-slide li.cnl-slide-num::marker{font-weight:700; color:#28467C}
+
+/* L1 a filled disc, L2 a hollow ring at the same marker size. */
+.cnl-slide li.cnl-slide-li:not(.sub)::before{
+  content:""; position:absolute; left:-1.05em; top:0.55em;
+  width:0.35em; height:0.35em; border-radius:50%; background:currentColor;
+}
+.cnl-slide li.cnl-slide-li.sub::before{
+  content:""; position:absolute; left:-1.05em; top:0.55em;
+  width:0.4em; height:0.4em; border-radius:50%;
+  border:1.2px solid currentColor; background:transparent;
+}
+.cnl-slide li.cnl-slide-li > ul.cnl-slide-list{
+  list-style:none; margin:0.25em 0 0.45em; padding-left:0.95em; font-size:0.88em;
+}
+
+/* `Label:` = navy, **emphasis** = plum, exactly as on a snapshot. */
+.cnl-slide .cnl-slide-label{color:#28467C; font-weight:700}
+.cnl-slide-body strong,.cnl-slide-body b{color:#6F3D5D; font-weight:700}
+
+.cnl-slide-table-title{
+  text-align:center; font-weight:700; font-size:0.95em; margin:0.6em 0 0.25em;
+}
+.cnl-slide table.cnl-slide-table{
+  width:100%; border-collapse:separate; border-spacing:0;
+  border:0.5pt solid #AEAAAA; border-radius:0.7em; overflow:hidden;
+  margin:0.35em 0 0.3em;
+  font-size:0.82em; line-height:1.2;
+  table-layout:fixed; color:#000; background:#FFFFFF;
+}
+.cnl-slide table.cnl-slide-table th,
+.cnl-slide table.cnl-slide-table td{
+  padding:0.45em 0.6em;
+  border-right:0.5pt solid #AEAAAA;
+  border-bottom:0.5pt solid #AEAAAA;
+  vertical-align:top; word-wrap:break-word; overflow-wrap:anywhere;
+}
+.cnl-slide table.cnl-slide-table th:last-child,
+.cnl-slide table.cnl-slide-table td:last-child{border-right:0}
+.cnl-slide table.cnl-slide-table tr:last-child th,
+.cnl-slide table.cnl-slide-table tr:last-child td{border-bottom:0}
+.cnl-slide table.cnl-slide-table th{
+  background:#6F3D5D; color:#FFFFFF; font-weight:700; vertical-align:middle;
+}
+.cnl-slide table.cnl-slide-table th strong,
+.cnl-slide table.cnl-slide-table th b{color:#FFFFFF}
+.cnl-slide table.cnl-slide-table td{background:#FFFFFF; color:#000}
+.cnl-slide table.cnl-slide-table td strong,
+.cnl-slide table.cnl-slide-table td b{color:#000}
+.cnl-slide table.cnl-slide-table tr.stripe td{background:#E7E1E4}
+
+.cnl-slide-flow{
+  display:flex; align-items:stretch; justify-content:center; flex-wrap:wrap;
+  gap:0.3em; margin:0.4em 0 0.3em;
+}
+.cnl-slide-flow-title{
+  width:100%; text-align:center; font-weight:700; font-size:0.95em;
+  color:#28467C; margin-bottom:0.15em;
+}
+.cnl-slide-step{
+  flex:1 1 6.5em; min-width:5em; max-width:11em;
+  background:#FFFFFF; border:0.5pt solid #AEAAAA; border-radius:0.6em;
+  padding:0.42em 0.5em; text-align:center;
+  font-size:0.82em; line-height:1.2; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+}
+.cnl-slide-arrow{
+  align-self:center; color:#6F3D5D; font-weight:700; font-size:1.05em; line-height:1;
+}
+
+/* A set-apart box inside the body: its heading over its own lines, lifted off the
+   section wash the way a snapshot lifts a table. */
+.cnl-slide-box{
+  background:#FFFFFF; border:0.5pt solid #AEAAAA; border-radius:0.6em;
+  padding:0.5em 0.7em; margin:0.5em 0 0.35em;
+}
+.cnl-slide-box-h{
+  font-weight:700; font-size:0.95em; line-height:1.25;
+  color:#28467C; margin-bottom:0.25em;
+}
+.cnl-slide-box-text{font-size:0.92em; line-height:1.3}
+.cnl-slide-box ul.cnl-slide-list{font-size:0.92em}
+
+.cnl-slide-key{
+  margin:0.6em 1.25em 0;
+  border-left:0.25em solid #6F3D5D; border-radius:0 0.5em 0.5em 0;
+  background:#FFFFFF; padding:0.5em 0.7em;
+  font-size:0.92em; line-height:1.3;
+}
+.cnl-slide-foot{
+  position:absolute; right:1.2em; bottom:0.7em;
+  color:#667395; font-weight:700; font-size:0.62em; line-height:1;
+}
+
+/* ---- The snapshot, on the master's own measurements -------------------------
+
+   The palette already matched - both draw from the same colours.xml - so what was
+   left apart was the geometry, and the desktop's was drawn a size down throughout:
+   sharper corners, a smaller head, and a table two points under the phone's. These
+   put the numbers back, in pt where the sheet is already in pt so the whole thing
+   still scales off one root size.
+
+   The title is the larger change. The phone gives a snapshot a navy plate across
+   the top, which is what makes it read as a snapshot rather than as a short note;
+   the desktop had it as plain dark text. */
+
+#aiPosterBackdrop .ai-poster-title{
+  display:block;
+  margin:0 auto 12pt;
+  max-width:100%;
+  text-align:center;
+  background:var(--poster-primary);
+  color:var(--poster-white) !important;
+  font-weight:700;
+  font-size:15pt;
+  line-height:1.25;
+  padding:6.75pt 13.5pt;
+  border-radius:9pt;
+  white-space:normal;
+}
+
+/* Same 710px sheet as the notes reader (#paper in the Relaxed spec). The app
+   pins min-width at 20cm, which is why a snapshot sat wider than the note it
+   was made from; 0 min-width drops that pin. Side padding matches #paper. */
+#aiPosterBackdrop .ai-poster-page{
+  width:min(calc(100% - 60px),710px) !important;
+  max-width:710px !important;
+  min-width:0 !important;
+  padding-left:30px !important;
+  padding-right:30px !important;
+}
+
+/* One column. Newspaper flow is a leftover of the desktop poster; the master
+   draws a snapshot as a single run of sections, the way a note is a single run
+   of sections. !important because app.html sets column-count:2 on .ai-poster-flow
+   and this sheet earlier pins only the gutter. */
+#aiPosterBackdrop .ai-poster-flow,
+#aiPosterBackdrop .ai-poster-page .ai-poster-flow,
+#aiPosterBackdrop .ai-poster-flow.one-col{
+  column-count:1 !important;
+  -webkit-column-count:1 !important;
+  column-gap:0 !important;
+}
+
+#aiPosterBackdrop .ai-poster-sections{ gap:10.5pt !important }
+#aiPosterBackdrop .ai-poster-section{ border-radius:9pt }
+#aiPosterBackdrop .ai-poster-section-head{
+  padding:6.75pt 10.5pt !important;
+  font-size:12pt !important;
+  line-height:1.25 !important;
+}
+#aiPosterBackdrop .ai-poster-section-body{ padding:4.5pt 9pt 10.5pt !important }
+
+/* Body type is the notes' own: 10pt / 1.55, written onto the page as
+   --body-size / --body-lh by cnlApplyPosterType from the reader's Aa. The
+   earlier calc(8.5pt * poster-token) rules are what made a snapshot read a
+   size down from the note it summarises. */
+#aiPosterBackdrop .ai-poster-page,
+#aiPosterBackdrop .ai-poster-page .ai-poster-section ul,
+#aiPosterBackdrop .ai-poster-page .ai-poster-section ul ul,
+#aiPosterBackdrop .ai-poster-page .ai-poster-numbered,
+#aiPosterBackdrop .ai-poster-page .ai-poster-section p{
+  font-size:var(--body-size) !important;
+  line-height:var(--body-lh) !important;
+}
+#aiPosterBackdrop .ai-poster-page .ai-poster-subsection{
+  font-size:11pt !important;
+  line-height:var(--body-lh) !important;
+  margin:10px 0 4px !important;
+}
+
+/* The master's list: L1 a filled disc, L2 a hollow ring. Gaps match the notes
+   reader's L1 0.30em / L2 0.22em, moved by the same --cnl-para-scale. Native
+   markers are turned off so the discs sit where Averia's first-line midline is. */
+#aiPosterBackdrop .ai-poster-section ul{
+  list-style:none !important;
+  padding:0 0 0 1.35em !important;
+  margin:0 !important;
+}
+#aiPosterBackdrop .ai-poster-section ul li{
+  position:relative;
+  margin:0 !important;
+  padding:0 0 calc(0.30em * var(--cnl-para-scale,1)) !important;
+}
+#aiPosterBackdrop .ai-poster-section ul li::marker{content:none !important}
+#aiPosterBackdrop .ai-poster-section ul li::before{
+  content:"";
+  position:absolute;
+  left:-1.05em;
+  top:0.55em;
+  width:0.35em;
+  height:0.35em;
+  border-radius:50%;
+  background:currentColor;
+  box-sizing:border-box;
+}
+#aiPosterBackdrop .ai-poster-section ul ul{
+  list-style:none !important;
+  padding-left:0.65em !important;
+  margin:0 !important;
+  font-size:inherit !important;
+}
+#aiPosterBackdrop .ai-poster-section ul ul li{
+  padding-bottom:calc(0.22em * var(--cnl-para-scale,1)) !important;
+}
+#aiPosterBackdrop .ai-poster-section ul ul li::before{
+  width:0.4em;
+  height:0.4em;
+  border:1.2px solid currentColor;
+  background:transparent;
+}
+#aiPosterBackdrop .ai-poster-section ul li:has(+ li) > ul > li:last-child{
+  padding-bottom:calc(0.30em * var(--cnl-para-scale,1)) !important;
+}
+#aiPosterBackdrop .ai-poster-page .ai-poster-point-block + .ai-poster-point-block{
+  margin-top:0 !important;
+}
+
+/* The phone's table: one point under the note's 105% rung, hairlined in grey on
+   every inside edge, and rounded enough to sit inside a section without its
+   corners fighting the box's. */
+#aiPosterBackdrop .ai-poster-table{
+  font-size:var(--table-size,10.025pt) !important;
+  line-height:1.2 !important;
+  border:0.5pt solid #AEAAAA;
+  border-radius:7.5pt;
+  color:#000;
+}
+#aiPosterBackdrop .ai-poster-table th,
+#aiPosterBackdrop .ai-poster-table td{
+  padding:6pt 7.5pt;
+  border-right:0.5pt solid #AEAAAA;
+  border-bottom:0.5pt solid #AEAAAA;
+  overflow-wrap:anywhere;
+}
+#aiPosterBackdrop .ai-poster-table th:last-child,
+#aiPosterBackdrop .ai-poster-table td:last-child{ border-right:0 }
+#aiPosterBackdrop .ai-poster-table tr:last-child th,
+#aiPosterBackdrop .ai-poster-table tr:last-child td{ border-bottom:0 }
+#aiPosterBackdrop .ai-poster-table th{ vertical-align:middle }
+
+/* A4 pages for the master's snapshot PDF. Padding lives on the page, not on
+   @page, because Edge's --print-to-pdf with a zero margin is the only way to
+   get the same 0.5cm / 1cm box the phone prints. The on-screen 710px / 30px
+   pin has to be named with the same #aiPosterBackdrop prefix or it wins here
+   and the A4 sheet starts 30px in from the left. */
+#aiPosterBackdrop .ai-poster-page.paged{
+  padding:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  width:100% !important;
+  max-width:none !important;
+  min-width:0 !important;
+  margin:0 auto !important;
+}
+.cnl-print-page{
+  width:210mm;
+  height:297mm;
+  max-width:100%;
+  margin:0 auto;
+  padding:0.5cm 1cm 1cm;
+  box-sizing:border-box;
+  overflow:hidden;
+  background:#fff;
+}
+
+/* Master's credit: hidden on the viewer, shown on the exported PDF under the
+   title. Charcoal 10pt, Cortex in bold, Play mark sitting on the second line. */
+.ai-poster-credit{
+  display:none;
+  text-align:center;
+  color:#667395;
+  font-size:10pt;
+  line-height:1.35;
+  margin:4px 0 12px;
+  font-weight:400;
+}
+.ai-poster-credit .brand{color:#667395;font-weight:700}
+.ai-poster-credit img.play-icon{
+  height:1.15em;width:1.15em;vertical-align:-0.15em;margin-left:0.3em;
+}
+.cnl-print-page .ai-poster-credit{display:block !important}
+@media print{
+  @page{size:A4;margin:0}
+  html,body{background:#fff;width:100%;margin:0;padding:0}
+  .ai-poster-credit{display:block !important}
+  .cnl-print-page{
+    page-break-after:always;
+    break-after:page;
+  }
+  .cnl-print-page:last-child{
+    page-break-after:auto;
+    break-after:auto;
+  }
+}
+
+/* ---- The note, drawn the way the master draws it ---------------------------
+
+   The desktop and the phone render notes from the same page, so most of this
+   already matches. What the phone adds on top is one stylesheet, and these are
+   the parts of it that are about how a note looks rather than about being on
+   Android: the paper staying white and the contents panel staying put are this
+   app's business, so those rules are left out.
+
+   Three things change. Word's space-before and space-after go, leaving the line
+   box to do the spacing, with the gaps that actually read put back by hand
+   between bullet levels. The two heading bars go up two points, because the page
+   writes both at 12pt and a note's H2 and H3 sit above that. And the bullet
+   markers are sized in em rather than px, so they scale with the type. */
+
+/* Same as Master: the whole note stays on screen. The page still marks every
+   other H1 section .cnl-section-hidden when a heading is opened; that hide is
+   what left H1/H2 bars missing from the viewer. */
+body.view-reader .doc-root > .cnl-section-hidden,
+body.view-reader .doc-root .cnl-section-hidden,
+body.view-reader .cnl-section-hidden{
+  display:revert !important;
+}
+body.view-reader #paper .doc-p.h1,
+body.cnl-reading-view #paper .doc-p.h1{
+  background:#5C3A52 !important;
+  background-color:#5C3A52 !important;
+  color:#FFFFFF !important;
+  -webkit-print-color-adjust:exact;
+  print-color-adjust:exact;
+}
+body.view-reader #paper .doc-p.h2,
+body.cnl-reading-view #paper .doc-p.h2{
+  background:#E7E6F0 !important;
+  background-color:#E7E6F0 !important;
+  color:#1F3864 !important;
+  -webkit-print-color-adjust:exact;
+  print-color-adjust:exact;
+}
+
+/* Body air off: only the line box spaces ordinary blocks. Headings and bold
+   side headings keep the page's own --before/--after. */
+:root{ --body-gap:0px }
+.doc-root .doc-block:not(.h1):not(.h2):not(.h3):not(.h4):not(.boldside1):not(.boldside2):not(.boldside3){
+  --before:0px; --after:0px;
+  padding-top:0 !important; padding-bottom:0 !important;
+}
+/* A small gap after a Level-1 bullet, unless a Level-2 follows it. */
+.doc-root .doc-block:has(> .doc-list[data-list-level="0"]):not(:has(+ .doc-block:has(> .doc-list[data-list-level="1"]))),
+.doc-root .doc-block:has(> .doc-p.doc-list[data-list-level="0"]):not(:has(+ .doc-block:has(> .doc-p.doc-list[data-list-level="1"]))){
+  padding-bottom:0.025em !important;
+}
+/* Level-2 back out to a Level-1, or on to a numbered list. */
+.doc-root .doc-block:has(> .doc-list[data-list-level="1"]):has(+ .doc-block:has(> .doc-list[data-list-level="0"])),
+.doc-root .doc-block:has(> .doc-p.doc-list[data-list-level="1"]):has(+ .doc-block:has(> .doc-p.doc-list[data-list-level="0"])),
+.doc-root .doc-block:has(> .doc-list[data-list-level="1"]):has(+ .doc-block:has(> .doc-list .list-marker.is-number)),
+.doc-root .doc-block:has(> .doc-p.doc-list[data-list-level="1"]):has(+ .doc-block:has(> .doc-p.doc-list .list-marker.is-number)){
+  padding-bottom:0.5em !important;
+}
+
+/* The two heading bars, two points up. Inside a table a heading keeps the
+   cell's type, or one bar would blow the column open. */
+.doc-root .doc-p.h2, .doc-root .doc-p.h3{ font-size:14pt !important }
+.doc-root .doc-p.h2 *, .doc-root .doc-p.h3 *{ font-size:inherit !important }
+.doc-root td .doc-p.h2, .doc-root td .doc-p.h3,
+.doc-root th .doc-p.h2, .doc-root th .doc-p.h3{ font-size:9.5pt !important }
+
+/* L1 filled disc, L2 hollow ring, both in em so they follow the type. Nudged
+   onto Averia's first-line midline, which the geometric centre reads above. */
+.doc-root .doc-list .list-marker.is-bullet{
+  align-items:flex-start !important; padding-top:0.5em !important;
+}
+.doc-root .doc-list[data-list-level="0"] .list-marker.is-bullet::before{
+  width:0.35em !important; height:0.35em !important; flex:0 0 0.35em !important;
+  box-sizing:border-box !important; border-radius:50% !important;
+  background:currentColor !important; border:none !important;
+}
+.doc-root .doc-list[data-list-level="1"] .list-marker.is-bullet::before{
+  width:0.4em !important; height:0.4em !important; flex:0 0 0.4em !important;
+  box-sizing:border-box !important; border-radius:50% !important;
+  border:1.2px solid currentColor !important; background:transparent !important;
+}
+
+/* A first-level bold side heading and everything under it, drawn as one of a
+   snapshot's sections: the heading in its own colour over a wash, the content
+   inset inside the box, and the tone stepping navy / plum down the note so two
+   sections never touch in the same colour. save_js.py puts the wrapper in. */
+.doc-root .cnl-bs-section{
+  margin:0.5em 0 0.7em !important;
+  border-radius:10px; overflow:hidden; background:#EDF2F9 !important;
+}
+.doc-root .cnl-bs-section[data-tone="1"]{ background:#F2EEF0 !important }
+.doc-root .cnl-bs-section > .doc-block.boldside1{
+  --before:0px; --after:0px;
+  padding-left:12px !important; padding-right:12px !important;
+  background:transparent !important;
+}
+.doc-root .cnl-bs-section > .doc-block.boldside1 > .doc-p.boldside1,
+.doc-root .cnl-bs-section > .doc-block.boldside1 > .doc-p.boldside1 *{
+  color:#28467C !important;
+  background:transparent !important; background-color:transparent !important;
+}
+.doc-root .cnl-bs-section[data-tone="1"] > .doc-block.boldside1 > .doc-p.boldside1,
+.doc-root .cnl-bs-section[data-tone="1"] > .doc-block.boldside1 > .doc-p.boldside1 *{
+  color:#6F3D5D !important;
+}
+.doc-root .cnl-bs-section > .doc-block.boldside1 > .doc-p.boldside1{
+  border-bottom:2px solid #28467C !important;
+}
+.doc-root .cnl-bs-section[data-tone="1"] > .doc-block.boldside1 > .doc-p.boldside1{
+  border-bottom-color:#6F3D5D !important;
+}
+.doc-root .cnl-bs-section > .doc-block:not(.boldside1){
+  padding-left:12px !important; padding-right:12px !important;
+}
+
+/* Plum is Word's Emphasis, which the user's own notes use too, so the bold
+   belongs only to the notes the AI wrote. */
+#paper.cnl-ai-note [data-word-character-style="Emphasis"],
+#paper.cnl-ai-note [data-word-character-style="emphasis"]{ font-weight:700 !important }
+
+/* Put the hidden attribute back in charge of the reader's toolbar.
+
+   The app shows its reader-only buttons with `display:flex !important`, which a
+   toolbar of permanent buttons never noticed. Several of them are not permanent:
+   Save in My Notes and the saved-snapshot button ship with `hidden` set and are
+   meant to appear only once there is something to save or to show. An attribute
+   cannot beat !important, so both sat there on every note and the Save button
+   answered with "Open an AI-generated note first" when pressed.
+
+   Specificity, not another !important, is what settles it: this is one class more
+   specific than the rule it has to beat, so the button obeys its own hidden flag
+   again and nothing else about the toolbar changes. */
+body.view-reader .reader-only[hidden]{display:none !important}
+body.view-reader #cnlNoteZoom{display:flex!important}
+body:not(.view-reader) #cnlNoteZoom{display:none!important}
+
+/* Page zoom grows the sheet. Clip would hide the extra width; pan instead. */
+body.cnl-page-zoomed .reader-main,
+body.cnl-page-zoomed .reader-main .stage,
+body.cnl-page-zoomed #aiPosterBackdrop .ai-poster-scroll{
+  overflow-x:auto!important;
+}
+
 #homeScreen[data-cnl-home]:not([data-cnl-home="deep"]) > .screen-heading,
 #homeScreen[data-cnl-home]:not([data-cnl-home="deep"]) > #subjectGrid,
+#homeScreen[data-cnl-home]:not([data-cnl-home="deep"]) > #cnlDeepNewNoteHost,
 #homeScreen[data-cnl-home]:not([data-cnl-home="deep"]) > .home-actions,
 #homeScreen[data-cnl-home]:not([data-cnl-home="rapid"]) > #cnlRapidRevision,
 #homeScreen[data-cnl-home]:not([data-cnl-home="pdf"]) > #cnlPdfShelf,
+#homeScreen[data-cnl-home]:not([data-cnl-home="notebook"]) > #cnlNotebookShelf,
 #homeScreen[data-cnl-home]:not([data-cnl-home="performance"]) > #cnlPerformance{
   display:none!important;
 }
+
+.cnl-deep-new-note{margin:0 0 14px}
+.cnl-new-note-btn{min-height:40px}
+.cnl-new-note-modal .cnl-new-note-actions{
+  display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;
+}
+.cnl-new-note-paste{
+  display:block;width:100%;min-height:160px;margin:10px 0 0;padding:10px;
+  border:1px solid var(--cnl-line,#dde1ef);border-radius:8px;resize:vertical;
+  font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+.cnl-new-note-paste[hidden]{display:none}
 
 /* Deep Dive keeps the action strip for #formattedSaveStatus alone, the one line
    of the app's browser furniture that still says something true: how many notes
@@ -949,6 +1857,7 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
 
 /* ---- Rapid Revision: the saved-poster browser ---------------------------- */
 .cnl-rapid-bar{
+  position:relative;z-index:6;
   display:flex;align-items:center;gap:7px;margin:0 0 13px;padding-bottom:10px;
   border-bottom:1px solid var(--cnl-line,#dde1ef);
 }
@@ -996,19 +1905,30 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
   margin:6px 0 -4px;font:700 12px/1.4 "Inter",system-ui,sans-serif;
   letter-spacing:.09em;text-transform:uppercase;color:#7b819c;
 }
-.cnl-pdf-zoom{display:flex;align-items:center;gap:4px}
+.cnl-pdf-zoom{display:flex;align-items:center;gap:4px;flex:0 0 auto}
+#cnlPdfZoom[hidden]{display:none!important}
+#cnlPdfZoom:not([hidden]){display:flex!important}
 .cnl-pdf-zoom-level{
   min-width:44px;text-align:center;font:600 12px/1 "Inter",system-ui,sans-serif;
   color:#5c627a;font-variant-numeric:tabular-nums;
 }
 /* Fixed against the viewport rather than sized by content: the column is a scroller
    and a scroller with no height of its own grows to fit every page instead. */
-.cnl-pdf-split{display:flex;gap:14px;height:calc(100vh - 250px);min-height:340px}
+.cnl-pdf-split{display:flex;gap:14px;height:calc(100vh - 250px);min-height:340px;overflow-x:hidden}
 .cnl-pdf-outline{
-  flex:0 0 250px;overflow:auto;padding-right:4px;
-  border-right:1px solid var(--cnl-line,#dde1ef);
+  position:fixed!important;top:40px;right:0;bottom:0;width:min(300px,86vw);
+  z-index:120000;margin:0;padding:12px 8px 24px;overflow:auto;
+  background:var(--poster-page,#fff);
+  border:0;border-left:1px solid var(--cnl-line,#dde1ef)!important;
+  box-shadow:-10px 0 28px rgba(41,38,100,.06);
+  transform:translateX(100%);opacity:0;pointer-events:none;
+  transition:transform .2s ease,opacity .16s ease;
 }
-.cnl-pdf-outline[hidden]{display:none}
+.cnl-pdf-outline[hidden]{display:block!important}
+body.cnl-pdf-outline-open .cnl-pdf-outline,
+.cnl-pdf-outline:not([hidden]){
+  transform:translateX(0);opacity:1;pointer-events:auto;
+}
 .cnl-pdf-outline-list{display:flex;flex-direction:column;gap:1px}
 .cnl-pdf-outline-item{
   padding:7px 10px;text-align:left;border:0;border-radius:6px;background:none;
@@ -1017,14 +1937,18 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
 }
 .cnl-pdf-outline-item:hover{background:rgba(233,168,163,.16)}
 .cnl-pdf-column{
-  flex:1 1 auto;min-width:0;overflow:auto;display:flex;flex-direction:column;
-  align-items:center;gap:14px;padding:2px 2px 30px;background:#f3f4f8;
+  flex:1 1 auto;min-width:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-x:none;
+  display:flex;flex-direction:column;align-items:center;padding:2px 2px 30px;background:#f3f4f8;
   border-radius:9px;
 }
+.cnl-pdf-stack{
+  flex:0 0 auto;max-width:none;display:flex;flex-direction:column;align-items:stretch;gap:14px;
+}
 /* padding-top carries the page's aspect, so the slot stands at its full height
-   before its image exists and the scrollbar does not move as pages arrive. */
+   before its image exists and the scrollbar does not move as pages arrive.
+   Width is set in px on the stack; zoom is CSS zoom, same as notes. */
 .cnl-pdf-page{
-  position:relative;width:100%;height:0;background:#fff;
+  position:relative;flex:0 0 auto;width:100%;max-width:none;height:0;background:#fff;
   box-shadow:0 2px 10px rgba(41,38,100,.13);
 }
 .cnl-pdf-image{
@@ -1054,6 +1978,7 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
 }
 .cnl-nb-new:hover{border-color:var(--cnl-coral,#e9a8a3)}
 .cnl-nb-bar{
+  position:relative;z-index:6;
   display:flex;align-items:center;gap:9px;margin:0 0 13px;
 }
 .cnl-nb-count{
@@ -1068,16 +1993,18 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
    positioned ancestor and it has to have a height before they are sized. The
    aspect-ratio is set inline by the view; the width here is what gives it one. */
 .cnl-nb-sheet{
-  position:relative;width:min(780px,100%);height:auto;margin:14px 0;background:#fff;
+  position:relative;width:min(180mm,100%);height:auto;margin:14px 0;background:#F7F2E8;
   box-shadow:0 2px 12px rgba(41,38,100,.15);flex:0 0 auto;align-self:flex-start;
+  overflow:hidden;
 }
-/* Ruled paper drawn rather than an image: it scales with the sheet at any width and
-   costs nothing to ship. 30px is close enough to the phone's line pitch that a page
-   written on one and opened on the other still sits on its lines. */
-.cnl-nb-ruled{
+/* Ruled paper matches Master: 8 mm pitch, 12 mm from the top, 10 mm from the
+   edges, cream sheet, blue-grey rules. */
+.cnl-nb-ruled{background-color:#F7F2E8;background-image:none}
+.cnl-nb-ruled::before{
+  content:"";position:absolute;top:12mm;right:10mm;bottom:10mm;left:10mm;
+  pointer-events:none;z-index:0;
   background-image:repeating-linear-gradient(
-    to bottom,transparent 0,transparent 29px,#dfe3f0 29px,#dfe3f0 30px);
-  background-position:0 14px;
+    to bottom,#B7C6DA 0,#B7C6DA 1px,transparent 1px,transparent 8mm);
 }
 
 /* ---- Performance: the quiz and flashcard report ----------------------------
@@ -1325,7 +2252,6 @@ body.view-reader #cnlTypeBtn{display:inline-flex!important}
    held down paints a stroke and sweeps a text selection under it at the same
    time, and the selection's blue wins the repaint. */
 body.cnl-inking .paper .doc-root{user-select:none!important;-webkit-user-select:none!important}
-body.cnl-inking .paper{cursor:crosshair}
 
 /* The palette. Anchored to the reader's right edge, clear of the sidebar toggle,
    and only ever present in the reader. */
@@ -1367,6 +2293,250 @@ body.view-reader #cnlInkBar{display:flex}
 #cnlInkBar .cnl-ink-rule{width:17px;height:4px;border-radius:2px}
 #cnlInkBar .cnl-ink-sep{height:1px;margin:2px 3px;background:#E9E9EC}
 #cnlInkBar .cnl-ink-btn svg{display:block;width:15px;height:15px}
+
+/* ---- Canvas only ------------------------------------------------------------
+   Notes, PDFs and notebooks can drop the library chrome so the page fills the
+   window. The remaining bar is Pen, page options (Aa or zoom), outline, and Exit. */
+body:not(.cnl-canvas-mode) .cnl-canvas-exit{display:none!important}
+body.cnl-canvas-mode .cnl-canvas-enter{display:none!important}
+body.cnl-canvas-mode .cnl-canvas-exit{display:inline-flex!important}
+
+body.cnl-canvas-mode .cnl-app-title,
+body.cnl-canvas-mode #breadcrumb,
+body.cnl-canvas-mode .top-left-nav,
+body.cnl-canvas-mode #cnlTopReadControl,
+body.cnl-canvas-mode #aiPosterTopBtn,
+body.cnl-canvas-mode #cnlSlidesTopBtn,
+body.cnl-canvas-mode #aiFlashcardsTopBtn,
+body.cnl-canvas-mode #aiQuizTopBtn,
+body.cnl-canvas-mode #aiToolsBtn,
+body.cnl-canvas-mode #aiSavedPosterBtn,
+body.cnl-canvas-mode #saveGeneratedAiDocxBtn,
+body.cnl-canvas-mode #cnlMoreBtn,
+body.cnl-canvas-mode #cnlHomeLanding,
+body.cnl-canvas-mode .cnl-credit,
+body.cnl-canvas-mode #cnlPdfBack,
+body.cnl-canvas-mode #cnlPdfPath,
+body.cnl-canvas-mode #cnlPdfImport,
+body.cnl-canvas-mode #cnlPdfRefresh{
+  display:none!important;
+}
+
+body.cnl-canvas-mode .screen-area{
+  max-width:none!important;margin:0!important;
+}
+
+/* Window mode: keep the original 710px sheet when the window is wider.
+   The spec used min(100% - 60px, 710px) plus stage side padding, so a
+   narrower window still showed a gutter. Side padding is zeroed and the
+   sheet is min(100%, 710px): full width below 710px, original size above. */
+body.view-reader:not(.cnl-canvas-mode) .reader-main .stage,
+body.view-reader:not(.cnl-canvas-mode) .stage{
+  max-width:none!important;
+  padding-left:0!important;
+  padding-right:0!important;
+}
+body.view-reader:not(.cnl-canvas-mode).cnl-reading-view #paper,
+body.view-reader:not(.cnl-canvas-mode).cnl-reading-view #paper.paper,
+body.view-reader:not(.cnl-canvas-mode) .reader-main .paper{
+  width:min(100%,710px)!important;
+  max-width:710px!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+}
+
+/* Notes: slim header, page uses the rest of the window. */
+body.cnl-canvas-mode.view-reader .app-header{
+  position:sticky;top:0;z-index:100200;
+  display:flex!important;align-items:center;justify-content:flex-end;gap:8px;
+  padding:6px 12px!important;padding-left:12px!important;
+  background:rgba(242,244,247,.96);
+}
+body.cnl-canvas-mode.view-reader .app-header-left,
+body.cnl-canvas-mode.view-reader .app-brand-wrap,
+body.cnl-canvas-mode.view-reader .breadcrumb-row{
+  display:contents;
+}
+body.cnl-canvas-mode.view-reader .reader-header-actions{
+  position:static!important;height:auto!important;right:auto!important;top:auto!important;
+  display:flex!important;align-items:center;gap:8px;
+}
+body.cnl-canvas-mode.view-reader #cnlTypeBtn{
+  position:static!important;right:auto!important;top:auto!important;
+  left:auto!important;transform:none!important;display:inline-flex!important;
+  z-index:auto!important;
+}
+body.cnl-canvas-mode.view-reader .reader-screen{
+  min-height:calc(100vh - 48px)!important;
+}
+body.cnl-canvas-mode.view-reader .reader-sidebar{
+  top:48px!important;height:calc(100vh - 48px)!important;
+}
+body.cnl-canvas-mode.view-reader .stage{
+  max-width:none!important;padding:10px 16px 40px!important;
+}
+body.cnl-canvas-mode.cnl-reading-view #paper{
+  width:min(100%,calc(100vw - 32px))!important;
+  max-width:none!important;
+}
+
+/* PDFs and notebooks: tools stay in the app header. Other home surfaces drop that chrome. */
+body.cnl-canvas-mode:not(.view-reader):not([data-cnl-home="pdf"]):not([data-cnl-home="notebook"]) .app-header{display:none!important}
+body.cnl-canvas-mode[data-cnl-home="pdf"] .app-header,
+body.cnl-canvas-mode[data-cnl-home="notebook"] .app-header{
+  display:flex!important;height:40px!important;min-height:40px!important;
+  padding:0 8px!important;
+}
+body.cnl-canvas-mode[data-cnl-home="pdf"] .top-left-nav,
+body.cnl-canvas-mode[data-cnl-home="pdf"] #breadcrumb,
+body.cnl-canvas-mode[data-cnl-home="notebook"] #breadcrumb{display:none!important}
+body.cnl-canvas-mode #homeScreen{
+  min-height:100vh!important;padding:0!important;margin:0!important;
+}
+body.cnl-canvas-mode #cnlPdfShelf{margin:0;padding:0}
+body.cnl-canvas-mode #cnlPdfShelf .cnl-rapid-bar{
+  margin:0;padding:6px 12px;border-bottom:1px solid var(--cnl-line,#dde1ef);
+  background:rgba(242,244,247,.96);
+}
+body.cnl-canvas-mode .cnl-pdf-split{
+  height:calc(100vh - 48px)!important;min-height:0;gap:0;
+}
+body.cnl-canvas-mode .cnl-pdf-column{border-radius:0;padding-bottom:16px}
+#cnlPdfCanvasEnter[hidden]{display:none!important}
+
+/* Notebooks: page tools stay in the app header. */
+body.cnl-canvas-mode #cnlNotebookShelf{margin:0;padding:0}
+body.cnl-canvas-mode[data-cnl-home="notebook"] #cnlNbPath,
+body.cnl-canvas-mode[data-cnl-home="notebook"] #cnlNbNew,
+body.cnl-canvas-mode[data-cnl-home="notebook"] #cnlNbBack{display:none!important}
+body.cnl-canvas-mode .cnl-nb-stage{
+  height:calc(100vh - 48px)!important;min-height:0;border-radius:0;padding-bottom:16px;
+}
+body.cnl-canvas-mode .cnl-nb-sheet{
+  width:min(100%,calc(100vw - 32px))!important;
+}
+
+/* ---- Master chrome: drawer, tabs, study pages ---------------------------- */
+#cnlMenuBtn{
+  display:none;
+  align-items:center;justify-content:center;
+  width:30px!important;height:30px!important;flex:0 0 30px!important;
+  padding:0!important;margin:0;
+  border:1px solid var(--card-border,#dde1ef)!important;
+  background:#fff!important;border-radius:8px!important;cursor:pointer;
+  color:var(--cnl-ink,#292664)!important;font-size:15px!important;line-height:1;
+  box-shadow:none;
+}
+#cnlMenuBtn svg{display:block;width:15px;height:15px}
+body.view-home #cnlMenuBtn{display:inline-flex}
+body.view-home .app-header{padding-left:48px!important}
+body.view-home[data-cnl-home="landing"] #breadcrumb{display:none!important}
+#cnlMenuBtn:hover{background:#f4f5f8!important}
+#cnlDrawerBackdrop{
+  display:none;position:fixed;inset:0;z-index:140000;background:rgba(20,22,40,.35);
+}
+#cnlDrawerBackdrop.show{display:block}
+#cnlDrawer{
+  position:absolute;top:0;left:0;bottom:0;width:min(86vw,320px);
+  background:#fff;box-shadow:8px 0 28px rgba(20,22,40,.18);
+  display:flex;flex-direction:column;padding:18px 0 12px;
+}
+.cnl-drawer-head{
+  display:flex;align-items:center;gap:10px;padding:8px 16px 14px;
+  border-bottom:1px solid var(--cnl-line,#dde1ef);
+}
+.cnl-drawer-head b{
+  font:700 20px/1.2 "Averia Serif Libre",serif;color:var(--cnl-ink,#292664);
+}
+.cnl-drawer-row{
+  appearance:none;display:flex;align-items:center;gap:12px;width:100%;
+  padding:13px 20px;border:0;background:transparent;text-align:left;cursor:pointer;
+  color:var(--cnl-ink,#292664);font:600 15px/1.2 "Averia Serif Libre",serif;
+}
+.cnl-drawer-row:hover{background:#F5F4FA}
+.cnl-drawer-row span{opacity:.7;width:22px;text-align:center}
+#cnlTabBar{
+  display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;
+  height:58px;background:#fff;
+  border-top:1px solid var(--cnl-line,#dde1ef);
+}
+body.view-home[data-cnl-home="landing"][data-cnl-tab="home"] #cnlTabBar,
+body.view-home[data-cnl-tab="flash"] #cnlTabBar,
+body.view-home[data-cnl-tab="quiz"] #cnlTabBar,
+body.view-home[data-cnl-tab="create"] #cnlTabBar{display:flex}
+.cnl-tab{
+  flex:1;border:0;background:transparent;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  color:#667395;font:600 11px/1.1 system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+.cnl-tab .cnl-tab-icon{font-size:18px;line-height:1}
+.cnl-tab.cnl-active{color:var(--cnl-ink,#292664)}
+.cnl-tab-page{
+  display:none;position:fixed;z-index:40;left:0;right:0;
+  top:72px;bottom:58px;overflow:auto;padding:16px 18px 24px;background:#F5F4FA;
+}
+body[data-cnl-tab="create"] #cnlCreatePage{display:none}
+body[data-cnl-tab="flash"] #cnlFlashPage,
+body[data-cnl-tab="quiz"] #cnlQuizPage{display:block}
+body[data-cnl-tab="create"] #homeScreen,
+body[data-cnl-tab="flash"] #homeScreen,
+body[data-cnl-tab="quiz"] #homeScreen{display:none!important}
+body[data-cnl-tab="create"] #createAiNoteBackdrop.show,
+body[data-cnl-tab="create"] #createAiNoteBackdrop{
+  display:flex!important;position:fixed;z-index:45;
+  top:72px;left:0;right:0;bottom:58px;align-items:flex-start;
+  background:#F5F4FA;padding:16px 18px;
+}
+body[data-cnl-tab="create"] #createAiNoteBackdrop .folder-modal{
+  width:min(100%,640px);margin:0 auto;box-shadow:none;
+}
+.cnl-tab-page h2{
+  margin:0 0 8px;font:700 22px/1.2 "Averia Serif Libre",serif;color:var(--cnl-ink,#292664);
+}
+.cnl-tab-page .cnl-tab-blurb{
+  margin:0 0 16px;padding:10px 12px;border-radius:10px;background:#E8EFF8;
+  color:#28467C;font-size:13px;line-height:1.4;
+}
+.cnl-field-label{
+  margin:0 0 6px;font:600 12px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;
+  color:#667395;letter-spacing:.04em;text-transform:uppercase;
+}
+.cnl-study-select{
+  width:100%;margin:0 0 12px;padding:10px 12px;border-radius:10px;
+  border:1px solid var(--cnl-line,#dde1ef);background:#fff;font:inherit;
+}
+.cnl-study-actions{display:flex;gap:8px;margin:0 0 16px}
+.cnl-study-actions .folder-btn{flex:1;margin:0}
+.cnl-study-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  width:100%;padding:14px 16px;margin:0 0 10px;text-align:left;cursor:pointer;
+  border:1px solid var(--cnl-line,#dde1ef);border-radius:14px;background:#fff;
+  font:inherit;color:var(--cnl-ink,#292664);
+}
+.cnl-study-row b{display:block;font:700 15px/1.25 "Averia Serif Libre",serif}
+.cnl-study-row small{display:block;margin-top:3px;color:#667395;font-size:12.5px}
+.cnl-study-empty{color:#667395;padding:24px 8px;text-align:center}
+.cnl-study-mount{
+  margin-top:12px;background:#fff;border:1px solid var(--cnl-line,#dde1ef);
+  border-radius:16px;padding:8px 12px 16px;min-height:120px;
+}
+body.view-reader #cnlTabBar,
+body.view-reader .cnl-tab-page,
+body.view-reader #createAiNoteBackdrop{display:none!important}
+/* The page's ☰ still toggles the contents list. Hide it and use the same
+   menu button as Home; Outline on the right is what opens the contents. */
+body.view-reader #readerSidebarToggle{display:none!important}
+body.view-reader #cnlMenuBtn{display:inline-flex!important}
+body.view-reader #cnlDrawerBackdrop{display:none}
+body.view-reader #cnlDrawerBackdrop.show{display:block!important}
+body.cnl-canvas-mode #cnlTabBar,
+body.cnl-canvas-mode #cnlMenuBtn,
+body.cnl-canvas-mode #cnlDrawerBackdrop,
+body.cnl-canvas-mode .cnl-tab-page{display:none!important}
+#aiHomeSettingsBackdrop,
+#cnlFsrsBackdrop,
+#cnlStorageBackdrop,
+.cnl-h1-job-backdrop{z-index:150000}
 </style>
 """
 
@@ -1404,6 +2574,223 @@ _SAVE_ANCHOR = (
     "})();\n"
     "\n"
     "})();\n"
+)
+
+# The app's AI module is a closure of its own, and the injected payload is spliced
+# in after it closes, so none of the poster machinery is in scope there by name.
+# Slides are generated and stored through that machinery, so the seven pieces it
+# needs are handed out the same way the module already hands out aiProviderLabel -
+# on window, from inside the closure, right where it exports the rest.
+_AI_EXPORTS_ANCHOR = "  window.aiProviderLabel=aiProviderLabel;\n"
+
+_AI_EXPORTS = (
+    "  window.aiProviderLabel=aiProviderLabel;\n"
+    "  // Slides are a deck made from a note by the same steps a snapshot is, and\n"
+    "  // kept in the same file, so the desktop's own slide player reaches the\n"
+    "  // scope descriptor, the study material, the provider call and the store\n"
+    "  // through here rather than owning a second copy of any of it.\n"
+    "  window.cnlReadingScopeDescriptor=cnlReadingScopeDescriptor;\n"
+    "  window.aiPosterScopeDescriptor=aiPosterScopeDescriptor;\n"
+    "  window.aiResolveStudyMaterial=aiResolveStudyMaterial;\n"
+    "  window.aiCallSelectedProvider=aiCallSelectedProvider;\n"
+    "  window.aiGetActiveKey=aiGetActiveKey;\n"
+    "  window.aiSavePosterPayload=aiSavePosterPayload;\n"
+    "  window.aiLoadSavedPosterForDescriptor=aiLoadSavedPosterForDescriptor;\n"
+    "  window.aiSelectTool=aiSelectTool;\n"
+    "  window.aiPopulateScopeSelect=aiPopulateScopeSelect;\n"
+    "  window.aiLoadSavedFlashcardsForDescriptor=aiLoadSavedFlashcardsForDescriptor;\n"
+    "  window.aiGetFlashcardLibrary=aiGetFlashcardLibrary;\n"
+    "  window.aiRenderFlashcards=aiRenderFlashcards;\n"
+    "  window.aiRenderQuiz=aiRenderQuiz;\n"
+    "  window.aiSetInterfaceMode=aiSetInterfaceMode;\n"
+    "  window.cnlBuildMainNoteDocx=cnlBuildMainNoteDocx;\n"
+    "  window.cnlSafeDocxName=cnlSafeDocxName;\n"
+    "  const CNL_AI_HEADING_RULES=[\n"
+    "    '',\n"
+    "    '# HEADING HIERARCHY OVERRIDE',\n"
+    "    '',\n"
+    "    'These rules replace section 2 above wherever the two disagree.',\n"
+    "    '',\n"
+    "    '- The note has exactly one H1, which the app writes from the title.',\n"
+    "    '- Every Roman heading is an H2: {\"type\":\"heading\",\"level\":2,\"text\":\"I. CLINICAL FEATURES\"}.',\n"
+    "    '  Never emit a heading block at level 1, 3 or 4.',\n"
+    "    '- Every A/B/C heading is BoldSide1: {\"type\":\"boldside\",\"level\":1,\"text\":\"A. Clinical Presentation\"}.',\n"
+    "    '  Never demote A/B/C to BoldSide2 or BoldSide3.',\n"
+    "    '- A heading under a BoldSide1 is BoldSide2. A heading under a BoldSide2 is BoldSide3.',\n"
+    "    '',\n"
+    "    ''\n"
+    "  ].join('\\n');\n"
+    "  function cnlNoteLineKind(text){\n"
+    "    const raw=String(text||'').replace(/\\*+/g,'').replace(/^#+\\s+/,'').trim();\n"
+    "    if(!raw||raw.length>90) return null;\n"
+    "    const body=raw.replace(/^[IVXLCDM]+[.)]\\s+/,'').replace(/^[A-Z][.)]\\s+/,'');\n"
+    "    if(/[.!?].+/.test(body)) return null;\n"
+    "    if(/^[IVXLCDM]+[.)]\\s+\\S/.test(raw)) return {type:'heading',level:2};\n"
+    "    if(/^[A-Z][.)]\\s+\\S/.test(raw)) return {type:'boldside',level:1};\n"
+    "    return null;\n"
+    "  }\n"
+    "  const cnlBuildMainNotePromptOrig=cnlBuildMainNotePrompt;\n"
+    "  cnlBuildMainNotePrompt=function(topic){\n"
+    "    return cnlBuildMainNotePromptOrig(topic)+CNL_AI_HEADING_RULES;\n"
+    "  };\n"
+    "  const cnlBuildMainNoteDocxOrig=cnlBuildMainNoteDocx;\n"
+    "  cnlBuildMainNoteDocx=function(data,fileName){\n"
+    "    if(data&&Array.isArray(data.blocks)){\n"
+    "      data.blocks.forEach(function(block){\n"
+    "        if(block&&block.type==='table') return;\n"
+    "        const kind=cnlNoteLineKind(block&&block.text);\n"
+    "        if(!kind) return;\n"
+    "        block.type=kind.type;\n"
+    "        block.level=kind.level;\n"
+    "      });\n"
+    "    }\n"
+    "    return cnlBuildMainNoteDocxOrig(data,fileName);\n"
+    "  };\n"
+    "  window.cnlBuildMainNoteDocx=cnlBuildMainNoteDocx;\n"
+    "  window.cnlRecordOpenedNote=function(record){\n"
+    "    try{\n"
+    "      record=record||cnlCurrentDocumentRecord();\n"
+    "      if(!record) return;\n"
+    "      const now=new Date().toISOString();\n"
+    "      const name=record.displayName\n"
+    "        || (typeof stripDocxExtension==='function' ? stripDocxExtension(record.fileName||'') : record.fileName)\n"
+    "        || 'Document';\n"
+    "      const descriptor={\n"
+    "        scopeKey:'opened-note',\n"
+    "        scopeValue:'document',\n"
+    "        scopeLabel:name,\n"
+    "        headingIndex:null\n"
+    "      };\n"
+    "      const entry=cnlNormalizeActivityEntry({\n"
+    "        lastReadAt:now,\n"
+    "        readAt:now,\n"
+    "        readHistory:[{at:now,day:cnlLocalDayKey(now)}]\n"
+    "      },descriptor);\n"
+    "      cnlUpsertActivityIndex(record,descriptor,entry);\n"
+    "      cnlRenderHomeActivity();\n"
+    "    }catch(_){}\n"
+    "  };\n"
+    "  const cnlHomeActivityOrig=cnlRenderHomeActivity;\n"
+    "  cnlRenderHomeActivity=function(){\n"
+    "    cnlHomeActivityOrig();\n"
+    "    try{cnlPaintOpenedNotes();}catch(_){}\n"
+    "  };\n"
+    "  function cnlPaintOpenedNotes(){\n"
+    "    const el=document.getElementById('cnlRecentRead');\n"
+    "    if(!el) return;\n"
+    "    const byDoc=new Map();\n"
+    "    for(const item of cnlActivityIndex()){\n"
+    "      const at=item.lastReadAt||item.readAt;\n"
+    "      if(!at) continue;\n"
+    "      const key=item.docIdentity||item.storageKey||item.serverRelativePath||item.documentName||'';\n"
+    "      if(!key) continue;\n"
+    "      const prev=byDoc.get(key);\n"
+    "      const ts=Date.parse(at)||0;\n"
+    "      const prefer=item.scopeKey==='opened-note';\n"
+    "      const prevPrefer=prev&&prev.scopeKey==='opened-note';\n"
+    "      if(!prev || (prefer&&!prevPrefer) || ((prefer===!!prevPrefer) && ts>(Date.parse(prev.lastReadAt||prev.readAt)||0))){\n"
+    "        byDoc.set(key,item);\n"
+    "      }\n"
+    "    }\n"
+    "    const list=[...byDoc.values()].sort((a,b)=>{\n"
+    "      return (Date.parse(b.lastReadAt||b.readAt)||0)-(Date.parse(a.lastReadAt||a.readAt)||0);\n"
+    "    }).slice(0,5);\n"
+    "    el.innerHTML='';\n"
+    "    if(!list.length){\n"
+    "      const empty=document.createElement('div');\n"
+    "      empty.className='cnl-home-activity-empty';\n"
+    "      empty.textContent='No notes opened yet.';\n"
+    "      el.appendChild(empty);\n"
+    "      return;\n"
+    "    }\n"
+    "    for(const item of list){\n"
+    "      const btn=document.createElement('button');\n"
+    "      btn.type='button';\n"
+    "      btn.className='cnl-home-activity-item';\n"
+    "      const topic=document.createElement('span');\n"
+    "      topic.className='cnl-home-activity-topic';\n"
+    "      topic.textContent=item.documentName||item.heading||'Note';\n"
+    "      const meta=document.createElement('span');\n"
+    "      meta.className='cnl-home-activity-meta';\n"
+    "      const location=document.createElement('span');\n"
+    "      location.textContent=item.folderName||'';\n"
+    "      const time=document.createElement('span');\n"
+    "      time.textContent=cnlRelativeActivityTime(item.lastReadAt||item.readAt);\n"
+    "      meta.append(location,time);\n"
+    "      btn.append(topic,meta);\n"
+    "      btn.addEventListener('click',()=>cnlOpenActivityItem(item));\n"
+    "      el.appendChild(btn);\n"
+    "    }\n"
+    "  }\n"
+    "  window.cnlPosterInkDoc=function(){\n"
+    "    const record=aiCurrentSourceRecord();\n"
+    "    const path=record&&record.serverRelativePath?String(record.serverRelativePath):'';\n"
+    "    if(!path) return null;\n"
+    "    const key=String((aiCurrentPosterPayload&&aiCurrentPosterPayload.scope&&aiCurrentPosterPayload.scope.scopeKey)||'full');\n"
+    "    return path+'::'+key;\n"
+    "  };\n"
+    "  function cnlQuizPackRef(){\n"
+    "    const record=aiCurrentSourceRecord();\n"
+    "    const descriptor=cnlReadingScopeDescriptor();\n"
+    "    if(!record||!descriptor) return null;\n"
+    "    const path=String(record.serverRelativePath||'');\n"
+    "    const parts=path.split(/[\\\\/]/).filter(Boolean);\n"
+    "    const file=parts.pop()||String(record.fileName||'');\n"
+    "    const folder=parts.pop()||String(record.folderName||record.subject||'');\n"
+    "    const heading=String(descriptor.scopeLabel||'').trim();\n"
+    "    if(!heading) return null;\n"
+    "    return {\n"
+    "      folder:folder,\n"
+    "      document:file.replace(/\\.docx$/i,''),\n"
+    "      headingIndex:Number.isInteger(descriptor.headingIndex)?descriptor.headingIndex:0,\n"
+    "      headingText:heading\n"
+    "    };\n"
+    "  }\n"
+    "  async function cnlLoadSavedQuizPack(){\n"
+    "    const ref=cnlQuizPackRef();\n"
+    "    if(!ref) return null;\n"
+    "    try{\n"
+    "      const url='/api/saved-quiz?folder='+encodeURIComponent(ref.folder)\n"
+    "        +'&document='+encodeURIComponent(ref.document)\n"
+    "        +'&heading='+encodeURIComponent(ref.headingText);\n"
+    "      const res=await fetch(url,{cache:'no-store'});\n"
+    "      if(res.status===404) return null;\n"
+    "      const data=await res.json().catch(()=>null);\n"
+    "      if(!res.ok||!data||!Array.isArray(data.questions)||!data.questions.length) return null;\n"
+    "      return data;\n"
+    "    }catch{return null;}\n"
+    "  }\n"
+    "  function cnlSaveQuizPack(data){\n"
+    "    const ref=cnlQuizPackRef();\n"
+    "    const questions=data&&Array.isArray(data.questions)?data.questions:[];\n"
+    "    if(!ref||!questions.length) return;\n"
+    "    fetch('/api/saved-quiz',{\n"
+    "      method:'POST',\n"
+    "      headers:{'Content-Type':'application/json'},\n"
+    "      body:JSON.stringify({\n"
+    "        folder:ref.folder,\n"
+    "        document:ref.document,\n"
+    "        headingIndex:ref.headingIndex,\n"
+    "        headingText:ref.headingText,\n"
+    "        questions:questions,\n"
+    "        madeAt:Date.now()\n"
+    "      })\n"
+    "    }).catch(()=>{});\n"
+    "  }\n"
+    "  const cnlAiRenderQuiz=aiRenderQuiz;\n"
+    "  const cnlAiGenerate=aiGenerate;\n"
+    "  aiRenderQuiz=function(data){\n"
+    "    cnlAiRenderQuiz(data);\n"
+    "    cnlSaveQuizPack(data);\n"
+    "  };\n"
+    "  aiGenerate=async function(kind,opts){\n"
+    "    if(kind==='quiz' && !window.cnlH1JobRunning){\n"
+    "      const packed=await cnlLoadSavedQuizPack();\n"
+    "      if(packed){aiRenderQuiz(packed);return;}\n"
+    "    }\n"
+    "    return cnlAiGenerate(kind,opts);\n"
+    "  };\n"
+    "  window.aiGenerate=aiGenerate;\n"
 )
 
 _SAVE_SPLICE = (
@@ -1481,12 +2868,110 @@ def transform_html(html: str) -> str:
                 f"silently in the browser, so the export needs re-reading."
             )
 
+    # Before the payload goes in, so the names it reaches for are on window by the
+    # time it runs.
+    html = _splice(
+        _AI_EXPORTS_ANCHOR,
+        _AI_EXPORTS,
+        html,
+        1,
+        "the AI module's window exports",
+    )
+
     html = _splice(
         _SAVE_ANCHOR,
         _SAVE_SPLICE,
         html,
         1,
         "end of the app's main script scope",
+    )
+
+    html = _splice(
+        "<body>\n",
+        "<body>\n"
+        '  <div id="cnlInkEditPills">'
+        '<button type="button" id="cnlInkUndoBtn" title="Undo (Ctrl+Z)" aria-label="Undo"></button>'
+        '<button type="button" id="cnlInkRedoBtn" title="Redo (Ctrl+Y)" aria-label="Redo"></button>'
+        '</div>\n'
+        '  <div id="cnlOutlinePill">'
+        '<button id="cnlOutlineBtn" type="button" title="Show or hide the outline"'
+        ' aria-label="Outline"></button>'
+        '</div>\n',
+        html,
+        1,
+        "Outline button as a direct child of body",
+    )
+
+    html = _splice(
+        '<button id="aiPosterTopBtn" class="study-top-btn reader-only" type="button" title="Snapshot">Snapshot</button>',
+        '<button id="aiPosterTopBtn" class="study-top-btn reader-only" type="button" title="Snapshot">Snapshot</button>\n'
+        '        <button id="cnlSlidesTopBtn" class="study-top-btn reader-only" type="button"'
+        ' title="Teaching slides for this heading" aria-label="Slides"></button>',
+        html,
+        1,
+        "slides button beside Snapshot",
+    )
+
+    html = _splice(
+        "  if(e.target.closest('#readerSidebarToggle')) return;\n\n  hideReaderSidebar();",
+        "  if(e.target.closest('#readerSidebarToggle')) return;\n"
+        "  if(e.target.closest('#cnlOutlineBtn,#cnlOutlinePill')) return;\n"
+        "  return;\n",
+        html,
+        1,
+        "outline button exemption from click-away",
+    )
+
+    html = _splice(
+        "$('#readerSidebarToggle').addEventListener('click',()=>{\n"
+        "  if(appView!=='reader'){\n"
+        "    return;\n"
+        "  }\n\n"
+        "  if(innerWidth<=900){\n"
+        "    document.body.classList.toggle('reader-sidebar-open');\n"
+        "  }else{\n"
+        "    document.body.classList.toggle('reader-sidebar-hidden');\n"
+        "  }\n\n"
+        "  updateReaderSidebarToggle();\n"
+        "});",
+        "$('#readerSidebarToggle').addEventListener('click',()=>{\n"
+        "  if(appView!=='reader'){\n"
+        "    return;\n"
+        "  }\n"
+        "  if(typeof window.cnlDrawerOpen==='function') window.cnlDrawerOpen(true);\n"
+        "});",
+        html,
+        1,
+        "hamburger opens the app menu, not the outline",
+    )
+
+    html = _splice(
+        "    document.body.classList.toggle('reader-sidebar-hidden',innerWidth<=900);",
+        "    document.body.classList.add('reader-sidebar-hidden');",
+        html,
+        1,
+        "notes start with the outline closed",
+    )
+
+    html = _splice(
+        "  function setHidden(next){\n"
+        "    hidden=!!next;\n"
+        "    header.classList.toggle('cnl-topbar-hidden',hidden);\n"
+        "    document.body.classList.toggle('cnl-topbar-hidden',hidden);\n"
+        "  }\n",
+        "  function applyHidden(){\n"
+        "    const vis=hidden&&!window.cnlTopbarPointerInTop;\n"
+        "    header.classList.toggle('cnl-topbar-hidden',vis);\n"
+        "    document.body.classList.toggle('cnl-topbar-hidden',vis);\n"
+        "  }\n"
+        "  function setHidden(next){\n"
+        "    hidden=!!next;\n"
+        "    applyHidden();\n"
+        "  }\n"
+        "  window.cnlApplyTopbarHidden=applyHidden;\n",
+        html,
+        1,
+        "top-bar auto-hide respects pointer in the header region",
     )
 
     _assert_offline(html)

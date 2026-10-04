@@ -22,6 +22,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import pymupdf
+
 log = logging.getLogger("cnl_desktop.render")
 
 TIMEOUT_SECONDS = 90
@@ -125,15 +127,79 @@ def _render(html: str, args: list[str], out_name: str, magic: bytes, what: str) 
     return data
 
 
-def to_pdf(html: str) -> bytes:
+def to_pdf(html: str, outline=None) -> bytes:
     """Paginated PDF. --no-pdf-header-footer drops the URL/date strip Edge adds."""
-    return _render(
+    data = _render(
         html,
         ["--no-pdf-header-footer"],
         "out.pdf",
         b"%PDF",
         "PDF",
     )
+    return _with_outline(data, outline)
+
+
+def _outline_rows(raw) -> list[list]:
+    """Turn posted heading rows into a PyMuPDF TOC: [level, title, page]."""
+    if not isinstance(raw, list):
+        return []
+    rows = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        title = " ".join(str(item.get("title") or "").split())
+        if not title:
+            continue
+        try:
+            level = int(item.get("level") or 1)
+        except (TypeError, ValueError):
+            level = 1
+        rows.append([max(1, min(level, 4)), title[:180]])
+    return rows
+
+
+def _page_for_title(doc, title: str) -> int:
+    needle = title[:48]
+    if not needle:
+        return 1
+    for index in range(doc.page_count):
+        try:
+            if doc[index].search_for(needle):
+                return index + 1
+        except Exception:
+            continue
+    # Shorter fragment if the heading wrapped or lost punctuation in print.
+    short = needle.split(" ")
+    if len(short) >= 3:
+        chunk = " ".join(short[:3])
+        for index in range(doc.page_count):
+            try:
+                if doc[index].search_for(chunk):
+                    return index + 1
+            except Exception:
+                continue
+    return 1
+
+
+def _with_outline(pdf: bytes, outline) -> bytes:
+    """Stamp a bookmark tree from the note's headings, or return the PDF as-is."""
+    rows = _outline_rows(outline)
+    if not rows:
+        return pdf
+    try:
+        doc = pymupdf.open(stream=pdf, filetype="pdf")
+    except Exception:
+        log.exception("could not open the exported PDF to add an outline")
+        return pdf
+    try:
+        toc = [[level, title, _page_for_title(doc, title)] for level, title in rows]
+        doc.set_toc(toc)
+        return doc.tobytes()
+    except Exception:
+        log.exception("could not write the PDF outline")
+        return pdf
+    finally:
+        doc.close()
 
 
 def to_png(html: str, width, height, scale=2.0) -> bytes:

@@ -74,6 +74,79 @@ const CNL_IMAGE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="f
   + '<path d="M3 12.5L6.2 8.6 8.3 10.8 10.5 7.8 13 12.5z" fill="currentColor"/>'
   + '</svg>';
 
+/* Reader-bar study tools share one 15px currentColor mark so they sit as a
+   row of squares instead of five word-width buttons. The paths are the same
+   family as the tablet pills: bolt, stacked cards, quiz sheet, pen nib,
+   stacked slides. */
+function cnlSvgIcon(inner, box) {
+  return '<svg viewBox="' + (box || '0 0 24 24') + '" width="15" height="15"'
+    + ' aria-hidden="true" focusable="false">' + inner + '</svg>';
+}
+const CNL_SNAPSHOT_ICON = cnlSvgIcon(
+  '<path fill="currentColor" d="M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66'
+  + '.19-.34.05-.08.07-.12C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0'
+  + ' .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z"/>');
+const CNL_FLASH_ICON = cnlSvgIcon(
+  '<rect x="3" y="6" width="11" height="14" rx="1.6" fill="none"'
+  + ' stroke="currentColor" stroke-width="1.7"/>'
+  + '<rect x="8" y="3" width="11" height="14" rx="1.6" fill="none"'
+  + ' stroke="currentColor" stroke-width="1.7"/>');
+const CNL_QUIZ_ICON = cnlSvgIcon(
+  '<path fill="currentColor" d="M4 6H2v14a2 2 0 0 0 2 2h14v-2H4V6z"/>'
+  + '<path fill="currentColor" fill-rule="evenodd" d="M8 2h12a2 2 0 0 1 2 2v12a2'
+  + ' 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v12h12V4H8z"/>'
+  + '<path fill="currentColor" d="M8.3 8.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2'
+  + ' 0zM11.8 7.5h6.4v1.8h-6.4zM8.3 13.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2'
+  + ' 0zM11.8 12.5h4.4v1.8h-4.4z"/>');
+const CNL_PEN_ICON = cnlSvgIcon(
+  '<path fill="currentColor" d="M20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34'
+  + 'c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83zM3 17.25V21h3.75'
+  + 'L17.81 9.94l-3.75-3.75L3 17.25z"/>');
+const CNL_SLIDES_ICON = cnlSvgIcon(
+  '<rect x="3" y="8" width="15" height="11" rx="1.6" fill="none"'
+  + ' stroke="currentColor" stroke-width="1.7"/>'
+  + '<path fill="none" stroke="currentColor" stroke-width="1.7"'
+  + ' d="M6.2 8V6.4A1.6 1.6 0 0 1 7.8 4.8h11.6A1.6 1.6 0 0 1 21 6.4V16"/>');
+const CNL_UNDO_ICON = cnlSvgIcon(
+  '<path fill="currentColor" d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62'
+  + 'c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/>');
+const CNL_REDO_ICON = cnlSvgIcon(
+  '<path fill="currentColor" d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22'
+  + 'L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z"/>');
+const CNL_OUTLINE_ICON = cnlSvgIcon(
+  '<path fill="currentColor" d="M4 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5S4.83 10.5 4 10.5zM4 4.5c-.83 0-1.5.67-1.5 1.5S3.17 7.5 4 7.5 5.5 6.83 5.5 6 4.83 4.5 4 4.5zM4 16.5c-.83 0-1.5.68-1.5 1.5s.68 1.5 1.5 1.5 1.5-.68 1.5-1.5-.67-1.5-1.5-1.5zM7 19h14v-2H7v2zm0-6h14v-2H7v2zM7 5v2h14V5H7z"/>');
+const CNL_MENU_ICON = cnlSvgIcon(
+  '<path fill="currentColor" d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/>');
+const CNL_PREV_ICON = cnlSvgIcon(
+  '<path fill="currentColor" d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>');
+const CNL_NEXT_ICON = cnlSvgIcon(
+  '<path fill="currentColor" d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>');
+
+function cnlMarkPillIcon(btn, svg, label, title) {
+  if (!btn) return;
+  btn.classList.add('cnl-pill-icon');
+  btn.setAttribute('aria-label', label);
+  btn.title = title || label;
+  btn.innerHTML = svg;
+}
+
+function cnlMarkStudyIcon(btn, svg, label) {
+  if (!btn) return;
+  btn.classList.add('study-top-icon', 'cnl-tool-icon');
+  btn.setAttribute('aria-label', label);
+  if (!btn.getAttribute('title')) btn.title = label;
+  btn.innerHTML = svg;
+}
+
+function cnlInstallStudyIcons() {
+  cnlMarkStudyIcon(cnl$('#aiPosterTopBtn'), CNL_SNAPSHOT_ICON, 'Snapshot');
+  cnlMarkStudyIcon(cnl$('#aiFlashcardsTopBtn'), CNL_FLASH_ICON, 'Flashcards');
+  cnlMarkStudyIcon(cnl$('#aiQuizTopBtn'), CNL_QUIZ_ICON, 'Quiz');
+  cnlMarkStudyIcon(cnl$('#cnlSlidesTopBtn'), CNL_SLIDES_ICON, 'Slides');
+  const slides = cnl$('#cnlSlidesTopBtn');
+  if (slides) slides.title = 'Teaching slides for this heading';
+}
+
 let cnlToastTimer = null;
 
 function cnlToast(message) {
@@ -161,7 +234,9 @@ function cnlStandaloneHtml(innerHtml, extraCss) {
     // The app's own @media print block hides everything but the poster backdrop,
     // and --print-to-pdf renders with print media. This later, equal-specificity
     // rule keeps the exported page fully visible on paper.
-    + '<style>@media print{body,body *{visibility:visible!important}}</style>'
+    + '<style>@media print{body,body *{visibility:visible!important}'
+    + 'html,body,#paper,.doc-root,.doc-block,.doc-p{'
+    + '-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}</style>'
     + '</head><body class="' + bodyClass + '">' + innerHtml + '</body></html>';
 }
 
@@ -183,6 +258,26 @@ async function cnlExport(innerHtml, extraCss, baseName, format, width, height) {
     throw new Error(message);
   }
   cnlDownloadBlob(await res.blob(), baseName + (format === 'pdf' ? '.pdf' : '.png'));
+}
+
+async function cnlExportPdf(innerHtml, extraCss, baseName, width, height, outline) {
+  const res = await fetch('/api/export', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      html: cnlStandaloneHtml(innerHtml, extraCss),
+      format: 'pdf',
+      width: width,
+      height: height,
+      outline: Array.isArray(outline) ? outline : []
+    })
+  });
+  if (!res.ok) {
+    let message = 'Could not create that file.';
+    try { message = (await res.json()).error || message; } catch (_) {}
+    throw new Error(message);
+  }
+  cnlDownloadBlob(await res.blob(), baseName + '.pdf');
 }
 
 async function cnlRunWithButton(btn, idleLabel, busyLabel, work) {
@@ -208,21 +303,21 @@ function cnlPosterTarget() {
   if (!page || !page.innerHTML.trim()) {
     throw new Error('Open a snapshot first.');
   }
-  const width = Math.max(320, Math.ceil(page.getBoundingClientRect().width));
-  const height = Math.max(200, Math.ceil(page.scrollHeight));
+  const zoom = cnlCssZoom(page) || 1;
+  const width = Math.max(320, Math.ceil(page.getBoundingClientRect().width / zoom));
+  const height = Math.max(200, Math.ceil(page.scrollHeight || (page.getBoundingClientRect().height / zoom)));
   const extraCss = 'html,body{margin:0!important;padding:0!important;background:#fff!important}'
     + '#aiPosterBackdrop.cnl-export-static{position:static!important;display:block!important;'
     + 'width:auto!important;height:auto!important;min-height:0!important;overflow:visible!important;'
     + 'background:#fff!important}'
     + '.ai-poster-page{box-shadow:none!important;border-radius:0!important;margin:0!important;'
-    + 'width:' + width + 'px!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    + 'width:' + width + 'px!important;zoom:1!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     + '@page{margin:8mm}';
-  // The poster's colours are custom properties declared on .ai-poster-backdrop and
-  // its layout rules are keyed off #aiPosterBackdrop, so the page must travel
-  // inside a stand-in backdrop or every var() resolves to nothing.
+  const clone = page.cloneNode(true);
+  clone.style.zoom = '1';
   return {
     html: '<div id="aiPosterBackdrop" class="ai-poster-backdrop cnl-export-static">'
-      + page.outerHTML + '</div>',
+      + clone.outerHTML + '</div>',
     extraCss: extraCss,
     width: width,
     height: height
@@ -234,9 +329,438 @@ function cnlPosterName() {
   return cnlSafeName(heading && heading.textContent, 'Snapshot ' + new Date().toISOString().slice(0, 10));
 }
 
+/* ---------- snapshot PDF: the master's own break rule ---------- */
+
+/* A section stays on one page unless keeping it whole would leave 8+ body lines
+   empty at the foot (then it may continue without repeating the head). Breaks
+   fall only between whole bullets, never mid-bullet. With 3-7 leftover lines,
+   only a Level-2 list may split, and only after its second Level-2 (needs 3+
+   Level-2s). Tables and numbered items stay whole. A group heading travels with
+   the first block under it.
+
+   Ported from the master's poster-print.js, walked over this app's class names
+   rather than the phone's .section / .doc-li, which this page does not have. */
+
+const CNL_POSTER_PRINT_CSS = '@page{size:A4;margin:0}'
+  + 'html,body{margin:0!important;padding:0!important;background:#fff!important;width:100%!important}'
+  + '#aiPosterBackdrop.cnl-export-static{position:static!important;display:block!important;'
+  + 'width:100%!important;height:auto!important;min-height:0!important;overflow:visible!important;'
+  + 'background:#fff!important;padding:0!important;margin:0!important}'
+  + '#aiPosterBackdrop.cnl-export-static .ai-poster-page,'
+  + '#aiPosterBackdrop.cnl-export-static .ai-poster-page.paged{'
+  + 'box-shadow:none!important;border-radius:0!important;margin:0 auto!important;'
+  + 'width:100%!important;max-width:none!important;min-width:0!important;padding:0!important;'
+  + 'background:transparent!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+  + '.cnl-print-page{width:210mm;height:297mm;max-width:100%;margin:0 auto;'
+  + 'padding:0.5cm 1cm 1cm;box-sizing:border-box;'
+  + 'page-break-after:always;break-after:page;overflow:hidden;background:#fff}'
+  + '.cnl-print-page:last-child{page-break-after:auto;break-after:auto}'
+  + '.ai-poster-credit{display:block!important}';
+
+function cnlPosterMm(n) {
+  return (n * 96) / 25.4;
+}
+
+/* Master's snapshot credit: "Created with Cortex," then Play Store, PDF only.
+   The four-colour mark is the Play badge the phone inlines as a data URL so the
+   export still shows it offline. */
+const CNL_PLAY_ICON = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
+  + '<path fill="#34A853" d="M3 20.5v-17L14.5 12 3 20.5z"/>'
+  + '<path fill="#FBBC04" d="M16.5 16.4 14.5 12l-11.5 8.5c.7.7 1.9.8 3.3.1z"/>'
+  + '<path fill="#4285F4" d="M20.9 10.6c-.4-.2-6.4-3.7-6.4-3.7L12 12l2.5 4.4 6.4-3.7c1.1-.6 1.1-1.8 0-2.1z"/>'
+  + '<path fill="#EA4335" d="M14.5 12 3 3.5C2.3 4 1.7 4.8 1.7 6.1v11.8C1.7 19.2 2.3 20 3 20.5z"/>'
+  + '</svg>');
+
+function cnlPosterCreditEl() {
+  const el = document.createElement('div');
+  el.className = 'ai-poster-credit';
+  el.style.display = 'block';
+  const brand = document.createElement('span');
+  brand.className = 'brand';
+  brand.textContent = 'Cortex';
+  const icon = document.createElement('img');
+  icon.className = 'play-icon';
+  icon.alt = '';
+  icon.src = CNL_PLAY_ICON;
+  el.append('Created with ', brand, ',');
+  el.appendChild(document.createElement('br'));
+  el.append('Available on Play Store');
+  el.appendChild(icon);
+  return el;
+}
+
+function cnlPosterLineHeight(paper) {
+  const probe = document.createElement('div');
+  probe.textContent = 'Mg';
+  probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;width:auto;'
+    + 'font-size:var(--body-size);line-height:var(--body-lh)';
+  (paper || document.body).appendChild(probe);
+  const h = probe.getBoundingClientRect().height || 18;
+  probe.remove();
+  return h;
+}
+
+function cnlPosterMeasureNodes(nodes, width, paper) {
+  const host = document.createElement('div');
+  host.className = 'ai-poster-section-body';
+  host.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;width:'
+    + width + 'px;font:inherit';
+  (paper || document.body).appendChild(host);
+  const prefix = [0];
+  nodes.forEach(node => {
+    host.appendChild(node.cloneNode(true));
+    prefix.push(host.scrollHeight);
+  });
+  host.remove();
+  return prefix;
+}
+
+function cnlPosterMeasureEl(el, width, paper) {
+  const host = document.createElement('div');
+  host.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;width:'
+    + width + 'px';
+  (paper || document.body).appendChild(host);
+  host.appendChild(el.cloneNode(true));
+  const h = host.scrollHeight;
+  host.remove();
+  return h;
+}
+
+function cnlPosterMakeItem(parts, splits, width, paper) {
+  const prefix = cnlPosterMeasureNodes(parts, width, paper);
+  return { parts, splits: splits || [], prefix, height: prefix[parts.length] };
+}
+
+function cnlPosterBulletCut(item, room) {
+  let best = -1;
+  item.splits.forEach(at => {
+    if (at >= 1 && at < item.parts.length && item.prefix[at] <= room) best = at;
+  });
+  return best;
+}
+
+function cnlPosterSplitItem(item, cut, width, paper) {
+  return [
+    cnlPosterMakeItem(item.parts.slice(0, cut), [], width, paper),
+    cnlPosterMakeItem(item.parts.slice(cut), [], width, paper),
+  ];
+}
+
+function cnlPosterLiParts(li) {
+  const parts = [];
+  let nested = null;
+  Array.from(li.children).forEach(child => {
+    if (child.tagName === 'UL') nested = child;
+  });
+  const headLi = li.cloneNode(false);
+  Array.from(li.childNodes).forEach(n => {
+    if (n.nodeType === 1 && n.tagName === 'UL') return;
+    headLi.appendChild(n.cloneNode(true));
+  });
+  const headUl = document.createElement('ul');
+  headUl.appendChild(headLi);
+  parts.push(headUl);
+  if (nested) {
+    Array.from(nested.children).forEach(child => {
+      const wrap = document.createElement('ul');
+      const sub = child.cloneNode(true);
+      wrap.appendChild(sub);
+      parts.push(wrap);
+    });
+  }
+  const subCount = parts.length - 1;
+  const splits = [];
+  if (subCount >= 3) {
+    for (let k = 3; k <= subCount; k++) splits.push(k);
+  }
+  return { parts, splits };
+}
+
+function cnlPosterCollectItems(body, width, paper) {
+  const items = [];
+  let pendingHead = null;
+
+  function pushItem(item) {
+    if (pendingHead) {
+      const glued = [pendingHead].concat(item.parts);
+      const splits = item.splits.map(s => s + 1);
+      items.push(cnlPosterMakeItem(glued, splits, width, paper));
+      pendingHead = null;
+    } else {
+      items.push(item);
+    }
+  }
+
+  function walk(root) {
+    Array.from(root.children).forEach(child => {
+      if (child.classList.contains('ai-poster-flow') || child.classList.contains('ai-poster-group')) {
+        walk(child);
+        return;
+      }
+      if (child.classList.contains('ai-poster-subsection')) {
+        pendingHead = child.cloneNode(true);
+        return;
+      }
+      if (child.classList.contains('ai-poster-point-block')) {
+        const li = child.querySelector(':scope > ul > li') || child.querySelector('li');
+        if (li) {
+          const pack = cnlPosterLiParts(li);
+          pushItem(cnlPosterMakeItem(pack.parts, pack.splits, width, paper));
+        }
+        return;
+      }
+      if (child.tagName === 'UL' && !child.classList.contains('ai-poster-numbered')) {
+        Array.from(child.children).forEach(li => {
+          const pack = cnlPosterLiParts(li);
+          pushItem(cnlPosterMakeItem(pack.parts, pack.splits, width, paper));
+        });
+        return;
+      }
+      if (child.tagName === 'OL' || child.classList.contains('ai-poster-numbered')) {
+        Array.from(child.children).forEach(li => {
+          const one = document.createElement('ol');
+          one.className = child.className || 'ai-poster-numbered';
+          one.appendChild(li.cloneNode(true));
+          pushItem(cnlPosterMakeItem([one], [], width, paper));
+        });
+        return;
+      }
+      if (child.classList.contains('ai-poster-table-wrap')) {
+        pushItem(cnlPosterMakeItem(
+          Array.from(child.children).map(n => n.cloneNode(true)), [], width, paper));
+        return;
+      }
+      if (child.classList.contains('ai-poster-table-title')) {
+        const table = child.nextElementSibling;
+        if (table && (table.tagName === 'TABLE' || table.classList.contains('ai-poster-table'))) {
+          pushItem(cnlPosterMakeItem([child.cloneNode(true), table.cloneNode(true)], [], width, paper));
+        } else {
+          pushItem(cnlPosterMakeItem([child.cloneNode(true)], [], width, paper));
+        }
+        return;
+      }
+      if (child.tagName === 'TABLE' || child.classList.contains('ai-poster-table')) {
+        const prev = child.previousElementSibling;
+        if (prev && prev.classList.contains('ai-poster-table-title')) return;
+        pushItem(cnlPosterMakeItem([child.cloneNode(true)], [], width, paper));
+        return;
+      }
+      pushItem(cnlPosterMakeItem([child.cloneNode(true)], [], width, paper));
+    });
+  }
+
+  walk(body);
+  if (pendingHead) items.push(cnlPosterMakeItem([pendingHead], [], width, paper));
+  return items;
+}
+
+function cnlPosterRunHeight(items) {
+  return items.reduce((h, item) => h + item.height, 0);
+}
+
+function cnlPosterChunkHeight(headerH, bodyPad, items, withHeader) {
+  return (withHeader ? headerH : 0) + bodyPad + cnlPosterRunHeight(items);
+}
+
+function cnlPosterBuildSection(sectionEl, items, withHeader) {
+  const card = document.createElement('div');
+  card.className = sectionEl.className;
+  if (withHeader) {
+    const head = sectionEl.querySelector('.ai-poster-section-head');
+    if (head) card.appendChild(head.cloneNode(true));
+  }
+  const body = document.createElement('div');
+  body.className = 'ai-poster-section-body';
+  items.forEach(item => item.parts.forEach(part => body.appendChild(part.cloneNode(true))));
+  card.appendChild(body);
+  return card;
+}
+
+function cnlPosterPreparePrint(paper) {
+  if (!paper) return 0;
+  if (paper.dataset.paged === '1') return paper.querySelectorAll('.cnl-print-page').length;
+
+  const pageW = cnlPosterMm(210);
+  const pageH = cnlPosterMm(297);
+  const padT = cnlPosterMm(5);
+  const padB = cnlPosterMm(10);
+  const padS = cnlPosterMm(10);
+  const usable = pageH - padT - padB;
+  const innerW = pageW - 2 * padS;
+  const lineH = cnlPosterLineHeight(paper);
+  const eightLines = 8 * lineH;
+  const threeLines = 3 * lineH;
+  const gap = cnlPosterMm(4.2);
+  const contentW = innerW - 24;
+
+  const title = paper.querySelector('.kd-title, .ai-poster-title');
+  const footer = paper.querySelector('.ai-poster-footer');
+  const sections = Array.from(paper.querySelectorAll('.ai-poster-section'));
+
+  const pages = [[]];
+  const used = [0];
+
+  function addView(el, height) {
+    pages[pages.length - 1].push(el);
+    used[used.length - 1] += height;
+  }
+
+  if (title) addView(title.cloneNode(true), cnlPosterMeasureEl(title, innerW, paper));
+
+  const credit = cnlPosterCreditEl();
+  addView(credit, Math.max(cnlPosterMeasureEl(credit, innerW, paper), lineH * 2.5));
+
+  sections.forEach(section => {
+    const head = section.querySelector('.ai-poster-section-head');
+    const body = section.querySelector('.ai-poster-section-body');
+    if (!body) return;
+    const headerH = head ? cnlPosterMeasureEl(head, innerW, paper) : 0;
+    const bodyPad = 6 + 14;
+    let rest = cnlPosterCollectItems(body, contentW, paper);
+    let withHeader = true;
+
+    while (rest.length) {
+      const at = pages.length - 1;
+      const space = usable - used[at];
+      const air = pages[at].length ? gap : 0;
+      const need = cnlPosterChunkHeight(headerH, bodyPad, rest, withHeader) + air;
+      const pads = air + (withHeader ? headerH : 0) + bodyPad;
+      const room = space - pads;
+      let placed;
+      let left;
+
+      if (need <= space) {
+        placed = rest;
+        left = [];
+      } else if (used[at] > 0 && space < eightLines) {
+        const cut = space >= threeLines ? cnlPosterBulletCut(rest[0], room) : -1;
+        if (cut < 1) {
+          pages.push([]);
+          used.push(0);
+          continue;
+        }
+        const split = cnlPosterSplitItem(rest[0], cut, contentW, paper);
+        placed = [split[0]];
+        left = [split[1]].concat(rest.slice(1));
+      } else {
+        let acc = 0;
+        let take = 0;
+        for (let i = 0; i < rest.length; i++) {
+          if (acc + rest[i].height > room) break;
+          acc += rest[i].height;
+          take = i + 1;
+        }
+        if (take === 0) {
+          const cut2 = cnlPosterBulletCut(rest[0], room);
+          if (cut2 >= 1) {
+            const sp = cnlPosterSplitItem(rest[0], cut2, contentW, paper);
+            placed = [sp[0]];
+            left = [sp[1]].concat(rest.slice(1));
+          } else if (used[at] > 0) {
+            pages.push([]);
+            used.push(0);
+            continue;
+          } else {
+            placed = [rest[0]];
+            left = rest.slice(1);
+          }
+        } else {
+          placed = rest.slice(0, take);
+          left = rest.slice(take);
+        }
+      }
+
+      const card = cnlPosterBuildSection(section, placed, withHeader);
+      let cardH = cnlPosterMeasureEl(card, innerW, paper);
+      if (air > 0) {
+        card.style.marginTop = air + 'px';
+        cardH += air;
+      }
+      addView(card, cardH);
+      rest = left;
+      withHeader = false;
+    }
+  });
+
+  if (footer) {
+    const fh = cnlPosterMeasureEl(footer, innerW, paper);
+    if (used[used.length - 1] + fh > usable && pages[pages.length - 1].length) {
+      pages.push([]);
+      used.push(0);
+    }
+    addView(footer.cloneNode(true), fh);
+  }
+
+  paper.innerHTML = '';
+  paper.classList.add('paged');
+  paper.dataset.paged = '1';
+  pages.forEach(views => {
+    const sheet = document.createElement('div');
+    sheet.className = 'cnl-print-page';
+    views.forEach(view => sheet.appendChild(view));
+    paper.appendChild(sheet);
+  });
+  return pages.length;
+}
+
+function cnlPosterPdfTarget() {
+  const page = cnl$('#aiPosterPage');
+  if (!page || !page.innerHTML.trim()) {
+    throw new Error('Open a snapshot first.');
+  }
+
+  /* Paginate a clone so the on-screen sheet never flashes the A4 pages. The
+     clone sits inside the live backdrop, off-screen, so the snapshot's own
+     type tokens and colours still apply while the break rule measures. */
+  const clone = page.cloneNode(true);
+  clone.style.zoom = '1';
+  clone.style.position = 'absolute';
+  clone.style.left = '-9999px';
+  clone.style.top = '0';
+  clone.style.visibility = 'hidden';
+  page.parentNode.appendChild(clone);
+  try {
+    cnlPosterPreparePrint(clone);
+    clone.style.position = '';
+    clone.style.left = '';
+    clone.style.top = '';
+    clone.style.visibility = '';
+    return {
+      html: '<div id="aiPosterBackdrop" class="ai-poster-backdrop cnl-export-static">'
+        + clone.outerHTML + '</div>',
+      extraCss: CNL_POSTER_PRINT_CSS,
+      width: Math.round(cnlPosterMm(210)),
+      height: Math.round(cnlPosterMm(297)),
+    };
+  } finally {
+    clone.remove();
+  }
+}
+
 function cnlInstallPosterButtons() {
   const toolbar = cnl$('.ai-poster-toolbar-inner');
-  if (!toolbar || cnl$('#cnlPosterPdfBtn')) return;
+  if (!toolbar) return;
+
+  // Visible here, not reader-only: the snapshot overlay is not the notes reader,
+  // so the study-top Pen never appears while this toolbar is what the user has.
+  if (!cnl$('#cnlPosterZoom')) {
+    const zoom = cnlPageZoomControl('cnlPosterZoom', 'ai-poster-tool-btn');
+    const before = cnl$('#cnlPosterPenBtn') || cnl$('#cnlPosterTypeBtn') || cnl$('#cnlPosterPdfBtn') || cnl$('#aiPosterPrint');
+    if (before) toolbar.insertBefore(zoom, before);
+    else toolbar.appendChild(zoom);
+  }
+
+  if (!cnl$('#cnlPosterPenBtn')) {
+    const pen = cnlPenControl('cnlPosterPenBtn', 'cnlPosterPenMenu', 'ai-poster-tool-btn');
+    const before = cnl$('#cnlPosterPdfBtn') || cnl$('#aiPosterPrint');
+    if (before) toolbar.insertBefore(pen, before);
+    else toolbar.appendChild(pen);
+  }
+
+  cnlInstallPosterTypeMenu();
+  cnlPosterInkWatch();
+  if (cnl$('#cnlPosterPdfBtn')) return;
 
   // The app binds window.print() to this earlier in its own script. Removing the
   // element is what actually takes the print option away.
@@ -249,29 +773,107 @@ function cnlInstallPosterButtons() {
   pdf.className = 'ai-poster-tool-btn primary';
   pdf.textContent = 'Save as PDF';
 
-  const png = document.createElement('button');
-  png.id = 'cnlPosterPngBtn';
-  png.type = 'button';
-  png.className = 'ai-poster-tool-btn cnl-icon-btn';
-  png.innerHTML = CNL_IMAGE_ICON;
-  png.title = 'Save as image (.png)';
-  png.setAttribute('aria-label', 'Save as image (.png)');
-
   pdf.addEventListener('click', () => cnlRunWithButton(pdf, 'Save as PDF', 'Making PDF\u2026', async () => {
-    const t = cnlPosterTarget();
+    const t = cnlPosterPdfTarget();
     await cnlExport(t.html, t.extraCss, cnlPosterName(), 'pdf', t.width, t.height);
   }));
 
-  // Not cnlRunWithButton: that reports by overwriting the button's own label, which
-  // an icon-only button has none of, and its restore would leave the text behind in
-  // place of the SVG for good. The toast carries the result instead.
-  png.addEventListener('click', () => cnlRunToastExport(png, 'Image saved.', async () => {
-    const t = cnlPosterTarget();
-    await cnlExport(t.html, t.extraCss, cnlPosterName(), 'png', t.width, t.height);
-  }));
-
   toolbar.appendChild(pdf);
-  toolbar.appendChild(png);
+
+  const page = cnl$('#aiPosterPage');
+  if (page && !page.cnlWatchesType) {
+    page.cnlWatchesType = true;
+    new MutationObserver(mutations => {
+      // Ink canvases are children of this page. Counting them as content was
+      // re-running type and re-syncing the pen on every stroke setup, which
+      // reflowed the snapshot under the nib.
+      const matter = mutations.some(m => {
+        const nodes = [];
+        m.addedNodes.forEach(n => nodes.push(n));
+        m.removedNodes.forEach(n => nodes.push(n));
+        return nodes.some(n => n.nodeType === 1
+          && !(n.classList && n.classList.contains('cnl-ink-layer')));
+      });
+      if (!matter) return;
+      cnlApplyPosterType();
+      cnl$$('.ai-poster-flow', page).forEach(flow => flow.classList.add('one-col'));
+      cnlPosterInkSync();
+    }).observe(page, { childList: true });
+  }
+}
+
+/* Where a snapshot's marks are filed.
+
+   The note path plus the heading the snapshot covers, so two snapshots of the same
+   note do not share a page of handwriting. The AI module holds both pieces and the
+   desktop payload is spliced outside it, so the path comes through the getter that
+   module exports rather than by reaching for a let it does not share. */
+function cnlPosterInkKey() {
+  if (typeof window.cnlPosterInkDoc === 'function') {
+    try {
+      const doc = window.cnlPosterInkDoc();
+      if (doc) return String(doc);
+    } catch (_) {}
+  }
+  let path = null;
+  try {
+    const record = (typeof getCurrentReaderDocument === 'function')
+      ? getCurrentReaderDocument() : null;
+    if (record && record.serverRelativePath) path = String(record.serverRelativePath);
+  } catch (_) { path = null; }
+  return path ? path + '::full' : null;
+}
+
+function cnlPosterInkSync() {
+  const backdrop = cnl$('#aiPosterBackdrop');
+  const page = cnl$('#aiPosterPage');
+  if (!backdrop || !page) return;
+
+  if (backdrop.classList.contains('show')) {
+    cnlNoteZoomApply();
+    cnlInkEnsureSurface();
+    return;
+  }
+
+  if (!(cnlInkOverride && cnlInkOverride.scope === 'poster')) return;
+  cnlInkSetOverride(null, null);
+  cnlInkDetachLayers();
+  if (cnlPdfState.doc) {
+    const slot = cnlPdfState.slots[cnlPdfVisiblePage()] || cnlPdfState.slots[0];
+    if (slot) cnlPdfInkActivate(slot);
+  } else if (cnlNbState.open) {
+    cnlInkEnsureSurface();
+  } else {
+    cnlInkOnRender();
+  }
+}
+
+function cnlInkIsChrome(event) {
+  const node = event && event.target;
+  if (!node || !node.closest) return false;
+  return !!node.closest(
+    '.cnl-pen-wrap, .cnl-pen-menu, .ai-poster-toolbar, #cnlPosterTypeMenu, .cnl-nb-bar, .cnl-rapid-bar'
+  );
+}
+
+function cnlPosterInkCatch(event) {
+  if (!cnlInkState.tool || !cnlInkDraws(event) || cnlInkIsChrome(event)) return;
+  const backdrop = cnl$('#aiPosterBackdrop');
+  const page = cnl$('#aiPosterPage');
+  if (!backdrop || !backdrop.classList.contains('show') || !page) return;
+  if (!page.contains(event.target) && !cnlInkOver(page, event)) return;
+  if (cnlInkState.host !== page) cnlInkEnsureSurface();
+  if (cnlInkState.host === page) cnlInkDown(event);
+}
+
+function cnlPosterInkWatch() {
+  const backdrop = cnl$('#aiPosterBackdrop');
+  if (!backdrop || backdrop.cnlInkWatch) return;
+  backdrop.cnlInkWatch = true;
+  backdrop.addEventListener('pointerdown', cnlPosterInkCatch, true);
+  new MutationObserver(cnlPosterInkSync)
+    .observe(backdrop, { attributes: true, attributeFilter: ['class'] });
+  cnlPosterInkSync();
 }
 
 /* ---------- poster: the three baked type tokens ---------- */
@@ -279,18 +881,33 @@ function cnlInstallPosterButtons() {
 function cnlApplyPosterType() {
   const page = cnl$('#aiPosterPage');
   if (!page) return;
-  // Inline rather than on a sheet, because cnlPosterTarget() exports
-  // page.outerHTML: an inline custom property is what carries the size into the PDF
-  // and the PNG. The same write is also what makes the preview live.
-  //
-  // The three tokens are unitless ratios in which 1 is the design, and the three
-  // preferences are percentages of that same design, so each is a straight division.
-  // Nothing offers them for picking any more - they sit at 103/90/120 in
-  // CNL_PREFS_DEFAULT - but the write stays, because it is the only thing that puts
-  // those numbers onto the page and into an export.
-  page.style.setProperty('--cnl-poster-text', String(cnlPrefs.posterText / 100));
-  page.style.setProperty('--cnl-poster-space', String(cnlPrefs.posterSpace / 100));
-  page.style.setProperty('--cnl-poster-line', String(cnlPrefs.posterLine / 100));
+
+  /* A snapshot is a note drawn as sections, so it takes the reader's type rather
+     than a second ladder of its own. The three numbers below are the notes'
+     10pt / 1.55 / para-scale, scaled by the same Aa the reader uses. The old
+     poster tokens are pinned at 1 so any leftover calc() that still multiplies
+     by them leaves the designed size alone instead of shrinking it a second
+     time. */
+  const text = cnlTypeFactor(cnlPrefs.textScale);
+  const line = cnlTypeFactor(cnlPrefs.lineScale);
+  const para = cnlTypeFactor(cnlPrefs.paraScale);
+  const bodyLh = 1.55 * line;
+  const bodySize = (10 * text) + 'pt';
+  const paraAir = (bodyLh * para) + 'em';
+  const tableSize = (9.5 * text) + 'pt';
+  if (page.style.getPropertyValue('--body-size') === bodySize
+      && page.style.getPropertyValue('--body-lh') === String(bodyLh)
+      && page.style.getPropertyValue('--para-air') === paraAir
+      && page.style.getPropertyValue('--cnl-para-scale') === String(para)
+      && page.style.getPropertyValue('--table-size') === tableSize) return;
+  page.style.setProperty('--body-size', bodySize);
+  page.style.setProperty('--body-lh', String(bodyLh));
+  page.style.setProperty('--para-air', paraAir);
+  page.style.setProperty('--cnl-para-scale', String(para));
+  page.style.setProperty('--table-size', tableSize);
+  page.style.setProperty('--cnl-poster-text', '1');
+  page.style.setProperty('--cnl-poster-space', '1');
+  page.style.setProperty('--cnl-poster-line', '1');
 }
 
 /* ---------- the reader's More menu: Image / Word / PDF ---------- */
@@ -363,10 +980,15 @@ async function cnlNoteTarget() {
   // gap between blocks in the view stylesheet reads its multiplier from it, so
   // without this an exported note would fall back to the stylesheet's default of 1.
   const extraCss = 'html,body{margin:0!important;padding:0!important;background:#fff!important;'
-    + '--cnl-para-scale:' + cnlTypeFactor(cnlPrefs.paraScale) + '}'
-    + '.paper{box-shadow:none!important;margin:0!important;padding:0!important;'
-    + 'background:#fff!important;width:auto!important;max-width:none!important}'
-    + '.doc-root{width:auto!important;max-width:none!important}'
+    + 'width:100%!important;--cnl-para-scale:' + cnlTypeFactor(cnlPrefs.paraScale) + '}'
+    + 'html,body,#paper,.doc-root,.doc-block,.doc-p{'
+    + '-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}'
+    + 'html body.cnl-reading-view #paper,html body.cnl-reading-view #paper.paper{'
+    + 'box-shadow:none!important;margin:0 auto!important;padding:0!important;'
+    + 'background:#fff!important;width:auto!important;max-width:none!important;'
+    + 'min-width:0!important}'
+    + '.doc-root{width:auto!important;max-width:none!important;margin:0 auto!important}'
+    + '.cnl-section-hidden{display:revert!important}'
     + '@page{size:letter;margin:16mm}';
 
   // Every rule in the view stylesheet is keyed off #paper, but the app styles the
@@ -383,11 +1005,34 @@ async function cnlNoteTarget() {
   cnl$$('.cnl-dragging,.cnl-drop-target,.cnl-drop-end,.cnl-active', clean).forEach(el => {
     el.classList.remove('cnl-dragging', 'cnl-drop-target', 'cnl-drop-end', 'cnl-active');
   });
+  // The reader hides every H1 section but the one on screen. A PDF is the whole
+  // note, so those marks come off the clone rather than travelling into print.
+  cnl$$('.cnl-section-hidden', clean).forEach(el => el.classList.remove('cnl-section-hidden'));
 
   await cnlInlineImages(clean);
 
   const html = (root === paper) ? clean.outerHTML : '<div id="paper">' + clean.outerHTML + '</div>';
-  return { html: html, extraCss: extraCss, width: width, height: height };
+  return {
+    html: html,
+    extraCss: extraCss,
+    width: width,
+    height: height,
+    outline: cnlNoteOutline(clean)
+  };
+}
+
+function cnlNoteOutline(root) {
+  if (!root) return [];
+  return Array.from(root.querySelectorAll('.doc-p.h1,.doc-p.h2,.doc-p.h3,.doc-p.h4'))
+    .map(el => {
+      const level = el.classList.contains('h1') ? 1
+        : el.classList.contains('h2') ? 2
+        : el.classList.contains('h3') ? 3 : 4;
+      const copy = el.cloneNode(true);
+      cnl$$('.cnl-heading-toggle', copy).forEach(n => n.remove());
+      return { level: level, title: String(copy.textContent || '').replace(/\s+/g, ' ').trim() };
+    })
+    .filter(row => row.title);
 }
 
 /* ---------- the page-break rule (PDF only) ---------- */
@@ -736,7 +1381,7 @@ function cnlInstallMoreMenu() {
   btn.id = 'cnlMoreBtn';
   btn.type = 'button';
   btn.className = 'icon-btn reader-only';
-  btn.title = 'Image, Word and PDF';
+  btn.title = 'Word and PDF';
   btn.setAttribute('aria-label', 'More options for this note');
   btn.setAttribute('aria-haspopup', 'true');
   btn.setAttribute('aria-expanded', 'false');
@@ -748,17 +1393,6 @@ function cnlInstallMoreMenu() {
   menu.hidden = true;
   menu.setAttribute('role', 'menu');
 
-  const pngOpt = document.createElement('button');
-  pngOpt.type = 'button';
-  pngOpt.className = 'cnl-icon-item';
-  pngOpt.innerHTML = CNL_IMAGE_ICON;
-  // With no visible label the title is the only thing on screen that says what this
-  // does, and aria-label is what an assistive tech reads - a title on a button is not
-  // reliably exposed as its accessible name.
-  pngOpt.setAttribute('aria-label', 'Image (.png)');
-  pngOpt.title = 'Save what is on screen as an image. Pick a heading in the outline'
-    + ' first to narrow the note to that one section.';
-
   const wordOpt = document.createElement('button');
   wordOpt.type = 'button';
   wordOpt.textContent = 'Word document (.docx)';
@@ -767,7 +1401,7 @@ function cnlInstallMoreMenu() {
   pdfOpt.type = 'button';
   pdfOpt.textContent = 'PDF (.pdf)';
 
-  menu.append(pngOpt, wordOpt, pdfOpt);
+  menu.append(wordOpt, pdfOpt);
   document.body.append(menu);
 
   const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
@@ -800,17 +1434,6 @@ function cnlInstallMoreMenu() {
   menu.addEventListener('click', e => e.stopPropagation());
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 
-  // cnlNoteTarget clones the live root and measures the live root, so the blocks the
-  // app has marked .cnl-section-hidden are display:none in both: the image is the
-  // section on screen and not the whole note, with no extra slicing here.
-  pngOpt.addEventListener('click', () => {
-    close();
-    cnlRunToastExport(btn, 'Image saved.', async () => {
-      const t = await cnlNoteTarget();
-      await cnlExport(t.html, t.extraCss, cnlImageName(), 'png', t.width, t.height);
-    });
-  });
-
   // The app's own DOCX builder is already wired to this button and produces the
   // highest-fidelity Word file available, so delegate instead of rebuilding it.
   // CSS hides the original, but a hidden element still dispatches click().
@@ -820,9 +1443,6 @@ function cnlInstallMoreMenu() {
     close();
     cnlRunToastExport(btn, 'PDF saved.', async () => {
       const t = await cnlNoteTarget();
-      // The image export is one continuous picture with no pages in it, so only the
-      // PDF is paginated. If the note cannot be measured this falls back to Edge's own
-      // pagination rather than failing the save.
       let html = t.html;
       try {
         const paged = await cnlPaginateNote(t.html, t.extraCss);
@@ -830,7 +1450,7 @@ function cnlInstallMoreMenu() {
       } catch (err) {
         console.warn('page-break rule skipped', err);
       }
-      await cnlExport(html, t.extraCss + CNL_BREAK_CSS, cnlNoteName(), 'pdf', t.width, t.height);
+      await cnlExportPdf(html, t.extraCss + CNL_BREAK_CSS, cnlNoteName(), t.width, t.height, t.outline);
     });
   });
 
@@ -994,6 +1614,609 @@ function cnlManageSubjectCard(card, subject) {
       cnlFail(err);
     }
   }, true);
+}
+
+/* ---------- New Deep Dive note in My Notes: upload or paste ---------- */
+
+function cnlIsMyNotes(name) {
+  return String(name || '').trim().toLowerCase() === CNL_MY_SUBJECT.toLowerCase();
+}
+
+/* ChatGPT / KaTeX / MathJax copies both the visible formula and the TeX source
+   (\mathbf, \frac, \text). Keep one readable line: FMD(%) = (A) / (B) × 100. */
+function cnlDecodeLatex(src) {
+  let s = String(src || '');
+  for (let i = 0; i < 12; i++) {
+    const next = s
+      .replace(/\\(?:mathbf|boldsymbol|textbf|textrm|mathrm|mathsf|mathit|textit|text|operatorname)\s*\{([^{}]*)\}/gi, '$1')
+      .replace(/\\(?:dfrac|tfrac|cfrac|frac)\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '($1) / ($2)');
+    if (next === s) break;
+    s = next;
+  }
+  s = s.replace(/\\(?:left|right|bigl|bigr|Bigl|Bigr|biggl|biggr)\s*/g, '');
+  s = s.replace(/\\times/g, '×')
+    .replace(/\\cdot/g, '·')
+    .replace(/\\div/g, '÷')
+    .replace(/\\pm/g, '±')
+    .replace(/\\leq/g, '≤')
+    .replace(/\\geq/g, '≥')
+    .replace(/\\neq/g, '≠')
+    .replace(/\\approx/g, '≈')
+    .replace(/\\rightarrow/g, '→')
+    .replace(/\\to(?![a-zA-Z])/g, '→')
+    .replace(/\\%/g, '%')
+    .replace(/\\circ/g, '°')
+    .replace(/\\degree/g, '°')
+    .replace(/\\mu/g, 'μ')
+    .replace(/\\alpha/g, 'α')
+    .replace(/\\beta/g, 'β')
+    .replace(/\\gamma/g, 'γ')
+    .replace(/\\delta/g, 'δ')
+    .replace(/\\,/g, ' ')
+    .replace(/\\;/g, ' ')
+    .replace(/\\!/g, '')
+    .replace(/\\quad/g, ' ')
+    .replace(/~/g, ' ');
+  s = s.replace(/\\[a-zA-Z]+\s*/g, '');
+  s = s.replace(/[{}]+/g, '');
+  return s.replace(/[ \t]+/g, ' ').trim();
+}
+
+function cnlPasteFormulaKey(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function cnlPreferReadableFormula(left, right) {
+  const a = cnlPasteFormulaKey(left);
+  const b = cnlPasteFormulaKey(right);
+  if (!a) return right;
+  if (!b) return left;
+  const stem = Math.min(16, a.length, b.length);
+  const same = stem >= 8 && (
+    b.indexOf(a.slice(0, stem)) === 0 || a.indexOf(b.slice(0, stem)) === 0
+  );
+  if (!same) return (left + ' ' + right).trim();
+  if (/\/|÷/.test(right) && !/\/|÷/.test(left)) return right;
+  if (/\/|÷/.test(left) && !/\/|÷/.test(right)) return left;
+  return right.length >= left.length ? right : left;
+}
+
+function cnlCleanPasteText(text) {
+  let s = String(text || '').replace(/\u00a0/g, ' ');
+  s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, inner) => ' ' + cnlDecodeLatex(inner) + ' ');
+  s = s.replace(/\\\[([\s\S]+?)\\\]/g, (_, inner) => ' ' + cnlDecodeLatex(inner) + ' ');
+  s = s.replace(/\\\(([\s\S]+?)\\\)/g, (_, inner) => cnlDecodeLatex(inner));
+  s = s.replace(/\$([^$\n]+)\$/g, (_, inner) => cnlDecodeLatex(inner));
+  if (/\\[a-zA-Z]/.test(s)) {
+    const idx = s.search(/\\(?:mathbf|boldsymbol|frac|dfrac|text|mathrm|times|textbf)/);
+    if (idx >= 0) {
+      s = cnlPreferReadableFormula(s.slice(0, idx).trim(), cnlDecodeLatex(s.slice(idx)));
+    } else {
+      s = cnlDecodeLatex(s);
+    }
+  }
+  return s.replace(/[ \t]+/g, ' ').replace(/\s+([,.;:])/g, '$1').trim();
+}
+
+function cnlPreparePasteRoot(root) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll('script,style,noscript').forEach(node => node.remove());
+  const mathSel = '.katex, .katex-display, .MathJax, .MathJax_Display, mjx-container, .mwe-math-element';
+  root.querySelectorAll(mathSel).forEach(el => {
+    const tex = el.querySelector('annotation[encoding="application/x-tex"]') || el.querySelector('annotation');
+    const readable = tex ? cnlDecodeLatex(tex.textContent) : cnlCleanPasteText(el.textContent);
+    el.replaceWith(document.createTextNode(readable ? ' ' + readable + ' ' : ''));
+  });
+  root.querySelectorAll('math').forEach(el => {
+    const tex = el.querySelector('annotation[encoding="application/x-tex"]');
+    const readable = tex ? cnlDecodeLatex(tex.textContent) : cnlCleanPasteText(el.textContent);
+    el.replaceWith(document.createTextNode(readable ? ' ' + readable + ' ' : ''));
+  });
+}
+
+function cnlCleanParsedNote(parsed) {
+  if (!parsed) return parsed;
+  parsed.blocks = (parsed.blocks || []).map(block => {
+    if (!block) return null;
+    if (block.type === 'table') {
+      const headers = (Array.isArray(block.headers) ? block.headers : [])
+        .map(cell => cnlCleanPasteText(cell));
+      const rows = (Array.isArray(block.rows) ? block.rows : [])
+        .map(row => (Array.isArray(row) ? row : []).map(cell => cnlCleanPasteText(cell)))
+        .filter(row => row.some(cell => cell));
+      if (!headers.length || !rows.length) return null;
+      return {
+        type: 'table',
+        level: 1,
+        text: cnlCleanPasteText(block.text || '') || 'Table',
+        headers: headers,
+        rows: rows
+      };
+    }
+    if (typeof block.text !== 'string') return block;
+    const text = cnlCleanPasteText(block.text);
+    if (!text) return null;
+    return Object.assign({}, block, { text: text });
+  }).filter(Boolean);
+  if (parsed.title) parsed.title = cnlCleanPasteText(parsed.title) || parsed.title;
+  return parsed;
+}
+
+function cnlInlineMarkdown(el) {
+  const clone = el.cloneNode(true);
+  clone.querySelectorAll('script,style').forEach(node => node.remove());
+  clone.querySelectorAll('b,strong').forEach(node => {
+    node.replaceWith(document.createTextNode('**' + (node.textContent || '') + '**'));
+  });
+  clone.querySelectorAll('i,em').forEach(node => {
+    const text = String(node.textContent || '');
+    if (text && !text.includes('*')) {
+      node.replaceWith(document.createTextNode('*' + text + '*'));
+    }
+  });
+  clone.querySelectorAll('[style]').forEach(node => {
+    const style = String(node.getAttribute('style') || '').toLowerCase();
+    const text = String(node.textContent || '');
+    if (!text || text.includes('**')) return;
+    if (/font-weight\s*:\s*(bold|[7-9]00)/.test(style)) {
+      node.replaceWith(document.createTextNode('**' + text + '**'));
+    }
+  });
+  return String(clone.textContent || '').replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ').trim();
+}
+
+function cnlHeadingLevelFromEl(el) {
+  const tag = String(el.tagName || '').toLowerCase();
+  if (/^h[1-6]$/.test(tag)) return Math.min(4, Number(tag.slice(1)));
+  const cls = String(el.className || '');
+  const mso = cls.match(/msoheading(\d)/i) || cls.match(/heading\s*([1-4])/i);
+  if (mso) return Math.min(4, Number(mso[1]));
+  const style = String(el.getAttribute('style') || '').toLowerCase();
+  const size = style.match(/font-size\s*:\s*(\d+(?:\.\d+)?)pt/);
+  if (size) {
+    const pt = Number(size[1]);
+    if (pt >= 18) return 1;
+    if (pt >= 15) return 2;
+    if (pt >= 13) return 3;
+  }
+  return 0;
+}
+
+function cnlIsVisuallyBold(el) {
+  const style = String(el.getAttribute('style') || '').toLowerCase();
+  if (/font-weight\s*:\s*(bold|[7-9]00)/.test(style)) return true;
+  const kids = Array.from(el.childNodes);
+  if (!kids.length) return false;
+  return kids.every(node => {
+    if (node.nodeType === 3) return !String(node.textContent || '').trim();
+    const name = String(node.nodeName || '').toLowerCase();
+    return name === 'b' || name === 'strong';
+  });
+}
+
+function cnlBlockFromEl(el) {
+  const text = cnlInlineMarkdown(el);
+  if (!text) return null;
+  const tag = String(el.tagName || '').toLowerCase();
+  if (tag === 'li') return { type: 'bullet', level: 1, text: text };
+  const heading = cnlHeadingLevelFromEl(el);
+  if (heading) return { type: 'heading', level: heading, text: text };
+  if (cnlIsVisuallyBold(el) && text.length < 90 && !/[.!?].+/.test(text)) {
+    if (/^[A-Z]\.\s/.test(text) || /^[0-9]+\.\s/.test(text)) {
+      return { type: 'boldside', level: 1, text: text };
+    }
+    return { type: 'heading', level: 2, text: text };
+  }
+  return { type: 'paragraph', level: 1, text: text };
+}
+
+function cnlTableBlockFromEl(table) {
+  if (!table || !table.rows || !table.rows.length) return null;
+  const rows = [];
+  Array.from(table.rows).forEach(tr => {
+    const cells = Array.from(tr.cells).map(td => cnlInlineMarkdown(td));
+    if (cells.some(cell => cell)) rows.push(cells);
+  });
+  if (!rows.length) return null;
+  const width = rows.reduce((max, row) => Math.max(max, row.length), 0);
+  if (width < 2 && rows.length < 2) return null;
+  const pad = row => {
+    const next = row.slice();
+    while (next.length < width) next.push('');
+    return next.slice(0, width);
+  };
+  const headers = pad(rows[0]);
+  const body = rows.slice(1).map(pad);
+  if (!body.length) return null;
+  const caption = table.querySelector('caption');
+  const title = caption ? cnlInlineMarkdown(caption) : '';
+  return { type: 'table', level: 1, text: title || 'Table', headers: headers, rows: body };
+}
+
+function cnlPipeRow(line) {
+  const raw = String(line || '').trim();
+  if (!/\|/.test(raw)) return null;
+  if (/^\s*\|?\s*:?-{3,}/.test(raw)) return { kind: 'rule' };
+  const cells = raw.replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => cell.trim());
+  if (cells.length < 2) return null;
+  return { kind: 'row', cells: cells };
+}
+
+function cnlTableFromPipeRows(collected) {
+  const rows = collected.filter(row => row.kind === 'row').map(row => row.cells);
+  if (rows.length < 2) return null;
+  const width = rows.reduce((max, row) => Math.max(max, row.length), 0);
+  const pad = row => {
+    const next = row.slice();
+    while (next.length < width) next.push('');
+    return next.slice(0, width);
+  };
+  return {
+    type: 'table',
+    level: 1,
+    text: 'Table',
+    headers: pad(rows[0]),
+    rows: rows.slice(1).map(pad)
+  };
+}
+
+function cnlWalkPasteBlocks(root, out) {
+  Array.from(root.children || []).forEach(child => {
+    const tag = String(child.tagName || '').toUpperCase();
+    if (tag === 'TABLE') {
+      const table = cnlTableBlockFromEl(child);
+      if (table) out.push(table);
+      return;
+    }
+    if (tag === 'UL' || tag === 'OL') {
+      cnlWalkPasteBlocks(child, out);
+      return;
+    }
+    if ((tag === 'DIV' || tag === 'SECTION' || tag === 'CENTER') &&
+        child.querySelector('p,h1,h2,h3,h4,h5,h6,li,div,table,ul,ol')) {
+      cnlWalkPasteBlocks(child, out);
+      return;
+    }
+    const block = cnlBlockFromEl(child);
+    if (block) out.push(block);
+  });
+}
+
+function cnlParsePlainNote(text, fallbackTitle) {
+  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+  const blocks = [];
+  let title = String(fallbackTitle || '').trim();
+  let pipes = [];
+  const flushPipes = () => {
+    const table = cnlTableFromPipeRows(pipes);
+    pipes = [];
+    if (table) blocks.push(table);
+  };
+  lines.forEach(raw => {
+    const piped = cnlPipeRow(raw);
+    if (piped) {
+      pipes.push(piped);
+      return;
+    }
+    if (pipes.length) flushPipes();
+    const line = raw.replace(/\t/g, ' ').trim();
+    if (!line) return;
+    const hashes = line.match(/^(#{1,4})\s+(.+)$/);
+    if (hashes) {
+      const level = hashes[1].length;
+      const body = hashes[2].trim();
+      if (!title) title = body;
+      blocks.push({ type: 'heading', level: level, text: body });
+      return;
+    }
+    if (/^[IVXLCDM]+\.\s+\S/.test(line) || (/^[A-Z][A-Z0-9 /,&-]{8,80}$/.test(line) && line.length < 70)) {
+      if (!title) title = line;
+      blocks.push({ type: 'heading', level: 2, text: line });
+      return;
+    }
+    if (/^[A-Z]\.\s+\S/.test(line) && line.length < 80) {
+      blocks.push({ type: 'boldside', level: 1, text: line });
+      return;
+    }
+    const bullet = line.replace(/^[-*•]\s+/, '');
+    blocks.push({ type: line !== bullet ? 'bullet' : 'paragraph', level: 1, text: bullet });
+  });
+  if (pipes.length) flushPipes();
+  if (!title) {
+    const first = blocks.find(b => b.text && b.type !== 'table');
+    title = first ? first.text.replace(/\*+/g, '').slice(0, 80) : 'Pasted note';
+  }
+  return { title: title, blocks: blocks };
+}
+
+function cnlParseHtmlNote(html, fallbackTitle) {
+  const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  const root = doc.body || doc.documentElement;
+  cnlPreparePasteRoot(root);
+  const blocks = [];
+  cnlWalkPasteBlocks(root, blocks);
+  const promoted = cnlPromotePipeTables(blocks);
+  if (!promoted.length) return cnlParsePlainNote(root ? root.textContent : '', fallbackTitle);
+  let title = String(fallbackTitle || '').trim();
+  if (!title && promoted[0] && promoted[0].type === 'heading') {
+    title = promoted[0].text.replace(/\*+/g, '').trim();
+    promoted.shift();
+  }
+  if (!title) title = 'Pasted note';
+  return { title: title, blocks: promoted };
+}
+
+function cnlPromotePipeTables(blocks) {
+  const out = [];
+  let pipes = [];
+  const flush = () => {
+    const table = cnlTableFromPipeRows(pipes);
+    pipes = [];
+    if (table) out.push(table);
+  };
+  (blocks || []).forEach(block => {
+    if (block && block.type === 'paragraph') {
+      const piped = cnlPipeRow(block.text);
+      if (piped) {
+        pipes.push(piped);
+        return;
+      }
+    }
+    if (pipes.length) flush();
+    out.push(block);
+  });
+  if (pipes.length) flush();
+  return out;
+}
+
+function cnlParseClipboardNote(html, text, fallbackTitle) {
+  const parsed = (html && /<[a-z][\s\S]*>/i.test(html))
+    ? cnlParseHtmlNote(html, fallbackTitle)
+    : cnlParsePlainNote(text || '', fallbackTitle);
+  return cnlCleanParsedNote(parsed);
+}
+
+function cnlCloseNewNoteDialog() {
+  cnl$('#cnlNewNoteBackdrop')?.remove();
+}
+
+function cnlNewNoteDialog() {
+  cnlCloseNewNoteDialog();
+  const backdrop = document.createElement('div');
+  backdrop.id = 'cnlNewNoteBackdrop';
+  backdrop.className = 'folder-modal-backdrop show';
+  backdrop.addEventListener('click', e => {
+    if (e.target === backdrop) cnlCloseNewNoteDialog();
+  });
+
+  const modal = document.createElement('div');
+  modal.className = 'folder-modal cnl-new-note-modal';
+
+  const heading = document.createElement('h2');
+  heading.textContent = 'New note in My Notes';
+
+  const hint = document.createElement('p');
+  hint.textContent = 'Upload a Word file, or paste text. Headings and bold from Word or a browser are kept.';
+
+  const nameLabel = document.createElement('label');
+  nameLabel.className = 'cnl-ai-note-label';
+  nameLabel.textContent = 'Note name';
+  const name = document.createElement('input');
+  name.className = 'cnl-ai-note-input';
+  name.type = 'text';
+  name.placeholder = 'e.g. Sarcoidosis';
+
+  const pasteBox = document.createElement('textarea');
+  pasteBox.className = 'cnl-new-note-paste';
+  pasteBox.hidden = true;
+  pasteBox.placeholder = 'Paste the note here (Ctrl+V). Headings and bold are detected from Word, a browser, or Markdown.';
+  let lastHtml = '';
+  pasteBox.addEventListener('paste', e => {
+    const html = e.clipboardData?.getData('text/html') || '';
+    if (html) lastHtml = html;
+  });
+
+  const actions = document.createElement('div');
+  actions.className = 'cnl-new-note-actions';
+
+  const uploadBtn = document.createElement('button');
+  uploadBtn.type = 'button';
+  uploadBtn.className = 'top-upload master-folder-button';
+  uploadBtn.textContent = 'Upload document';
+  uploadBtn.addEventListener('click', () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      if (file) cnlCreateMyNoteFromFile(file, name.value);
+    });
+    input.click();
+  });
+
+  const pasteBtn = document.createElement('button');
+  pasteBtn.type = 'button';
+  pasteBtn.className = 'top-upload master-folder-button';
+  pasteBtn.textContent = 'Paste from clipboard';
+  pasteBtn.addEventListener('click', async () => {
+    pasteBox.hidden = false;
+    pasteBox.focus();
+    try {
+      if (navigator.clipboard && navigator.clipboard.read) {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          if (item.types.includes('text/html')) {
+            lastHtml = await (await item.getType('text/html')).text();
+            break;
+          }
+        }
+      }
+      if (!pasteBox.value && navigator.clipboard && navigator.clipboard.readText) {
+        const text = await navigator.clipboard.readText();
+        if (text) pasteBox.value = text;
+      }
+    } catch (_) {}
+    makeBtn.hidden = false;
+  });
+
+  const makeBtn = document.createElement('button');
+  makeBtn.type = 'button';
+  makeBtn.className = 'folder-btn';
+  makeBtn.hidden = true;
+  makeBtn.textContent = 'Create from paste';
+  makeBtn.addEventListener('click', () => {
+    cnlCreateMyNoteFromPaste(lastHtml, pasteBox.value, name.value);
+  });
+
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'folder-btn';
+  cancel.textContent = 'Cancel';
+  cancel.addEventListener('click', cnlCloseNewNoteDialog);
+
+  const row = document.createElement('div');
+  row.className = 'folder-modal-actions';
+  row.append(makeBtn, cancel);
+
+  actions.append(uploadBtn, pasteBtn);
+  modal.append(heading, hint, nameLabel, name, actions, pasteBox, row);
+  backdrop.appendChild(modal);
+  document.body.appendChild(backdrop);
+  setTimeout(() => name.focus(), 0);
+}
+
+async function cnlCreateMyNoteFromFile(file, wantedName) {
+  try {
+    const title = String(wantedName || '').trim()
+      || String(file.name || '').replace(/\.docx$/i, '')
+      || 'Uploaded note';
+    await cnlSaveMyNoteDocx(file, title);
+  } catch (err) {
+    cnlFail(err);
+  }
+}
+
+async function cnlCreateMyNoteFromPaste(html, text, wantedName) {
+  const parsed = cnlParseClipboardNote(html, text, wantedName);
+  if (!parsed.blocks.length) {
+    cnlToast('Paste a note first.');
+    return;
+  }
+  if (typeof window.cnlBuildMainNoteDocx !== 'function') {
+    cnlToast('Could not build a Word file from that paste.');
+    return;
+  }
+  try {
+    const fileName = (window.cnlSafeDocxName || (t => String(t || 'Note') + '.docx'))(parsed.title);
+    const file = await window.cnlBuildMainNoteDocx({
+      title: parsed.title,
+      part: '1/1',
+      blocks: parsed.blocks
+    }, fileName);
+    await cnlSaveMyNoteDocx(file, parsed.title);
+  } catch (err) {
+    cnlFail(err);
+  }
+}
+
+async function cnlSaveMyNoteDocx(file, title) {
+  const blob = file instanceof Blob ? file : new Blob([file]);
+  const base64 = await cnlBlobToBase64(blob);
+  const name = (String(title || '').trim() || 'Note') + (/\.docx$/i.test(String(file.name || '')) ? '' : '.docx');
+  const res = await cnlPostJson('/api/ai-note', {
+    op: 'save',
+    folder: CNL_MY_SUBJECT,
+    name: file.name || name,
+    base64: base64
+  });
+  const fileName = res.name || name;
+  const displayName = fileName.replace(/\.docx$/i, '');
+  const rel = CNL_MY_SUBJECT + '/' + fileName;
+  const pendingKey = 'server:' + rel;
+  if (typeof pendingDocuments !== 'undefined' &&
+      !pendingDocuments.some(d => d.pendingKey === pendingKey || d.fileName === fileName)) {
+    pendingDocuments.push({
+      pendingKey: pendingKey,
+      id: pendingKey,
+      folderName: CNL_MY_SUBJECT,
+      displayName: displayName,
+      fileName: fileName,
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      blob: blob,
+      headings: [],
+      serverPath: '/files/' + encodeURI(rel),
+      serverRelativePath: rel.replace(/\\/g, '/'),
+      serverFresh: true
+    });
+  }
+  try { saveFolderName(CNL_MY_SUBJECT); } catch (_) {}
+  cnlCloseNewNoteDialog();
+  cnlToast('Saved to My Notes');
+  currentSubject = CNL_MY_SUBJECT;
+  if (typeof openSubjectScreen === 'function') openSubjectScreen(CNL_MY_SUBJECT);
+  else if (typeof setAppView === 'function') {
+    setAppView('home');
+    try { cnlSetHomeMode(CNL_HOME_DEEP); } catch (_) {}
+  }
+}
+
+function cnlEnsureNewNoteButton(host, id) {
+  if (!host) return null;
+  let btn = cnl$('#' + id);
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = id;
+    btn.type = 'button';
+    btn.className = 'top-upload master-folder-button cnl-new-note-btn';
+    btn.textContent = 'New note';
+    btn.addEventListener('click', cnlNewNoteDialog);
+    host.appendChild(btn);
+  }
+  return btn;
+}
+
+function cnlPaintNewNoteButtons() {
+  const home = cnl$('#homeScreen');
+  const deep = !!(home && home.dataset.cnlHome === CNL_HOME_DEEP
+    && document.body.classList.contains('view-home'));
+  let deepHost = cnl$('#cnlDeepNewNoteHost');
+  if (deep) {
+    if (!deepHost && home) {
+      deepHost = document.createElement('div');
+      deepHost.id = 'cnlDeepNewNoteHost';
+      deepHost.className = 'cnl-deep-new-note';
+      const grid = cnl$('#subjectGrid');
+      if (grid) home.insertBefore(deepHost, grid);
+      else home.appendChild(deepHost);
+    }
+    cnlEnsureNewNoteButton(deepHost, 'cnlDeepNewNoteBtn');
+    if (deepHost) deepHost.hidden = false;
+  } else if (deepHost) {
+    deepHost.hidden = true;
+  }
+
+  const subject = (typeof currentSubject !== 'undefined') ? currentSubject : '';
+  const inMine = document.body.classList.contains('view-subject') && cnlIsMyNotes(subject);
+  const heading = cnl$('#subjectScreen .screen-heading > div');
+  let mine = cnl$('#cnlSubjectNewNoteBtn');
+  if (inMine && heading) {
+    mine = cnlEnsureNewNoteButton(heading, 'cnlSubjectNewNoteBtn');
+    if (mine) mine.hidden = false;
+  } else if (mine) {
+    mine.hidden = true;
+  }
+}
+
+function cnlWatchSubjectScreen() {
+  if (typeof openSubjectScreen !== 'function' || openSubjectScreen.cnlWrapsNewNote) return;
+  const original = openSubjectScreen;
+  const wrapped = function () {
+    const result = original.apply(this, arguments);
+    try { cnlPaintNewNoteButtons(); } catch (_) {}
+    return result;
+  };
+  wrapped.cnlWrapsNewNote = true;
+  openSubjectScreen = wrapped;
 }
 
 /* ---------- empty entries ---------- */
@@ -1413,34 +2636,176 @@ function cnlWatchViewClasses() {
   const observer = new MutationObserver(() => {
     cnlApplyPrefs();
     cnlPaintHomeBreadcrumb();
-    // Drop what the apply just wrote. This callback watches the attribute it
-    // re-applies, so a write that is not a no-op comes straight back as a fresh
-    // record - and a mutation callback runs in the microtask checkpoint, so a
-    // self-fed loop starves the parser and the page never finishes loading at all.
-    // Left to the writes being idempotent, the whole cnlApplyPrefs chain has to hold
-    // that invariant; holding it here costs one call.
+    cnlPaintReaderTitle();
+    try { cnlPaintNewNoteButtons(); } catch (_) {}
+    cnlNoteZoomApply();
     observer.takeRecords();
   });
   observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }
 
-/* The outline toggle moves out of the left navigation cluster and into the reader
-   toolbar, leaving Back and Home alone on the left.
+/* Folder over document name in the notes viewer, two smaller lines. setAppView
+   still writes "folder / name" into #breadcrumb; this replaces that with spans
+   the stylesheet can size independently. */
+function cnlPaintReaderTitle() {
+  const crumb = cnl$('#breadcrumb');
+  if (!crumb) return;
+  if (!document.body.classList.contains('view-reader')) {
+    crumb.classList.remove('cnl-reader-title');
+    return;
+  }
+  let doc = null;
+  try {
+    doc = (typeof getCurrentReaderDocument === 'function') ? getCurrentReaderDocument() : null;
+  } catch (_) { doc = null; }
+  let label = {};
+  try {
+    label = (typeof readerDocLabel !== 'undefined' && readerDocLabel) ? readerDocLabel : {};
+  } catch (_) { label = {}; }
+  const rawName = label.name || (doc && doc.displayName) || '';
+  let stripped = '';
+  try {
+    stripped = (typeof stripDocxExtension === 'function')
+      ? stripDocxExtension((doc && doc.fileName) || '')
+      : ((doc && doc.fileName) || '');
+  } catch (_) { stripped = ''; }
+  const name = rawName || stripped || 'Reader';
+  let folder = label.folder || (doc && doc.folderName) || '';
+  if (!folder) {
+    try {
+      folder = (typeof currentSubject !== 'undefined' && currentSubject) ? currentSubject : '';
+    } catch (_) { folder = ''; }
+  }
+  crumb.classList.add('cnl-reader-title');
+  crumb.replaceChildren();
+  if (folder) {
+    const folderEl = document.createElement('span');
+    folderEl.className = 'cnl-reader-title-folder';
+    folderEl.textContent = folder;
+    crumb.appendChild(folderEl);
+  }
+  const fileEl = document.createElement('span');
+  fileEl.className = 'cnl-reader-title-file';
+  fileEl.textContent = name;
+  crumb.appendChild(fileEl);
+}
 
-   A move rather than a rebuild: the app binds this button's click handler to the
-   node itself at startup and afterwards only ever looks it up by id, so appendChild
-   carries the handler across while a clone would leave a button that does nothing.
-   The per-view rules that show and hide it are keyed on its id too, so it still
-   hides itself outside the reader with no help from here. */
+function cnlWatchAppView() {
+  if (typeof setAppView !== 'function' || setAppView.cnlWrapsView) return;
+  const original = setAppView;
+  const wrapped = function (view) {
+    const result = original.apply(this, arguments);
+    if (view === 'reader' || view === 'subject') {
+      document.body.removeAttribute('data-cnl-tab');
+      try { cnlDrawerOpen(false); } catch (_) {}
+    }
+    // The page opens the contents list with the note on desktop. Outline is
+    // its own button now, so a note starts with that list closed.
+    if (view === 'reader') {
+      document.body.classList.remove('reader-sidebar-open');
+      document.body.classList.add('reader-sidebar-hidden');
+      try { cnlInstallOutlineButton(); } catch (_) {}
+      try { cnlInstallInkEditPills(); } catch (_) {}
+      try { cnlInstallTypeMenu(); } catch (_) {}
+    }
+    try { cnlPaintReaderTitle(); } catch (_) {}
+    try { cnlPaintHomeBack(); } catch (_) {}
+    try { cnlWatchGoHome(); } catch (_) {}
+    return result;
+  };
+  wrapped.cnlWrapsView = true;
+  setAppView = wrapped;
+}
+
+function cnlWatchSidebarToggleLabel() {
+  if (typeof updateReaderSidebarToggle !== 'function' || updateReaderSidebarToggle.cnlDrawerLabel) return;
+  const original = updateReaderSidebarToggle;
+  const wrapped = function () {
+    original.apply(this, arguments);
+    const btn = cnl$('#readerSidebarToggle');
+    if (!btn) return;
+    btn.title = 'Open menu';
+    btn.setAttribute('aria-label', 'Open menu');
+    btn.removeAttribute('aria-expanded');
+  };
+  wrapped.cnlDrawerLabel = true;
+  updateReaderSidebarToggle = wrapped;
+}
+
+/* Left hamburger opens the app drawer. Outline is a separate fixed button on
+   the far right: putting it in .reader-header-actions hid it past Snapshot /
+   Pen / Canvas, and a capture listener on the original ☰ still ran after the
+   page's own click (target-phase order), so ☰ kept toggling the contents. */
+let cnlOutlineToggleAt = 0;
+function cnlToggleReaderOutline(event) {
+  if (event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+  const now = Date.now();
+  if (now - cnlOutlineToggleAt < 250) return;
+  cnlOutlineToggleAt = now;
+  if (innerWidth <= 900) {
+    document.body.classList.toggle('reader-sidebar-open');
+  } else {
+    document.body.classList.toggle('reader-sidebar-hidden');
+  }
+  if (typeof updateReaderSidebarToggle === 'function') updateReaderSidebarToggle();
+}
+window.cnlToggleReaderOutline = cnlToggleReaderOutline;
+
 function cnlMoveSidebarToggle() {
   const toggle = cnl$('#readerSidebarToggle');
-  const bar = cnl$('.reader-header-actions');
-  if (!toggle || !bar || toggle.parentElement === bar) return;
-  // Last in the strip, at the extreme right of the bar. The More button is already
-  // in place by now - cnlInit installs it first - so this lands to its right and
-  // leaves it as the outline's nearest neighbour. The app's own tool buttons keep
-  // the relative order its stylesheet was written against.
-  bar.appendChild(toggle);
+  const nav = cnl$('#topLeftNav');
+  if (!toggle || !nav) return;
+  const source = toggle.dataset.cnlDrawerBound === '1' ? toggle : toggle.cloneNode(true);
+  source.dataset.cnlDrawerBound = '1';
+  source.title = 'Open menu';
+  source.setAttribute('aria-label', 'Open menu');
+  source.removeAttribute('aria-expanded');
+  if (source !== toggle) toggle.replaceWith(source);
+  if (source.parentElement !== nav) nav.insertBefore(source, nav.firstChild);
+  if (source.dataset.cnlDrawerClick === '1') return;
+  source.dataset.cnlDrawerClick = '1';
+  source.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (document.body.classList.contains('view-reader')) cnlDrawerOpen(true);
+  });
+}
+
+function cnlInstallOutlineButton() {
+  let pill = cnl$('#cnlOutlinePill');
+  if (!pill) {
+    pill = document.createElement('div');
+    pill.id = 'cnlOutlinePill';
+  }
+  let btn = cnl$('#cnlOutlineBtn');
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = 'cnlOutlineBtn';
+    btn.type = 'button';
+  }
+  cnlMarkPillIcon(btn, CNL_OUTLINE_ICON, 'Outline', 'Show or hide the outline');
+  if (btn.parentElement !== pill) pill.appendChild(btn);
+  if (document.body && pill.parentElement !== document.body) {
+    document.body.appendChild(pill);
+  }
+  if (btn.dataset.cnlOutlineBound === '1') return;
+  btn.dataset.cnlOutlineBound = '1';
+  btn.addEventListener('click', cnlToggleOutline);
+}
+
+function cnlToggleOutline(event) {
+  if (cnlPdfState && cnlPdfState.doc) {
+    if (event) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+    cnlPdfToggleOutline();
+    return;
+  }
+  cnlToggleReaderOutline(event);
 }
 
 /* ---------- Table header rows, for the Relaxed table rules ---------- */
@@ -1477,15 +2842,16 @@ function cnlMarkTablesHeaderOn(root) {
    change without the note being rendered again. */
 const CNL_TIGHT_PAIRS = [
   { after: ['h1', 'h2'],  then: ['boldside1', 'boldside2', 'boldside3'], cls: 'cnl-tight-after-heading' },
-  { after: ['boldside1'], then: ['boldside2', 'boldside3'],              cls: 'cnl-tight-after-bs1' },
+  { after: ['boldside1'], then: ['boldside2', 'boldside3'],              cls: 'cnl-tight-after-bs1b' },
   { after: ['boldside2'], then: ['boldside3'],                           cls: 'cnl-tight-after-bs2' },
 
   /* Two blocks of the same level. The class each earns is set by the level's
      padding-bottom in the Relaxed spec, which is what the matching rule subtracts
      from the 12px gap - so levels that share a padding-bottom share a class:
-     h1-h3 all sit on 0.75em, and h4 shares boldside1's 0.55em. */
+     h1-h3 all sit on 0.75em. H4 and BoldSide 1 no longer share a bottom pad. */
   { same: ['h1', 'h2', 'h3'],   cls: 'cnl-tight-after-heading' },
-  { same: ['h4', 'boldside1'],  cls: 'cnl-tight-after-bs1' },
+  { same: ['h4'],               cls: 'cnl-tight-after-bs1' },
+  { same: ['boldside1'],        cls: 'cnl-tight-after-bs1b' },
   { same: ['boldside2'],        cls: 'cnl-tight-after-bs2' },
   { same: ['boldside3'],        cls: 'cnl-tight-after-bs3' }
 ];
@@ -2283,7 +3649,11 @@ let cnlTypeSpecKey = null;
 // The outline's own open class is deliberately absent: it moves nothing about type,
 // and including it would re-walk a thousand-block note every time the sidebar is
 // toggled.
-const CNL_TYPE_SPEC_CLASSES = ['cnl-reading-view', 'cnl-font-inter', 'cnl-font-averia'];
+// Font face is deliberately absent: swapping Inter for Averia does not change
+// any computed point size, and treating it as a spec change was what made the
+// note unwind every run to Word's authored size and then rewrite the scale, so
+// the text jumped twice and wrapped again each time the face moved.
+const CNL_TYPE_SPEC_CLASSES = ['cnl-reading-view'];
 
 function cnlTypeSpec() {
   const body = document.body;
@@ -2361,23 +3731,26 @@ function cnlApplyReaderType(root) {
   const spec = cnlTypeSpec();
   const text = cnlTypeFactor(cnlPrefs.textScale);
   const line = cnlTypeFactor(cnlPrefs.lineScale);
+  const idle = spec + '|' + text + '|' + line;
 
-  if (root) {
-    cnlTypeIdle = null;
-  } else {
-    const idle = spec + '|' + text + '|' + line;
-    if (cnlTypeIdle === idle) return;
-    cnlTypeIdle = idle;
-  }
+  // A render must still walk: the nodes are new. A later prefs apply with the
+  // same spec and the same scales must not. Clearing idle on render was what
+  // made the body-class observer immediately unwind the note and write it
+  // again, so the text wrapped twice every time a note opened or the font
+  // moved.
+  if (!root && cnlTypeIdle === idle) return;
+  cnlTypeIdle = idle;
 
   const nodes = [target].concat(cnl$$('*', target));
 
-  // Two things move the spec out from under a cached base without re-rendering the
-  // note: changing the face, and the body gaining cnl-reading-view after the app has
-  // already rendered and measured it. Either way this pass has written a px size
-  // inline at !important, which outranks the stylesheet the base was read from, so
-  // measuring again without unwinding would fold the old scale - or the old spec -
-  // into the new one. The authored values go back first and the cache is dropped.
+  // Two things used to move the spec out from under a cached base without
+  // re-rendering the note: changing the face, and the body gaining
+  // cnl-reading-view after the app had already measured. The face is no longer
+  // part of the spec, so it cannot unwind the note. Reading-view still can, and
+  // an inline px size written at !important outranks the stylesheet the base
+  // was read from, so measuring again without unwinding would fold the old
+  // spec into the new one. The authored values go back first and the cache is
+  // dropped.
   if (cnlTypeSpecKey !== spec) {
     cnlTypeSpecKey = spec;
     cnlTypeUnwind(nodes);
@@ -2390,6 +3763,16 @@ function cnlApplyReaderType(root) {
     if (el.closest(CNL_TYPE_SKIP)) return;
     cnlTypeWrite(el, cnlTypeMeasure(el), text, line);
   });
+
+  /* The section bands go on the end of this pass rather than after it.
+
+     They are measured in the heading's own type, so they have to follow the write
+     above. They are also written inline, and the unwind at the top of this pass
+     puts Word's authored style attribute back over the whole note - so a band
+     written before any later run of this pass is simply gone, which is what had
+     the heads coming out in Word's colour with no rule under them. Being the last
+     thing it does makes the band as durable as the type it is sized from. */
+  try { cnlStyleSections(cnl$('#paper')); } catch (_) {}
 }
 
 // Every picker stops propagation on its own button, so the document-level handler
@@ -2398,7 +3781,7 @@ function cnlApplyReaderType(root) {
 // without touching the app's own aria-expanded buttons.
 function cnlCloseOtherMenus(menu, btn) {
   cnl$$('.cnl-save-menu').forEach(other => { if (other !== menu) other.hidden = true; });
-  cnl$$('#cnlMoreBtn,#cnlTypeBtn').forEach(other => {
+  cnl$$('#cnlMoreBtn,#cnlTypeBtn,#cnlPosterTypeBtn').forEach(other => {
     if (other !== btn) other.setAttribute('aria-expanded', 'false');
   });
 }
@@ -2421,6 +3804,38 @@ function cnlCloseOtherMenus(menu, btn) {
    the backdrop put it in that stacking context instead - the backdrop's own
    overflow:hidden does not clip it, because an ancestor only clips a fixed descendant
    when it is also that descendant's containing block. */
+/* Where a picker button sits if it is not simply appended to its host. The
+   snapshot Aa goes in front of Pen, and Pen lives inside a wrap, so the wrap is
+   the neighbour rather than the button inside it. */
+function cnlPickMenuBefore(cfg, host) {
+  if (!cfg.before) return null;
+  const el = cnl$(cfg.before);
+  if (!el) return null;
+  const wrap = el.closest && el.closest('.cnl-pen-wrap');
+  const node = (wrap && wrap.parentNode === host) ? wrap : el;
+  return node.parentNode === host ? node : null;
+}
+
+function cnlTypeMenuGroups() {
+  return [
+    { kind: 'font', label: 'Font', values: CNL_VIEW_FONT_ORDER, labels: CNL_VIEW_FONTS,
+      read: () => cnlPrefs.font,
+      write: value => { cnlPrefs.font = value; } },
+    cnlScaleGroup('Text size', 'textScale'),
+    cnlScaleGroup('Line spacing', 'lineScale'),
+    cnlScaleGroup('Paragraph spacing', 'paraScale')
+  ];
+}
+
+function cnlTypeMenuDescribe() {
+  return CNL_VIEW_FONTS[cnlPrefs.font] + ' \u00b7 text ' + cnlPrefs.textScale
+    + '%, lines ' + cnlPrefs.lineScale + '%, paragraphs ' + cnlPrefs.paraScale + '%';
+}
+
+function cnlTypeMenuChanged() {
+  cnlApplyPrefs();
+}
+
 function cnlInstallPickMenu(cfg) {
   const host = cnl$(cfg.host);
   if (!host || cnl$('#' + cfg.btnId)) return;
@@ -2432,7 +3847,10 @@ function cnlInstallPickMenu(cfg) {
   btn.textContent = 'Aa';
   btn.setAttribute('aria-haspopup', 'true');
   btn.setAttribute('aria-expanded', 'false');
-  host.append(btn);
+  const before = cnlPickMenuBefore(cfg, host);
+  if (cfg.prepend && host.firstChild) host.insertBefore(btn, host.firstChild);
+  else if (before) host.insertBefore(btn, before);
+  else host.append(btn);
 
   const menu = document.createElement('div');
   menu.id = cfg.menuId;
@@ -2524,18 +3942,26 @@ function cnlInstallPickMenu(cfg) {
     btn.setAttribute('aria-expanded', String(willOpen));
     if (willOpen) {
       // A fixed overlay positioned from the button's own rect, so opening the menu
-      // never reflows the bar it hangs from.
+      // never reflows the bar it hangs from. When the button sits in a bottom
+      // corner there is no room underneath, so it hangs above instead.
       const r = btn.getBoundingClientRect();
-      menu.style.top = (r.bottom + 6) + 'px';
-      // Parked at the left edge to be measured: a fixed box shrink-wraps to the
-      // space available from wherever it last sat, so reading its width at a stale
-      // position near the right edge would measure the clamp instead of the menu.
+      menu.style.maxHeight = '';
       menu.style.left = '8px';
       const width = menu.offsetWidth || 220;
-      // Centred under the button and kept wholly on screen when there is no room
-      // either side of it for that.
       menu.style.left = Math.max(8, Math.min(
         r.left + r.width / 2 - width / 2, window.innerWidth - width - 8)) + 'px';
+      const height = menu.offsetHeight || 280;
+      const gap = 6;
+      const roomBelow = window.innerHeight - r.bottom - gap - 8;
+      const roomAbove = r.top - gap - 8;
+      if (roomBelow < height && roomAbove > roomBelow) {
+        const fit = Math.min(height, Math.max(160, roomAbove));
+        menu.style.maxHeight = fit + 'px';
+        menu.style.top = Math.max(8, r.top - gap - fit) + 'px';
+      } else {
+        menu.style.top = (r.bottom + gap) + 'px';
+        menu.style.maxHeight = Math.max(160, roomBelow) + 'px';
+      }
     }
   });
 
@@ -2578,38 +4004,38 @@ function cnlInstallPickMenu(cfg) {
    the top. Compact went first, then the three scales went with the poster's, and now
    the reader's three are back - as a pair of steps around the value rather than the
    long ladders they were, so the menu is a face and three rows instead of thirty-one
-   rows. The poster's three stay baked: its own "Aa" did not come back with them. */
+   rows. The snapshot toolbar has the same four groups, hanging inside the backdrop
+   so the menu is not sat behind it. */
 function cnlInstallTypeMenu() {
+  const host = cnl$('.reader-header-actions');
+  const btn = cnl$('#cnlTypeBtn');
+  if (host && btn && btn.parentElement !== host) host.insertBefore(btn, host.firstChild);
   cnlInstallPickMenu({
-    // On the header itself rather than in either toolbar cluster: html_transform.py
-    // centres it in the bar absolutely, so it has to be out of both flows.
-    host: '.app-header',
+    host: '.reader-header-actions',
     menuHost: 'body',
+    prepend: true,
     btnId: 'cnlTypeBtn',
     menuId: 'cnlTypeMenu',
-    btnClass: 'icon-btn',
+    btnClass: 'icon-btn reader-only',
     ariaLabel: 'Reading settings: ',
-    describe: () => CNL_VIEW_FONTS[cnlPrefs.font] + ' \u00b7 text ' + cnlPrefs.textScale
-      + '%, lines ' + cnlPrefs.lineScale + '%, paragraphs ' + cnlPrefs.paraScale + '%',
-    groups: [
-      { kind: 'font', label: 'Font', values: CNL_VIEW_FONT_ORDER, labels: CNL_VIEW_FONTS,
-        read: () => cnlPrefs.font,
-        write: value => { cnlPrefs.font = value; } },
-      cnlScaleGroup('Text size', 'textScale'),
-      cnlScaleGroup('Line spacing', 'lineScale'),
-      cnlScaleGroup('Paragraph spacing', 'paraScale')
-    ],
-    onChange: () => {
-      // The whole apply, not just the part this group owns. A change of face swaps the
-      // stylesheet the type pass multiplies into, so the scales have to be re-read
-      // against the new base even when only the face moved; cnlApplyPrefs repaints the
-      // ticks and the three step rows on its way out.
-      cnlApplyPrefs();
-      // Nothing here re-renders the open note, so the palette has to be recomputed
-      // on the elements already on the page: the app wrote it as inline !important,
-      // which no stylesheet can override.
-      cnlApplyTablePalette();
-    }
+    describe: cnlTypeMenuDescribe,
+    groups: cnlTypeMenuGroups(),
+    onChange: cnlTypeMenuChanged
+  });
+}
+
+function cnlInstallPosterTypeMenu() {
+  cnlInstallPickMenu({
+    host: '.ai-poster-toolbar-inner',
+    menuHost: '#aiPosterBackdrop',
+    before: '#cnlPosterPenBtn',
+    btnId: 'cnlPosterTypeBtn',
+    menuId: 'cnlPosterTypeMenu',
+    btnClass: 'ai-poster-tool-btn',
+    ariaLabel: 'Snapshot settings: ',
+    describe: cnlTypeMenuDescribe,
+    groups: cnlTypeMenuGroups(),
+    onChange: cnlTypeMenuChanged
   });
 }
 
@@ -2636,18 +4062,39 @@ function cnlWatchRender() {
     const result = await original.apply(this, arguments);
     const root = result && result.root;
     try { cnlMarkTablesHeaderOn(root); } catch (_) {}
+    // Before the layout pass, which measures blocks: the section wrappers change
+    // what is a sibling of what, so they have to be in place first.
+    try { cnlSectionPaper(cnl$('#paper')); } catch (_) {}
     try { await cnlLayoutPass(root); } catch (_) {}
     try { cnlMarkTightPairs(root); } catch (_) {}
     try { cnlApplyTablePalette(); } catch (_) {}
     try { cnlInstallLayoutGrips(root); } catch (_) {}
+    // View classes before the type walk, so a note is never measured under the
+    // app's pre-reader styles and then rewritten once cnl-reading-view lands.
+    try { cnlApplyViewClasses(); } catch (_) {}
+    try { cnlApplyParaScale(); } catch (_) {}
     try { cnlApplyReaderType(root); } catch (_) {}
     // Last, and after the type pass: the canvases are sized to the laid-out page,
     // so they have to be measured once nothing else is going to move it.
     try { cnlInkOnRender(); } catch (_) {}
+    try { cnlPaintReaderTitle(); } catch (_) {}
+    try { window.cnlRecordOpenedNote?.(); } catch (_) {}
     return result;
   };
   wrapped.cnlWrapsRender = true;
   renderDocumentBlob = wrapped;
+}
+
+function cnlWatchH1SectionView() {
+  if (typeof applyH1SectionView !== 'function' || applyH1SectionView.cnlFullNote) return;
+  const original = applyH1SectionView;
+  const wrapped = function () {
+    const result = original.apply(this, arguments);
+    try { showFullDocumentView(); } catch (_) {}
+    return result;
+  };
+  wrapped.cnlFullNote = true;
+  applyH1SectionView = wrapped;
 }
 
 let cnlTagQueued = false;
@@ -2704,6 +4151,7 @@ const CNL_HOME_LANDING = 'landing';
 const CNL_HOME_DEEP = 'deep';
 const CNL_HOME_RAPID = 'rapid';
 const CNL_HOME_PDF = 'pdf';
+const CNL_HOME_NOTEBOOK = 'notebook';
 const CNL_HOME_PERFORMANCE = 'performance';
 
 // What the header says while each home state is showing. setAppView writes
@@ -2711,14 +4159,17 @@ const CNL_HOME_PERFORMANCE = 'performance';
 // about the four states this layer added, so Deep Dive would otherwise be
 // labelled with the name of the whole library.
 const CNL_HOME_BREADCRUMB = {
-  landing: 'Library',
+  landing: '',
   deep: 'Deep Dive',
   rapid: 'Snapshots',
   pdf: 'PDFs',
+  notebook: 'Notebooks',
   performance: 'Performance'
 };
 
 let cnlHomePosters = { today: { read: 0, reviewed: 0 }, subjects: [] };
+let cnlRapidLoading = false;
+let cnlSnapFollowUp = false;
 let cnlHomeFetchedAt = 0;
 let cnlRapidSubject = null;
 let cnlRapidDoc = null;
@@ -2735,20 +4186,114 @@ function cnlPaintHomeBreadcrumb() {
   const home = cnl$('#homeScreen');
   if (!crumb || !home) return;
   const label = CNL_HOME_BREADCRUMB[home.dataset.cnlHome];
-  if (label) crumb.textContent = label;
+  if (label != null) crumb.textContent = label;
+}
+
+function cnlHomeCategoryOpen() {
+  const home = cnl$('#homeScreen');
+  return !!(document.body.classList.contains('view-home')
+    && home && home.dataset.cnlHome && home.dataset.cnlHome !== CNL_HOME_LANDING);
+}
+
+function cnlPaintHomeBack() {
+  const back = cnl$('#headerBackBtn');
+  const homeBtn = cnl$('#headerHomeBtn');
+  const inCategory = cnlHomeCategoryOpen();
+  if (back && inCategory) {
+    back.hidden = false;
+    back.disabled = false;
+    back.style.opacity = '1';
+  }
+  if (!homeBtn) return;
+  if (inCategory) {
+    homeBtn.hidden = false;
+    homeBtn.disabled = false;
+  } else if (document.body.classList.contains('view-home')) {
+    homeBtn.hidden = true;
+  }
+}
+
+function cnlHomeCategoryBack() {
+  const home = cnl$('#homeScreen');
+  const mode = home && home.dataset.cnlHome;
+  if (mode === CNL_HOME_PDF) { cnlPdfBack(); return; }
+  if (mode === CNL_HOME_NOTEBOOK) { cnlNbBack(); return; }
+  if (mode === CNL_HOME_RAPID) { cnlRapidBack(); return; }
+  cnlSetHomeMode(CNL_HOME_LANDING);
+}
+
+function cnlWatchHomeBack() {
+  const back = cnl$('#headerBackBtn');
+  if (!back || back.dataset.cnlHomeBack === '1') return;
+  back.dataset.cnlHomeBack = '1';
+  back.addEventListener('click', event => {
+    if (!cnlHomeCategoryOpen()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    cnlHomeCategoryBack();
+  }, true);
+}
+
+function cnlHeaderGoHome() {
+  try {
+    document.body.classList.remove('reader-sidebar-open', 'cnl-pdf-outline-open');
+    document.body.classList.add('reader-sidebar-hidden');
+  } catch (_) {}
+  try { currentSubject = null; } catch (_) {}
+  try { currentReaderDocKey = null; } catch (_) {}
+  try { appView = 'home'; } catch (_) {}
+  document.body.classList.remove('view-subject', 'view-reader', 'reader-sidebar-open');
+  document.body.classList.add('view-home');
+  const home = cnl$('#homeScreen');
+  const subject = cnl$('#subjectScreen');
+  const reader = cnl$('#readerScreen');
+  if (home) { home.hidden = false; home.style.display = ''; }
+  if (subject) { subject.hidden = true; subject.style.display = 'none'; }
+  if (reader) { reader.hidden = true; reader.style.display = 'none'; }
+  try { cnlSetTab('home'); } catch (_) {}
+  if (typeof setAppView === 'function') setAppView('home');
+  cnlSetHomeMode(CNL_HOME_LANDING);
+}
+
+function cnlWatchGoHome() {
+  if (typeof goHomeFromHeader === 'function' && !goHomeFromHeader.cnlGoesHome) {
+    goHomeFromHeader = function () { cnlHeaderGoHome(); };
+    goHomeFromHeader.cnlGoesHome = true;
+  }
+  const old = cnl$('#headerHomeBtn');
+  if (old && old.dataset.cnlHomeClick !== '1') {
+    const btn = old.cloneNode(true);
+    btn.dataset.cnlHomeClick = '1';
+    old.replaceWith(btn);
+    btn.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      cnlHeaderGoHome();
+    });
+  }
+  if (document.documentElement.dataset.cnlHomeDoc === '1') return;
+  document.documentElement.dataset.cnlHomeDoc = '1';
+  document.addEventListener('click', event => {
+    const hit = event.target && event.target.closest && event.target.closest('#headerHomeBtn');
+    if (!hit) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    cnlHeaderGoHome();
+  }, true);
 }
 
 function cnlSetHomeMode(mode) {
   const home = cnl$('#homeScreen');
   if (!home) return;
   home.dataset.cnlHome = mode;
+  document.body.dataset.cnlHome = mode;
 
   // The three option buttons stay on screen as a compact switcher once a mode is
   // chosen, so each one has to say whether it is the current mode.
   [[cnl$('#cnlHomeDeepDive'), CNL_HOME_DEEP],
    [cnl$('#cnlHomeRapidRevision'), CNL_HOME_RAPID],
    [cnl$('#cnlHomePdfs'), CNL_HOME_PDF],
-   [cnl$('#cnlHomePerformance'), CNL_HOME_PERFORMANCE]].forEach(pair => {
+   [cnl$('#cnlHomeNotebooks'), CNL_HOME_NOTEBOOK]].forEach(pair => {
     if (pair[0]) pair[0].classList.toggle('cnl-active', mode === pair[1]);
   });
 
@@ -2757,13 +4302,31 @@ function cnlSetHomeMode(mode) {
   // fire on the way back from a subject or a note, where setAppView has just
   // overwritten the label with 'Library'.
   cnlPaintHomeBreadcrumb();
+  try { cnlPaintHomeBack(); } catch (_) {}
+  try { cnlPaintNewNoteButtons(); } catch (_) {}
 
+  if (mode === CNL_HOME_LANDING) {
+    try { cnlPaintH1Coverage(false); } catch (_) {}
+  }
   if (mode === CNL_HOME_RAPID) cnlRapidRender();
   // Leaving the mode tears the page column down. It holds a decoded bitmap per
   // page, and a long PDF left mounted behind another tab is tens of megabytes of
   // images nobody is looking at.
-  if (mode !== CNL_HOME_PDF) cnlPdfLeave();
-  if (mode === CNL_HOME_PDF) cnlPdfRender();
+  if (mode !== CNL_HOME_PDF) {
+    try { cnlPdfLeave(); } catch (_) {}
+  }
+  if (mode !== CNL_HOME_NOTEBOOK) {
+    try { cnlNbLeave(); } catch (_) {}
+  }
+  if (mode === CNL_HOME_PDF) {
+    try { cnlMountPdfHeaderBar(); } catch (_) {}
+    cnlPdfRender();
+  }
+  if (mode === CNL_HOME_NOTEBOOK) {
+    try { cnlMountNbHeaderBar(); } catch (_) {}
+    cnlNbShelfRender();
+  }
+  cnlPdfArmWatch(mode === CNL_HOME_PDF || mode === CNL_HOME_NOTEBOOK);
   if (mode === CNL_HOME_PERFORMANCE) {
     // Paint first, then fetch. This is the tab a user opens straight after finishing
     // a quiz, so it has to show the attempt they just made rather than whatever the
@@ -2792,6 +4355,91 @@ function cnlLatestSave(posters) {
   }, 0);
 }
 
+function cnlWaitDialog(title, message) {
+  cnl$('#cnlWaitBackdrop')?.remove();
+  const backdrop = document.createElement('div');
+  backdrop.id = 'cnlWaitBackdrop';
+  backdrop.className = 'folder-modal-backdrop show cnl-wait-backdrop';
+  backdrop.setAttribute('role', 'dialog');
+  backdrop.setAttribute('aria-modal', 'true');
+  backdrop.setAttribute('aria-busy', 'true');
+  backdrop.setAttribute('aria-labelledby', 'cnlWaitTitle');
+  const modal = document.createElement('div');
+  modal.className = 'folder-modal cnl-wait-modal';
+  const heading = document.createElement('h2');
+  heading.id = 'cnlWaitTitle';
+  heading.textContent = title;
+  const spin = document.createElement('div');
+  spin.className = 'cnl-wait-spin';
+  spin.setAttribute('aria-hidden', 'true');
+  const body = document.createElement('p');
+  body.className = 'cnl-wait-copy';
+  body.textContent = message || 'One moment.';
+  modal.append(heading, spin, body);
+  backdrop.appendChild(modal);
+  document.body.appendChild(backdrop);
+  return {
+    set(next) { if (next) body.textContent = next; },
+    close() { if (backdrop.parentNode) backdrop.remove(); }
+  };
+}
+
+function cnlWaitClose() {
+  cnl$('#cnlWaitBackdrop')?.remove();
+}
+
+let cnlLibraryWait = null;
+
+function cnlEnsureLibraryWait() {
+  try {
+    if (typeof pendingDocuments !== 'undefined' && pendingDocuments.length) return;
+  } catch (_) {}
+  if (cnlLibraryWait) return;
+  cnlLibraryWait = cnlWaitDialog('Opening library', 'Reading the catalog from Master.');
+}
+
+function cnlCloseLibraryWait() {
+  cnlLibraryWait?.close();
+  cnlLibraryWait = null;
+}
+
+function cnlInstallNoteWait() {
+  if (typeof openPendingDocument === 'function' && !openPendingDocument.cnlWait) {
+    const origPending = openPendingDocument;
+    openPendingDocument = async function (key) {
+      let name = '';
+      try {
+        const rec = pendingDocuments.find(p => p.pendingKey === key);
+        name = rec && rec.displayName ? rec.displayName : '';
+      } catch (_) {}
+      const wait = cnlWaitDialog(
+        'Opening note',
+        name ? 'Loading \u201c' + name + '\u201d from Master.' : 'Loading the note from Master.'
+      );
+      try {
+        return await origPending.apply(this, arguments);
+      } finally {
+        wait.close();
+      }
+    };
+    openPendingDocument.cnlWait = true;
+  }
+  if (typeof loadServerLibrary === 'function' && !loadServerLibrary.cnlWait) {
+    const origLoad = loadServerLibrary;
+    loadServerLibrary = async function () {
+      let empty = true;
+      try { empty = !pendingDocuments.length; } catch (_) {}
+      if (empty) cnlEnsureLibraryWait();
+      try {
+        return await origLoad.apply(this, arguments);
+      } finally {
+        cnlCloseLibraryWait();
+      }
+    };
+    loadServerLibrary.cnlWait = true;
+  }
+}
+
 function cnlEmptyPanel(title, hint) {
   const wrap = document.createElement('div');
   wrap.className = 'empty';
@@ -2808,21 +4456,33 @@ function cnlRapidSetPath(parts) {
   if (path) path.textContent = ['Snapshots', ...parts].join('  \u203a  ');
 }
 
-function cnlHomeModeCard(id, name, hint) {
+function cnlHomeModeCard(id, name, hint, icon) {
   const button = document.createElement('button');
   button.type = 'button';
   button.id = id;
   button.className = 'cnl-home-mode';
 
+  const mark = document.createElement('span');
+  mark.className = 'cnl-home-mode-icon';
+  mark.setAttribute('aria-hidden', 'true');
+  mark.textContent = icon || '';
+
+  const text = document.createElement('span');
+  text.className = 'cnl-home-mode-text';
   const title = document.createElement('span');
   title.className = 'cnl-home-mode-name';
   title.textContent = name;
-
   const sub = document.createElement('span');
   sub.className = 'cnl-home-mode-sub';
   sub.textContent = hint;
+  text.append(title, sub);
 
-  button.append(title, sub);
+  const go = document.createElement('span');
+  go.className = 'cnl-home-mode-go';
+  go.setAttribute('aria-hidden', 'true');
+  go.textContent = '\u203a';
+
+  button.append(mark, text, go);
   return button;
 }
 
@@ -2841,80 +4501,614 @@ function cnlHomeStat(id, label) {
   return tile;
 }
 
+/* Library-wide flashcard, quiz and snapshot walks, matching Master's home
+   cards. One Heading 1 at a time, skip what is already kept, stop on a missing
+   API key. SAVE_JS can open notes itself; the AI module's generate/save live on
+   window because they sit in a nested closure. */
+let cnlH1Job = { running: false, cancel: false };
+let cnlH1Coverage = { total: 0, flash: 0, quiz: 0, snapshot: 0 };
+let cnlH1CoverageAt = 0;
+
+function cnlH1HeadingLabel(el) {
+  if (!el) return '';
+  const clone = el.cloneNode(true);
+  clone.querySelectorAll('button').forEach(node => node.remove());
+  return (clone.textContent || '').trim();
+}
+
+function cnlH1LibraryRecords() {
+  const seen = new Set();
+  const out = [];
+  (pendingDocuments || []).forEach(record => {
+    const key = record.pendingKey || record.serverRelativePath || record.fileName;
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    out.push(record);
+  });
+  out.sort((a, b) => {
+    const folder = String(a.folderName || '').localeCompare(String(b.folderName || ''));
+    if (folder) return folder;
+    return String(a.displayName || a.fileName || '').localeCompare(
+      String(b.displayName || b.fileName || '')
+    );
+  });
+  return out;
+}
+
+function cnlH1QuizRef(record, headingText) {
+  const path = String(record.serverRelativePath || '');
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  const file = parts.pop() || String(record.fileName || '');
+  const folder = parts.pop() || String(record.folderName || record.subject || '');
+  return {
+    folder,
+    document: file.replace(/\.docx$/i, ''),
+    headingText: String(headingText || '').trim()
+  };
+}
+
+async function cnlH1QuizExists(record, headingText) {
+  const ref = cnlH1QuizRef(record, headingText);
+  if (!ref.headingText) return false;
+  try {
+    const url = '/api/saved-quiz?folder=' + encodeURIComponent(ref.folder)
+      + '&document=' + encodeURIComponent(ref.document)
+      + '&heading=' + encodeURIComponent(ref.headingText);
+    const res = await fetch(url, { cache: 'no-store' });
+    if (res.status === 404) return false;
+    const data = await res.json().catch(() => null);
+    return !!(res.ok && data && Array.isArray(data.questions) && data.questions.length);
+  } catch (_) {
+    return false;
+  }
+}
+
+async function cnlH1FlashExists() {
+  const descriptor = window.cnlReadingScopeDescriptor?.();
+  if (!descriptor || descriptor.scopeValue === 'full') return false;
+  const saved = await window.aiLoadSavedFlashcardsForDescriptor?.(descriptor).catch(() => null);
+  return Array.isArray(saved?.data?.cards) && saved.data.cards.length > 0;
+}
+
+async function cnlH1PosterExists() {
+  const descriptor = window.cnlReadingScopeDescriptor?.();
+  if (!descriptor || descriptor.scopeValue === 'full') return false;
+  const saved = await window.aiLoadSavedPosterForDescriptor?.(descriptor).catch(() => null);
+  return !!(saved && saved.data);
+}
+
+function cnlH1HideStudyUi() {
+  cnl$('#aiModalBackdrop')?.classList.remove('show');
+  cnl$('#aiPosterBackdrop')?.classList.remove('show');
+}
+
+function cnlAskConfirm(title, message, action) {
+  return new Promise(resolve => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'folder-modal-backdrop show';
+    const modal = document.createElement('div');
+    modal.className = 'folder-modal';
+    const heading = document.createElement('h2');
+    heading.textContent = title;
+    const body = document.createElement('p');
+    body.textContent = message;
+    const row = document.createElement('div');
+    row.className = 'folder-modal-actions';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'folder-btn';
+    cancel.textContent = 'Cancel';
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'folder-btn primary';
+    ok.textContent = action;
+    const finish = value => {
+      backdrop.remove();
+      resolve(value);
+    };
+    cancel.addEventListener('click', () => finish(false));
+    ok.addEventListener('click', () => finish(true));
+    backdrop.addEventListener('click', event => {
+      if (event.target === backdrop) finish(false);
+    });
+    row.append(cancel, ok);
+    modal.append(heading, body, row);
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+    ok.focus();
+  });
+}
+
+function cnlH1JobDialog(title) {
+  const backdrop = document.createElement('div');
+  backdrop.className = 'folder-modal-backdrop show cnl-h1-job-backdrop';
+  const modal = document.createElement('div');
+  modal.className = 'folder-modal';
+  const heading = document.createElement('h2');
+  heading.textContent = title;
+  const count = document.createElement('p');
+  count.className = 'cnl-h1-job-count';
+  const bar = document.createElement('progress');
+  bar.className = 'cnl-h1-job-bar';
+  bar.value = 0;
+  bar.max = 1;
+  const file = document.createElement('p');
+  file.className = 'cnl-h1-job-file';
+  const row = document.createElement('div');
+  row.className = 'folder-modal-actions';
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'folder-btn';
+  cancel.textContent = 'Cancel';
+  cancel.addEventListener('click', () => { cnlH1Job.cancel = true; });
+  row.appendChild(cancel);
+  modal.append(heading, count, bar, file, row);
+  backdrop.appendChild(modal);
+  document.body.appendChild(backdrop);
+  return {
+    count,
+    bar,
+    file,
+    close() { backdrop.remove(); }
+  };
+}
+
+async function cnlH1Prepare(record, headingIndex, kind) {
+  currentSubject = record.folderName || currentSubject;
+  currentReaderDocKey = record.pendingKey;
+  await openPendingDocument(record.pendingKey, headingIndex, 1);
+  setAppView('reader');
+  try { renderReaderSidebar(getCurrentReaderDocument() || record); } catch (_) {}
+  window.cnlCurrentHeadingIndex = headingIndex;
+  window.aiPopulateScopeSelect?.();
+  const scopeSelect = cnl$('#aiScopeSelect');
+  if (scopeSelect) scopeSelect.value = String(headingIndex);
+  const rangeSelect = cnl$('#aiStudyRangeSelect');
+  if (rangeSelect) rangeSelect.value = 'current';
+  window.aiSelectTool?.(kind);
+}
+
+async function cnlConfirmLibraryH1(kind) {
+  if (cnlH1Job.running) {
+    cnlToast('A library-wide run is already going.');
+    return;
+  }
+  if (!(pendingDocuments || []).length) {
+    cnlToast('No notes in the library.');
+    return;
+  }
+  if (typeof window.aiGetActiveKey !== 'function' || !window.aiGetActiveKey(kind)) {
+    const name = window.aiProviderLabel?.(kind)
+      || (kind === 'quiz' ? 'quiz' : kind === 'poster' ? 'snapshot' : 'flashcard');
+    cnlToast('Save your ' + name + ' API key in AI Settings first.');
+    return;
+  }
+  const spec = cnlH1KindSpec(kind);
+  if (!await cnlAskConfirm(spec.title, spec.message, 'Create')) return;
+  await cnlRunLibraryH1(kind);
+}
+
+function cnlH1KindSpec(kind) {
+  if (kind === 'quiz') {
+    return {
+      title: 'Quizzes for all H1s',
+      making: 'Writing quizzes',
+      already: 'Every Heading 1 already has a quiz.',
+      message: 'Write a quiz for every Heading 1 in every note that has none yet? The quizzes are kept, so you can take them later without spending the key again. This uses your quiz AI key, one heading at a time.'
+    };
+  }
+  if (kind === 'poster') {
+    return {
+      title: 'Snapshots for all H1s',
+      making: 'Making snapshots',
+      already: 'Every Heading 1 already has a snapshot.',
+      message: 'Make a snapshot for every Heading 1 in every note that does not already have one? This uses your snapshot AI key, one heading at a time.'
+    };
+  }
+  return {
+    title: 'Flashcards for all H1s',
+    making: 'Making flashcards',
+    already: 'Every Heading 1 already has flashcards.',
+    message: 'Make flashcards for every Heading 1 in every note that has none yet? How many cards a section gets follows from its own length. This uses your flashcard AI key, one heading at a time.'
+  };
+}
+
+async function cnlRunLibraryH1(kind) {
+  if (cnlH1Job.running) return;
+  cnlH1Job = { running: true, cancel: false };
+  window.cnlH1JobRunning = true;
+  const flash = kind === 'flashcards';
+  const poster = kind === 'poster';
+  const spec = cnlH1KindSpec(kind);
+  const progress = cnlH1JobDialog(spec.making);
+  let made = 0;
+  let failed = 0;
+  let skipped = 0;
+  let fatal = '';
+  let work = 0;
+
+  try {
+    const records = cnlH1LibraryRecords();
+    for (let r = 0; r < records.length && !cnlH1Job.cancel && !fatal; r++) {
+      const record = records[r];
+      try {
+        await cnlH1Prepare(record, 0, kind);
+      } catch (err) {
+        failed++;
+        continue;
+      }
+      const heads = headingElements(activeDocumentRoot);
+      const h1s = [];
+      heads.forEach((el, index) => {
+        if (el.classList.contains('h1')) h1s.push({ el, index, label: cnlH1HeadingLabel(el) });
+      });
+      if (!h1s.length) continue;
+
+      for (let i = 0; i < h1s.length && !cnlH1Job.cancel && !fatal; i++) {
+        const item = h1s[i];
+        work++;
+        progress.bar.max = Math.max(work + (records.length - r - 1), 1);
+        progress.bar.value = work;
+        progress.count.textContent = work + ' headings';
+        progress.file.textContent = (record.displayName || record.fileName || 'Note')
+          + ' \u00b7 ' + (item.label || 'Heading 1');
+        await cnlYield();
+        if (cnlH1Job.cancel) break;
+
+        try {
+          await cnlH1Prepare(record, item.index, kind);
+        } catch (_) {
+          failed++;
+          continue;
+        }
+
+        const already = flash
+          ? await cnlH1FlashExists()
+          : poster
+            ? await cnlH1PosterExists()
+            : await cnlH1QuizExists(record, item.label);
+        if (already) {
+          skipped++;
+          continue;
+        }
+
+        try {
+          await window.aiGenerate?.(kind);
+        } catch (err) {
+          const text = String((err && err.message) || err || '');
+          if (/API key/i.test(text)) {
+            fatal = text;
+            failed++;
+            break;
+          }
+          failed++;
+          cnlH1HideStudyUi();
+          continue;
+        }
+
+        const errBox = cnl$('#aiResultArea .ai-error');
+        if (errBox) {
+          const text = String(errBox.textContent || '');
+          if (/API key/i.test(text)) {
+            fatal = text;
+            failed++;
+            break;
+          }
+          failed++;
+        } else {
+          if (!flash && !poster) {
+            const start = Date.now();
+            while (Date.now() - start < 4000) {
+              if (await cnlH1QuizExists(record, item.label)) break;
+              await new Promise(resolve => setTimeout(resolve, 200));
+            }
+          }
+          made++;
+        }
+        cnlH1HideStudyUi();
+      }
+    }
+  } finally {
+    progress.close();
+    cnlH1HideStudyUi();
+    cnlH1Job.running = false;
+    window.cnlH1JobRunning = false;
+    try {
+      setAppView('home');
+      cnlSetHomeMode(CNL_HOME_LANDING);
+    } catch (_) {}
+    try { cnlPaintH1Coverage(true); } catch (_) {}
+  }
+
+  if (fatal) {
+    cnlToast(fatal);
+    return;
+  }
+  if (cnlH1Job.cancel) {
+    cnlToast('Stopped. ' + made + ' heading' + (made === 1 ? '' : 's') + ' covered'
+      + (failed ? ', ' + failed + ' failed' : '') + '.');
+    return;
+  }
+  if (!made && !failed && skipped) {
+    cnlToast(spec.already);
+    return;
+  }
+  if (!work) {
+    cnlToast('No Heading 1s were found in the library.');
+    return;
+  }
+  cnlToast(made + ' heading' + (made === 1 ? '' : 's') + ' covered'
+    + (failed ? ', ' + failed + ' failed' : '') + '.');
+}
+
+function cnlYield() {
+  return new Promise(resolve => setTimeout(resolve, 40));
+}
+
+function cnlH1StatCard(kind, label, wash, icon) {
+  const card = document.createElement('div');
+  card.className = 'cnl-h1-stat ' + wash;
+  card.dataset.cnlH1Kind = kind;
+
+  const mark = document.createElement('div');
+  mark.className = 'cnl-h1-stat-icon';
+  mark.setAttribute('aria-hidden', 'true');
+  mark.innerHTML = icon;
+
+  const name = document.createElement('div');
+  name.className = 'cnl-h1-stat-label';
+  name.textContent = label;
+
+  const count = document.createElement('div');
+  count.className = 'cnl-h1-stat-count';
+  count.dataset.cnlH1Count = kind;
+  count.textContent = '\u2013 / \u2013 H1';
+
+  const countH2 = document.createElement('div');
+  countH2.className = 'cnl-h1-stat-count-h2';
+  countH2.dataset.cnlH2Count = kind;
+  countH2.textContent = '\u2013 / \u2013 H2';
+
+  const create = document.createElement('button');
+  create.type = 'button';
+  create.className = 'cnl-h1-stat-create';
+  create.textContent = 'Create more';
+  create.setAttribute('aria-label', 'Create more ' + label.toLowerCase());
+  create.disabled = true;
+  create.addEventListener('click', () => cnlConfirmLibraryH1(kind));
+
+  card.append(mark, name, count, countH2, create);
+  return card;
+}
+
+function cnlH1CountText(have, total, label) {
+  return String(Number(have) || 0) + ' / ' + String(Number(total) || 0) + ' ' + label;
+}
+
+function cnlPaintH1Card(kind, h1Have, h1Total, h2Have, h2Total, createLeft) {
+  const count = document.querySelector('.cnl-h1-stat-count[data-cnl-h1-count="' + kind + '"]');
+  if (count) count.textContent = cnlH1CountText(h1Have, h1Total, 'H1');
+  const countH2 = document.querySelector('.cnl-h1-stat-count-h2[data-cnl-h2-count="' + kind + '"]');
+  if (countH2) countH2.textContent = cnlH1CountText(h2Have, h2Total, 'H2');
+  const card = count && count.closest('.cnl-h1-stat');
+  const create = card && card.querySelector('.cnl-h1-stat-create');
+  if (!create) return;
+  const remaining = createLeft == null
+    ? Math.max(0, (Number(h1Total) || 0) - (Number(h1Have) || 0))
+    : Math.max(0, Number(createLeft) || 0);
+  create.disabled = remaining < 1;
+}
+
+async function cnlPaintH1Coverage(force) {
+  const now = Date.now();
+  if (!force && now - cnlH1CoverageAt < 1500) return;
+  cnlH1CoverageAt = now;
+  let data = null;
+  try {
+    const res = await fetch('/api/h1-coverage', { cache: 'no-store' });
+    if (res.ok) data = await res.json();
+  } catch (_) {
+    data = null;
+  }
+  if (!data) return;
+  const h1 = Number(data.h1 != null ? data.h1 : data.total) || 0;
+  const h2 = Number(data.h2) || 0;
+  const flash = Number(data.flash) || 0;
+  const quiz = Number(data.quiz) || 0;
+  const snapshot = Number(data.snapshot) || 0;
+  const flashH1 = Number(data.flashH1 != null ? data.flashH1 : flash) || 0;
+  const flashH2 = Number(data.flashH2 != null ? data.flashH2 : Math.max(0, flash - flashH1)) || 0;
+  const quizH1 = Number(data.quizH1 != null ? data.quizH1 : quiz) || 0;
+  const quizH2 = Number(data.quizH2 != null ? data.quizH2 : Math.max(0, quiz - quizH1)) || 0;
+  const snapshotH1 = Number(data.snapshotH1 != null ? data.snapshotH1 : snapshot) || 0;
+  const snapshotH2 = Number(data.snapshotH2 != null ? data.snapshotH2 : Math.max(0, snapshot - snapshotH1)) || 0;
+  cnlH1Coverage = {
+    total: h1,
+    h1,
+    h2,
+    flash: flashH1,
+    quiz: quizH1,
+    snapshot: snapshotH1
+  };
+  cnlPaintH1Card('flashcards', flashH1, h1, flashH2, h2, h1 - flashH1);
+  cnlPaintH1Card('quiz', quizH1, h1, quizH2, h2, h1 - quizH1);
+  cnlPaintH1Card('poster', snapshotH1, h1, snapshotH2, h2, h1 - snapshotH1);
+}
+
 function cnlInstallHomeLanding() {
   const home = cnl$('#homeScreen');
   if (!home || cnl$('#cnlHomeLanding')) return;
 
-  const title = document.createElement('div');
-  title.className = 'cnl-home-landing-title';
-  title.textContent = 'How do you want to study?';
-
-  // HOME comes first and is hidden on the landing itself, where there is nothing
-  // to go back to; the three modes are the choice there and a switcher afterwards.
+  // HOME is hidden on the landing and becomes the switcher back-button once a
+  // category is open. Settings live in the side drawer, not on this page.
   const modes = document.createElement('div');
   modes.className = 'cnl-home-modes';
   modes.append(
-    cnlHomeModeCard('cnlHomeBack', 'HOME', 'Back to the home screen'),
-    cnlHomeModeCard('cnlHomeDeepDive', 'DEEP DIVE', 'Long form notes, flashcards and quiz'),
-    cnlHomeModeCard('cnlHomeRapidRevision', 'SNAPSHOTS', 'Concise notes'),
-    cnlHomeModeCard('cnlHomePdfs', 'PDFS', 'Books and papers, read in the app'),
-    cnlHomeModeCard('cnlHomePerformance', 'PERFORMANCE', 'How your quizzes and flashcards are going')
+    cnlHomeModeCard('cnlHomeBack', 'HOME', 'Back to the home screen', ''),
+    cnlHomeModeCard('cnlHomeDeepDive', 'DEEP DIVE', 'Long form notes, flashcards and quiz', '\ud83d\udcd6'),
+    cnlHomeModeCard('cnlHomeRapidRevision', 'SNAPSHOTS', 'Concise notes', '\u26a1'),
+    cnlHomeModeCard('cnlHomePdfs', 'PDFS', 'Books and papers, read in the app', '\ud83d\udcc4'),
+    cnlHomeModeCard('cnlHomeNotebooks', 'NOTEBOOKS', 'Blank paper to write on', '\ud83d\udcd3')
   );
 
-  // Create with AI and AI Settings are reparented out of the app's own action
-  // row. That row is hidden on the landing and in Snapshots, which had left
-  // the API keys unreachable from both - the reader's own keys button was
-  // removed, so the home screen is the only way in. Moved rather than cloned:
-  // the app binds its own click handlers to these nodes during its boot, and a
-  // handler follows its node through a reparent, whereas a clone would show a
-  // button that looks right and does nothing.
   const quick = document.createElement('div');
   quick.className = 'cnl-home-quick';
-  ['#createWithAiHomeBtn', '#aiSettingsHomeBtn'].forEach(selector => {
-    const button = cnl$(selector);
-    if (button) quick.appendChild(button);
-  });
-
-  // Built rather than reparented like the two above: the app has no home-screen
-  // flashcard button to move. Its own gear sits inside the AI drawer, reachable only
-  // in flashcard mode, which is where the scheduler's settings were stranded. Same
-  // classes so all three match.
-  const flashcards = document.createElement('button');
-  flashcards.id = 'cnlFsrsHomeBtn';
-  flashcards.type = 'button';
-  flashcards.className = 'top-upload master-folder-button cnl-ai-settings-button';
-  flashcards.setAttribute('aria-label', 'Flashcard settings');
-  flashcards.textContent = 'Flashcard Settings';
-  flashcards.addEventListener('click', cnlOpenFsrsPanel);
-  quick.appendChild(flashcards);
-
-  // Today's reading and reviewing close the landing, below the app's own
-  // Previously Read / Previously Reviewed panels. Both are counted in headings,
-  // because that is the granularity the activity log records.
-  const stats = document.createElement('div');
-  stats.className = 'cnl-home-stats';
-  stats.append(
-    cnlHomeStat('cnlStatRead', 'Read today'),
-    cnlHomeStat('cnlStatReviewed', 'Reviewed today')
+  quick.append(
+    cnlH1StatCard('flashcards', 'Flashcards', 'cnl-h1-stat-flash', CNL_FLASH_ICON),
+    cnlH1StatCard('quiz', 'Quizzes', 'cnl-h1-stat-quiz', CNL_QUIZ_ICON),
+    cnlH1StatCard('poster', 'Snapshots', 'cnl-h1-stat-snapshot', CNL_SNAPSHOT_ICON)
   );
 
   const landing = document.createElement('div');
   landing.id = 'cnlHomeLanding';
   landing.className = 'cnl-home-landing';
-  landing.append(title, modes, quick);
+  landing.append(modes, quick);
 
-  // The log panels move the same way the buttons do. The app repopulates
-  // #cnlRecentRead and #cnlRecentReviewed on every render and finds them by id,
-  // so it never notices which ancestor they hang off. Queried before the landing
-  // is prepended, so this cannot match something inside the landing itself.
   const logs = home.querySelector('.cnl-home-activity');
   if (logs) landing.appendChild(logs);
-  landing.appendChild(stats);
 
-  // Prepended, so the switcher sits above the app's own heading, subject grid
-  // and action row. Only #subjectGrid is emptied per render, so a sibling of it
-  // survives every call to renderHomeScreen.
   home.prepend(landing);
+}
+
+/* ---------- storage: share the three packs Master imports ---------- */
+
+function cnlPageFlashDecks() {
+  const lib = (typeof window.aiGetFlashcardLibrary === 'function')
+    ? (window.aiGetFlashcardLibrary() || {})
+    : {};
+  const decks = [];
+  Object.keys(lib).forEach(key => {
+    const entry = lib[key];
+    if (!entry || !entry.data || !(entry.data.cards || []).length) return;
+    decks.push(entry);
+  });
+  return decks;
+}
+
+async function cnlShareStudyPack(kind, fileName, emptyMessage) {
+  const payload = { kind };
+  if (kind === 'flashcards') payload.decks = cnlPageFlashDecks();
+  let res;
+  try {
+    res = await fetch('/api/study-pack', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+  } catch (_) {
+    cnlToast('Could not build that pack.');
+    return;
+  }
+  if (res.status === 404) {
+    cnlToast(emptyMessage);
+    return;
+  }
+  if (!res.ok) {
+    cnlToast('Could not build that pack.');
+    return;
+  }
+  const data = await res.json().catch(() => null);
+  if (!data) {
+    cnlToast('Could not build that pack.');
+    return;
+  }
+  cnlDownloadBlob(new Blob([JSON.stringify(data)], { type: 'application/json' }), fileName);
+  cnlToast('Saved ' + fileName);
+}
+
+function cnlStorageRow(title, hint, onShare) {
+  const row = document.createElement('div');
+  row.className = 'cnl-storage-row';
+  const text = document.createElement('div');
+  const name = document.createElement('b');
+  name.textContent = title;
+  const sub = document.createElement('p');
+  sub.textContent = hint;
+  text.append(name, sub);
+  const share = document.createElement('button');
+  share.type = 'button';
+  share.className = 'folder-btn primary';
+  share.textContent = 'Share pack';
+  share.addEventListener('click', onShare);
+  row.append(text, share);
+  return row;
+}
+
+function cnlInstallStoragePanel() {
+  if (cnl$('#cnlStorageBackdrop')) return;
+
+  const backdrop = document.createElement('div');
+  backdrop.id = 'cnlStorageBackdrop';
+  backdrop.className = 'folder-modal-backdrop';
+  backdrop.setAttribute('role', 'dialog');
+  backdrop.setAttribute('aria-modal', 'true');
+  backdrop.setAttribute('aria-labelledby', 'cnlStorageTitle');
+
+  const modal = document.createElement('div');
+  modal.className = 'folder-modal cnl-storage-modal';
+
+  const title = document.createElement('h2');
+  title.id = 'cnlStorageTitle';
+  title.textContent = 'Storage';
+
+  const blurb = document.createElement('p');
+  blurb.textContent = 'Share a pack Master can import: flashcards, snapshots or ready-made quizzes.';
+
+  const rows = document.createElement('div');
+  rows.append(
+    cnlStorageRow(
+      'Flashcards',
+      'Every deck on this PC, including review dates.',
+      () => cnlShareStudyPack(
+        'flashcards',
+        'phone_flashcards.json',
+        'There are no flashcards to put in that pack.'
+      )
+    ),
+    cnlStorageRow(
+      'Snapshots',
+      'The summaries kept for Rapid Revision.',
+      () => cnlShareStudyPack(
+        'snapshots',
+        'phone_snapshots.json',
+        'There are no snapshots to put in that pack.'
+      )
+    ),
+    cnlStorageRow(
+      'Ready-made quizzes',
+      'Quizzes written ahead of being taken.',
+      () => cnlShareStudyPack(
+        'quizzes',
+        'phone_quizzes.json',
+        'There are no quizzes to put in that pack.'
+      )
+    )
+  );
+
+  const done = document.createElement('button');
+  done.type = 'button';
+  done.className = 'folder-btn';
+  done.textContent = 'Done';
+  const actions = document.createElement('div');
+  actions.className = 'folder-modal-actions';
+  actions.appendChild(done);
+
+  modal.append(title, blurb, rows, actions);
+  backdrop.appendChild(modal);
+  document.body.appendChild(backdrop);
+
+  const close = () => backdrop.classList.remove('show');
+  done.addEventListener('click', close);
+  backdrop.addEventListener('click', event => { if (event.target === backdrop) close(); });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && backdrop.classList.contains('show')) close();
+  }, true);
+}
+
+function cnlOpenStoragePanel() {
+  cnlInstallStoragePanel();
+  const backdrop = cnl$('#cnlStorageBackdrop');
+  if (backdrop) backdrop.classList.add('show');
 }
 
 /* ---------- flashcard settings panel ---------- */
@@ -3540,7 +5734,8 @@ let cnlHomeInstalled = false;
 // the width of the panel, so 1 is "fits the window" and the rungs above it are the
 // zoom. Held as a multiplier rather than a percentage of the paper's real size
 // because the paper's real size is not something the reader can see.
-const CNL_PDF_ZOOMS = [1, 1.25, 1.5, 2, 3];
+const CNL_PDF_ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+const CNL_PDF_ZOOM_FIT = CNL_PDF_ZOOMS.indexOf(1) >= 0 ? CNL_PDF_ZOOMS.indexOf(1) : 2;
 
 // Pages either side of the viewport that are drawn before they are scrolled to.
 // One screen's worth: enough that an ordinary scroll never waits, and little
@@ -3561,10 +5756,11 @@ const cnlPdfState = {
   shelf: [],          // every PDF row from /api/paper
   notebooks: [],      // and every notebook, which the same answer carries
   fetchedAt: 0,
+  watchTimer: 0,
   doc: null,          // the open PDF's row, or null on the shelf
   pages: 0,
   aspect: CNL_PDF_A4,
-  zoom: 0,            // an index into CNL_PDF_ZOOMS
+  zoom: CNL_PDF_ZOOM_FIT,
   outline: null,
   observer: null,
   slots: []
@@ -3612,9 +5808,31 @@ function cnlInstallPdfShelf() {
   refresh.textContent = '\u27f3';
   refresh.title = 'Look for new PDFs';
 
+  // The folder beside the notes is still the store, but nobody should have to go
+  // and find it in Explorer to put a book in it.
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.id = 'cnlPdfImport';
+  add.className = 'cnl-nb-new';
+  add.textContent = '+ Import PDF';
+  add.addEventListener('click', cnlPdfImport);
+
+  const picker = document.createElement('input');
+  picker.type = 'file';
+  picker.id = 'cnlPdfPicker';
+  picker.accept = 'application/pdf,.pdf';
+  picker.multiple = true;
+  picker.hidden = true;
+  picker.addEventListener('change', cnlPdfPicked);
+
   const bar = document.createElement('div');
   bar.className = 'cnl-rapid-bar';
-  bar.append(back, path, zoom, out, refresh);
+  // Same control the notebook uses: the reader's Pen is reader-only and a PDF is
+  // on the home screen. Hidden on the shelf, shown once a book is open.
+  const pen = cnlPenControl('cnlPdfPenBtn', 'cnlPdfPenMenu', 'cnl-nb-new');
+  pen.id = 'cnlPdfPenWrap';
+  pen.hidden = true;
+  bar.append(back, path, zoom, pen, out, add, refresh, picker);
 
   const body = document.createElement('div');
   body.id = 'cnlPdfBody';
@@ -3629,7 +5847,7 @@ function cnlInstallPdfShelf() {
   back.addEventListener('click', cnlPdfBack);
   refresh.addEventListener('click', () => {
     if (cnlPdfState.doc) cnlPdfPaintPages();
-    else cnlPdfFetch(true);
+    else cnlRefreshLibrary();
   });
   out.addEventListener('click', cnlPdfToggleOutline);
 
@@ -3646,18 +5864,64 @@ function cnlInstallPdfShelf() {
   level.id = 'cnlPdfZoomLevel';
   level.className = 'cnl-pdf-zoom-level';
   zoom.insertBefore(level, zoom.children[1] || null);
+  cnlMountPdfHeaderBar();
+}
+
+function cnlMountPdfHeaderBar() {
+  const header = cnl$('.app-header');
+  const bar = cnl$('#cnlPdfShelf .cnl-rapid-bar') || cnl$('#cnlPdfHeaderBar');
+  if (!header || !bar) return;
+  bar.id = 'cnlPdfHeaderBar';
+  if (bar.parentElement !== header) header.appendChild(bar);
+}
+
+function cnlPdfImport() {
+  const picker = cnl$('#cnlPdfPicker');
+  if (picker) { picker.value = ''; picker.click(); }
+}
+
+/* Send each picked file up, then show the shelf with them on it.
+
+   One at a time rather than in one request: a textbook is tens of megabytes, and a
+   single body holding four of them is one failure that loses all four. */
+async function cnlPdfPicked(event) {
+  const files = Array.from((event.target && event.target.files) || []);
+  if (!files.length) return;
+
+  const button = cnl$('#cnlPdfImport');
+  if (button) { button.disabled = true; button.textContent = 'Importing\u2026'; }
+
+  let added = 0;
+  let failed = 0;
+  for (const file of files) {
+    try {
+      const base64 = await cnlBlobToBase64(file);
+      await cnlPostJson('/api/pdf/import', { name: file.name, base64: base64 });
+      added += 1;
+    } catch (error) {
+      failed += 1;
+      cnlToast(`${file.name}: ${error.message || 'could not be imported.'}`);
+    }
+  }
+
+  if (button) { button.disabled = false; button.textContent = '+ Import PDF'; }
+  if (added) {
+    cnlToast(added === 1 ? 'Imported 1 PDF.' : `Imported ${added} PDFs.`);
+    await cnlPdfFetch(true);
+    // The fetch only repaints when nothing is open, and importing from the shelf
+    // means nothing is - but say so explicitly rather than relying on that.
+    if (!cnlPdfState.doc && !cnlNbState.open) cnlPdfRender();
+  }
+  if (!added && !failed) cnlToast('Nothing was imported.');
 }
 
 function cnlPdfBack() {
-  if (cnlNbState.open) { cnlNbLeave(); cnlPdfRender(); return; }
   if (cnlPdfState.doc) { cnlPdfLeave(); cnlPdfRender(); return; }
   cnlSetHomeMode(CNL_HOME_LANDING);
 }
 
-/* Drop the open PDF and everything drawn for it. Also puts the pen down, because
-   leaving the mode altogether comes through here and a notebook may be open. */
+/* Drop the open PDF and everything drawn for it. */
 function cnlPdfLeave() {
-  cnlNbLeave();
   if (cnlPdfState.observer) {
     cnlPdfState.observer.disconnect();
     cnlPdfState.observer = null;
@@ -3668,28 +5932,69 @@ function cnlPdfLeave() {
 
   const zoom = cnl$('#cnlPdfZoom');
   const out = cnl$('#cnlPdfOutlineBtn');
+  const pen = cnl$('#cnlPdfPenWrap');
+  const canvasEnter = cnl$('#cnlPdfCanvasEnter');
   if (zoom) zoom.hidden = true;
   if (out) out.hidden = true;
+  if (pen) pen.hidden = true;
+  if (canvasEnter) canvasEnter.hidden = true;
+  cnlCanvasSet(false);
+
+  if (cnlInkOverride && cnlInkOverride.el &&
+      cnlInkOverride.el.classList && cnlInkOverride.el.classList.contains('cnl-pdf-page')) {
+    cnlInkSetOverride(null, null);
+    cnlInkPark();
+  }
+  cnlInkHolster();
+  document.body.classList.remove('cnl-pdf-outline-open');
+  cnlPdfPaintOpenChrome();
 }
 
-async function cnlPdfFetch(force) {
-  // Thirty seconds, the same window the poster list uses. The shelf changes when
-  // the user drops a file into the folder, which is not something a re-entry to
-  // the tab needs to re-read from disk every time.
-  if (!force && Date.now() - cnlPdfState.fetchedAt < 30000) return;
+async function cnlPdfFetch(force, quiet) {
+  // The shelf changes when a file is dropped into the PDFs folder. A short
+  // debounce is enough to collapse two clicks; a 30s cache hid new files.
+  if (!force && Date.now() - cnlPdfState.fetchedAt < 1500) return;
   try {
-    const res = await fetch('/api/paper');
+    const res = await fetch('/api/paper', { cache: 'no-store' });
     if (!res.ok) throw new Error('Request failed (' + res.status + ').');
     const data = await res.json();
-    cnlPdfState.shelf = Array.isArray(data.pdfs) ? data.pdfs : [];
-    cnlPdfState.notebooks = Array.isArray(data.notebooks) ? data.notebooks : [];
+    const pdfs = Array.isArray(data.pdfs) ? data.pdfs : [];
+    const notebooks = Array.isArray(data.notebooks) ? data.notebooks : [];
+    const same = cnlPdfShelfKey(pdfs) === cnlPdfShelfKey(cnlPdfState.shelf) &&
+      cnlPdfShelfKey(notebooks) === cnlPdfShelfKey(cnlPdfState.notebooks);
+    cnlPdfState.shelf = pdfs;
+    cnlPdfState.notebooks = notebooks;
     cnlPdfState.fetchedAt = Date.now();
+    if (same) return;
   } catch (error) {
-    cnlToast('Could not read the PDF folder.');
+    if (!quiet) cnlToast('Could not read the PDF folder.');
+    return;
   }
-  // Neither repaint while something is open: the shelf is behind them, and
-  // redrawing it would tear down a page column or a sheet being written on.
-  if (!cnlPdfState.doc && !cnlNbState.open) cnlPdfRender();
+  // Neither shelf repaints while something is open: it is behind them, and
+  // redrawing would tear down a page column or a sheet being written on.
+  const mode = cnl$('#homeScreen')?.dataset.cnlHome;
+  if (mode === CNL_HOME_PDF && !cnlPdfState.doc) cnlPdfRender();
+  if (mode === CNL_HOME_NOTEBOOK && !cnlNbState.open) cnlNbShelfRender();
+}
+
+function cnlPdfShelfKey(list) {
+  return (list || []).map(row =>
+    [row.id || '', row.file || row.path || '', row.folder || '', row.pages || ''].join('\t')
+  ).join('\n');
+}
+
+function cnlPdfArmWatch(on) {
+  if (cnlPdfState.watchTimer) {
+    clearInterval(cnlPdfState.watchTimer);
+    cnlPdfState.watchTimer = 0;
+  }
+  if (!on) return;
+  cnlPdfState.watchTimer = setInterval(() => {
+    const mode = cnl$('#homeScreen')?.dataset.cnlHome;
+    if (mode !== CNL_HOME_PDF && mode !== CNL_HOME_NOTEBOOK) return;
+    if (cnlPdfState.doc || (cnlNbState && cnlNbState.open)) return;
+    cnlPdfFetch(true, true);
+  }, 2500);
 }
 
 function cnlPdfRender() {
@@ -3710,18 +6015,11 @@ function cnlPdfRender() {
 
   const shelf = document.createElement('div');
   shelf.className = 'cnl-rapid-list';
-  cnlNbSection(shelf);
-
-  const head = document.createElement('div');
-  head.className = 'cnl-pdf-group';
-  head.textContent = 'PDFs';
-  shelf.appendChild(head);
 
   if (!cnlPdfState.shelf.length) {
-    const hint = document.createElement('div');
-    hint.className = 'cnl-rapid-item-meta cnl-nb-empty';
-    hint.textContent = 'None yet. Drop one into the PDFs folder beside your notes, then refresh.';
-    shelf.appendChild(hint);
+    shelf.appendChild(cnlEmptyPanel(
+      'No PDFs yet',
+      'Use Import PDF above, or drop one into the PDFs folder beside your notes.'));
     body.appendChild(shelf);
     return;
   }
@@ -3764,37 +6062,165 @@ function cnlPdfRender() {
    pages would mean twenty of them; turning a page saves and reloads, which is also
    what the paper it is imitating does. */
 
-// A4 in portrait, which is what the phone's notebook pages are and what a page
-// exported from one should line up with.
-const CNL_NB_ASPECT = 1.414;
+// Letter portrait, same 18 cm sheet Master draws (180 mm × 180 mm × 11/8.5).
+const CNL_NB_ASPECT = 11 / 8.5;
 
 const cnlNbState = { open: null, page: 0 };
 
-function cnlNbSection(list) {
-  const head = document.createElement('div');
-  head.className = 'cnl-pdf-group cnl-nb-head';
+/* The notebooks panel, built once. Its own home category rather than a section of
+   the PDF shelf: a notebook is something you write, not something you read, and
+   the two were only ever together because one request answers for both. */
+function cnlInstallNotebookShelf() {
+  const home = cnl$('#homeScreen');
+  if (!home || cnl$('#cnlNotebookShelf')) return;
 
-  const label = document.createElement('span');
-  label.textContent = 'Notebooks';
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.id = 'cnlNbBack';
+  back.className = 'icon-btn';
+  back.textContent = '\u2190';
+  back.title = 'Back';
+  back.addEventListener('click', cnlNbBack);
+
+  const path = document.createElement('div');
+  path.id = 'cnlNbPath';
+  path.className = 'cnl-rapid-path';
 
   const add = document.createElement('button');
   add.type = 'button';
+  add.id = 'cnlNbNew';
   add.className = 'cnl-nb-new';
   add.textContent = '+ New notebook';
   add.addEventListener('click', cnlNbCreate);
 
-  head.append(label, add);
-  list.appendChild(head);
+  const refresh = document.createElement('button');
+  refresh.type = 'button';
+  refresh.id = 'cnlNbRefresh';
+  refresh.className = 'icon-btn';
+  refresh.textContent = '\u27f3';
+  refresh.title = 'Refresh from Master';
+  refresh.addEventListener('click', () => cnlRefreshLibrary());
+
+  const prev = document.createElement('button');
+  prev.type = 'button';
+  prev.id = 'cnlNbPrev';
+  prev.className = 'icon-btn';
+  prev.textContent = '\u2039';
+  prev.title = 'Previous page';
+  prev.addEventListener('click', () => cnlNbTurn(-1));
+
+  const count = document.createElement('span');
+  count.id = 'cnlNbCount';
+  count.className = 'cnl-nb-count';
+
+  const next = document.createElement('button');
+  next.type = 'button';
+  next.id = 'cnlNbNext';
+  next.className = 'icon-btn';
+  next.textContent = '\u203a';
+  next.title = 'Next page';
+  next.addEventListener('click', () => cnlNbTurn(1));
+
+  const addPage = document.createElement('button');
+  addPage.type = 'button';
+  addPage.id = 'cnlNbAddPage';
+  addPage.className = 'cnl-nb-new';
+  addPage.textContent = '+ Add page';
+  addPage.addEventListener('click', cnlNbAddPage);
+
+  const tools = document.createElement('div');
+  tools.id = 'cnlNbTools';
+  tools.hidden = true;
+  tools.append(
+    prev, count, next, addPage,
+    cnlPageZoomControl('cnlNbZoom', 'icon-btn'),
+    cnlPenControl('cnlNbPenBtn', 'cnlNbPenMenu', 'cnl-nb-new'),
+    cnlCanvasEnterButton('cnlNbCanvasEnter', 'cnl-nb-new'),
+    cnlCanvasExitButton('cnlNbCanvasExit', 'cnl-nb-new')
+  );
+
+  const bar = document.createElement('div');
+  bar.className = 'cnl-rapid-bar';
+  bar.append(back, path, add, refresh, tools);
+
+  const body = document.createElement('div');
+  body.id = 'cnlNbBody';
+  body.className = 'cnl-rapid-body';
+
+  const panel = document.createElement('section');
+  panel.id = 'cnlNotebookShelf';
+  panel.className = 'cnl-rapid';
+  panel.append(bar, body);
+  home.appendChild(panel);
+  cnlMountNbHeaderBar();
+}
+
+function cnlMountNbHeaderBar() {
+  const header = cnl$('.app-header');
+  const bar = cnl$('#cnlNotebookShelf .cnl-rapid-bar') || cnl$('#cnlNbHeaderBar');
+  if (!header || !bar) return;
+  bar.id = 'cnlNbHeaderBar';
+  if (bar.parentElement !== header) header.appendChild(bar);
+}
+
+function cnlNbBack() {
+  if (cnlNbState.open) { cnlNbLeave(); cnlNbShelfRender(); return; }
+  cnlSetHomeMode(CNL_HOME_LANDING);
+}
+
+function cnlNbPaintChrome() {
+  const open = !!(cnlNbState && cnlNbState.open);
+  const path = cnl$('#cnlNbPath');
+  const add = cnl$('#cnlNbNew');
+  const tools = cnl$('#cnlNbTools');
+  if (path) {
+    path.textContent = open
+      ? ['Notebooks', cnlNbState.open.name || 'Notebook'].join('  \u203a  ')
+      : 'Notebooks';
+  }
+  if (add) add.hidden = open;
+  if (tools) tools.hidden = !open;
+  if (!open) return;
+  const row = cnlNbState.open;
+  const pages = Math.max(1, Number(row.pages) || 1);
+  const page = Math.min(Math.max(0, cnlNbState.page), pages - 1);
+  cnlNbState.page = page;
+  const count = cnl$('#cnlNbCount');
+  const prev = cnl$('#cnlNbPrev');
+  const next = cnl$('#cnlNbNext');
+  if (count) count.textContent = `Page ${page + 1} of ${pages}`;
+  if (prev) prev.disabled = page === 0;
+  if (next) next.disabled = page >= pages - 1;
+}
+
+/* The list of notebooks. */
+function cnlNbShelfRender() {
+  const body = cnl$('#cnlNbBody');
+  if (!body) return;
+  if (cnlNbState.open) { cnlNbRender(); return; }
+
+  cnlNbPaintChrome();
+
+  body.textContent = '';
+
+  if (!cnlPdfState.fetchedAt) {
+    cnlPdfFetch(false);
+    body.appendChild(cnlEmptyPanel('Looking\u2026', 'One moment.'));
+    return;
+  }
 
   const books = cnlPdfState.notebooks || [];
   if (!books.length) {
-    const hint = document.createElement('div');
-    hint.className = 'cnl-rapid-item-meta cnl-nb-empty';
-    hint.textContent = 'None yet. Start one to write on blank paper.';
-    list.appendChild(hint);
+    body.appendChild(cnlEmptyPanel(
+      'No notebooks yet',
+      'Start one to write on blank or ruled paper with the pen.'));
     return;
   }
+
+  const list = document.createElement('div');
+  list.className = 'cnl-rapid-list';
   books.forEach(row => list.appendChild(cnlNbRow(row)));
+  body.appendChild(list);
 }
 
 function cnlNbRow(row) {
@@ -3848,6 +6274,7 @@ async function cnlNbPost(payload) {
   // Re-read rather than patching the row in place: create, delete and add-page all
   // change what the list is, and the server is the one that knows the result.
   await cnlPdfFetch(true);
+  if (!cnlNbState.open) cnlNbShelfRender();
   return reply;
 }
 
@@ -3857,7 +6284,14 @@ async function cnlNbCreate() {
   const ruled = window.confirm('Ruled paper?  OK for ruled, Cancel for blank.');
   try {
     const reply = await cnlNbPost({ action: 'create-notebook', name: name, ruled: ruled });
-    if (reply && reply.notebook) cnlNbOpen(reply.notebook);
+    if (reply && reply.notebook) {
+      const row = reply.notebook;
+      const books = cnlPdfState.notebooks || [];
+      if (!books.some(item => item.id === row.id)) {
+        cnlPdfState.notebooks = [row, ...books];
+      }
+      cnlNbOpen(row);
+    }
   } catch (error) {
     cnlToast(error.message || 'Could not start that notebook.');
   }
@@ -3885,9 +6319,6 @@ async function cnlNbDelete(row) {
 function cnlNbOpen(row) {
   cnlNbState.open = row;
   cnlNbState.page = 0;
-  // The PDF reader and the notebook share one panel, so opening one closes the
-  // other rather than leaving a page column mounted behind it.
-  cnlPdfState.doc = null;
   cnlNbRender();
 }
 
@@ -3898,57 +6329,19 @@ function cnlNbLeave() {
   cnlInkDetachLayers();
   cnlNbState.open = null;
   cnlNbState.page = 0;
+  cnlCanvasSet(false);
+  cnlInkHolster();
 }
 
 function cnlNbRender() {
-  const body = cnl$('#cnlPdfBody');
-  const path = cnl$('#cnlPdfPath');
+  const body = cnl$('#cnlNbBody');
   const row = cnlNbState.open;
   if (!body || !row) return;
 
-  const zoom = cnl$('#cnlPdfZoom');
-  const out = cnl$('#cnlPdfOutlineBtn');
-  if (zoom) zoom.hidden = true;
-  if (out) out.hidden = true;
-
-  const pages = Math.max(1, Number(row.pages) || 1);
-  const page = Math.min(Math.max(0, cnlNbState.page), pages - 1);
-  cnlNbState.page = page;
-
-  if (path) path.textContent = ['PDFs', row.name || 'Notebook'].join('  \u203a  ');
+  cnlMountNbHeaderBar();
+  cnlNbPaintChrome();
 
   body.textContent = '';
-
-  const bar = document.createElement('div');
-  bar.className = 'cnl-nb-bar';
-
-  const prev = document.createElement('button');
-  prev.type = 'button';
-  prev.className = 'icon-btn';
-  prev.textContent = '\u2039';
-  prev.title = 'Previous page';
-  prev.disabled = page === 0;
-  prev.addEventListener('click', () => cnlNbTurn(-1));
-
-  const count = document.createElement('span');
-  count.className = 'cnl-nb-count';
-  count.textContent = `Page ${page + 1} of ${pages}`;
-
-  const next = document.createElement('button');
-  next.type = 'button';
-  next.className = 'icon-btn';
-  next.textContent = '\u203a';
-  next.title = 'Next page';
-  next.disabled = page >= pages - 1;
-  next.addEventListener('click', () => cnlNbTurn(1));
-
-  const add = document.createElement('button');
-  add.type = 'button';
-  add.className = 'cnl-nb-new';
-  add.textContent = '+ Add page';
-  add.addEventListener('click', cnlNbAddPage);
-
-  bar.append(prev, count, next, add);
 
   const sheet = document.createElement('div');
   sheet.id = 'cnlNbSheet';
@@ -3961,15 +6354,24 @@ function cnlNbRender() {
   stage.className = 'cnl-nb-stage';
   stage.appendChild(sheet);
 
-  body.append(bar, stage);
+  body.append(stage);
 
   // After the sheet is in the document and has a measurable size: the controller
   // sizes its canvases off the host's own box, which is zero until it is laid out.
+  sheet.addEventListener('pointerdown', cnlNbInkCatch, true);
+  cnlNoteZoomApply();
   requestAnimationFrame(() => {
     if (cnlNbState.open !== row || !sheet.isConnected) return;
-    cnlInkSetOverride(sheet, cnlNbInkDoc(row, page));
-    cnlInkOnSurface();
+    cnlInkEnsureSurface();
   });
+}
+
+function cnlNbInkCatch(event) {
+  if (!cnlInkState.tool || !cnlInkDraws(event)) return;
+  const sheet = cnl$('#cnlNbSheet');
+  if (!sheet || !sheet.contains(event.target)) return;
+  if (cnlInkState.host !== sheet) cnlInkEnsureSurface();
+  if (cnlInkState.host === sheet) cnlInkDown(event);
 }
 
 /* What one notebook page's ink is filed under.
@@ -4013,6 +6415,7 @@ async function cnlNbAddPage() {
       cnlNbState.page = Math.max(0, (Number(reply.notebook.pages) || 1) - 1);
       cnlNbRender();
       cnlPdfFetch(true);
+      return;
     }
   } catch (error) {
     cnlToast(error.message || 'Could not add a page.');
@@ -4038,20 +6441,34 @@ function cnlPdfShelfRow(row) {
   meta.textContent = bits.join('  \u00b7  ');
 
   item.append(name, meta);
+  item.addEventListener('click', () => cnlPdfOpen(row));
+
+  const actions = document.createElement('div');
+  actions.className = 'cnl-rapid-actions';
+  actions.append(cnlNbAction('\u2715', 'Delete', () => cnlPdfDelete(row)));
 
   const wrap = document.createElement('div');
   wrap.className = 'cnl-rapid-row';
-  wrap.appendChild(item);
-
-  item.addEventListener('click', () => cnlPdfOpen(row));
+  wrap.append(item, actions);
   return wrap;
+}
+
+async function cnlPdfDelete(row) {
+  const label = row.name || row.file || 'this PDF';
+  if (!window.confirm('Delete "' + label + '"?')) return;
+  try {
+    await cnlPostJson('/api/paper', { action: 'delete-pdf', id: row.id });
+    await cnlPdfFetch(true);
+  } catch (error) {
+    cnlToast(error.message || 'Could not delete that PDF.');
+  }
 }
 
 function cnlPdfOpen(row) {
   cnlPdfState.doc = row;
   cnlPdfState.pages = Math.max(1, Number(row.pages) || 1);
   cnlPdfState.aspect = CNL_PDF_A4;
-  cnlPdfState.zoom = 0;
+  cnlPdfState.zoom = CNL_PDF_ZOOM_FIT;
   cnlPdfState.outline = null;
   cnlPdfOpenRender();
   cnlPdfLoadOutline();
@@ -4069,6 +6486,10 @@ function cnlPdfOpenRender() {
   }
   const zoom = cnl$('#cnlPdfZoom');
   if (zoom) zoom.hidden = false;
+  const pen = cnl$('#cnlPdfPenWrap');
+  if (pen) pen.hidden = false;
+  const canvasEnter = cnl$('#cnlPdfCanvasEnter');
+  if (canvasEnter) canvasEnter.hidden = false;
 
   body.textContent = '';
 
@@ -4085,8 +6506,150 @@ function cnlPdfOpenRender() {
   split.className = 'cnl-pdf-split';
   split.append(outline, column);
   body.appendChild(split);
+  column.addEventListener('pointerdown', cnlPdfInkCatch, true);
+  column.addEventListener('scroll', () => { column.scrollLeft = 0; });
+  column.addEventListener('wheel', event => {
+    if (event.ctrlKey || event.metaKey) return;
+    if (event.deltaX && !event.deltaY) {
+      event.preventDefault();
+      column.scrollTop += event.deltaX;
+    }
+  }, { passive: false });
 
   cnlPdfPaintPages();
+  cnlPdfPaintOpenChrome();
+  try { cnlInstallOutlineButton(); } catch (_) {}
+  try { cnlInstallPdfPagePills(); } catch (_) {}
+}
+
+/* One PDF page's ink, named the way paper.pdf_ink_key names it. */
+function cnlPdfInkDoc(slot) {
+  const row = cnlPdfState.doc;
+  if (!row || !row.id || !slot) return null;
+  return 'pdf:' + row.id + ':' + (Number(slot.dataset.page) || 0);
+}
+
+function cnlPdfInkCatch(event) {
+  if (!cnlInkState.tool || !cnlInkDraws(event)) return;
+  const slot = event.target.closest && event.target.closest('.cnl-pdf-page');
+  if (!slot || cnlPdfState.slots.indexOf(slot) < 0) return;
+  if (cnlInkState.host !== slot) {
+    if (!slot.cnlInkReady) {
+      event.preventDefault();
+      event.stopPropagation();
+      cnlPdfInkActivate(slot);
+      return;
+    }
+    cnlPdfInkActivate(slot);
+  }
+  if (cnlInkState.host === slot) cnlInkDown(event);
+}
+
+function cnlPdfInkActivate(slot) {
+  if (!slot || !slot.isConnected) return;
+  const doc = cnlPdfInkDoc(slot);
+  if (!doc) return;
+  if (cnlInkState.host === slot && cnlInkState.doc === doc) return;
+
+  if (slot.cnlInkReady) {
+    cnlInkSave();
+    cnlInkPark();
+    cnlInkOverride = { el: slot, doc: doc, scope: 'note' };
+    cnlInkState.doc = doc;
+    cnlInkState.strokes = slot.cnlInkStrokes || [];
+    cnlInkState.undone = [];
+    cnlInkState.live = null;
+    cnlInkState.dirty = false;
+    cnlInkState.baseWidth = slot.cnlInkPw || 0;
+    if (!cnlInkAttach()) return;
+    cnlInkRepaint();
+    return;
+  }
+
+  cnlInkSetOverride(slot, doc, 'note');
+  cnlInkOnSurface();
+}
+
+function cnlPdfInkLayers(slot) {
+  cnlInkStyle();
+  let wash = slot.querySelector(':scope > .cnl-ink-wash');
+  let pen = slot.querySelector(':scope > .cnl-ink-pen');
+  if (!wash) {
+    wash = cnlInkLayer('cnl-ink-wash');
+    slot.appendChild(wash);
+  }
+  if (!pen) {
+    pen = cnlInkLayer('cnl-ink-pen');
+    slot.appendChild(pen);
+  } else {
+    slot.appendChild(pen);
+  }
+  if (cnlInkState.tool && pen === cnlInkState.pen) pen.classList.add('cnl-ink-live');
+  else pen.classList.remove('cnl-ink-live');
+  wash.classList.toggle('cnl-ink-off', !cnlInkState.shown);
+  pen.classList.toggle('cnl-ink-off', !cnlInkState.shown);
+  return { wash: wash, pen: pen };
+}
+
+function cnlPdfInkBox(slot) {
+  const rect = slot.getBoundingClientRect();
+  return {
+    width: Math.max(1, Math.ceil(slot.scrollWidth || rect.width || slot.clientWidth || 1)),
+    height: Math.max(1, Math.ceil(rect.height || slot.offsetHeight || slot.scrollHeight || 1))
+  };
+}
+
+function cnlPdfInkFit(slot, wash, pen) {
+  const box = cnlPdfInkBox(slot);
+  const ratio = cnlInkRatio(box.width, box.height);
+  [wash, pen].forEach(canvas => cnlInkSizeCanvas(canvas, box.width, box.height, ratio, 0));
+  return box;
+}
+
+function cnlInkPaintList(canvas, strokes, wantWash, width, height, shown) {
+  if (!canvas) return;
+  const ctx = cnlInk2d(canvas);
+  if (!ctx) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!shown) return;
+  const w = Math.max(1, width);
+  const h = Math.max(1, height);
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  (strokes || []).forEach(stroke => {
+    if (!!(stroke.hl && stroke.wash) !== wantWash) return;
+    cnlInkDraw(ctx, stroke);
+  });
+}
+
+async function cnlPdfInkPrepare(slot) {
+  if (!slot || !cnlPdfState.doc) return;
+  const layers = cnlPdfInkLayers(slot);
+  const box = cnlPdfInkFit(slot, layers.wash, layers.pen);
+  const doc = cnlPdfInkDoc(slot);
+  if (!doc || slot.cnlInkLoading === doc || slot.cnlInkReady) return;
+  slot.cnlInkLoading = doc;
+
+  let payload = null;
+  try {
+    const res = await fetch('/api/ink?doc=' + encodeURIComponent(doc) + '&scope=note');
+    if (res.ok) payload = await res.json();
+  } catch (_) { payload = null; }
+
+  if (slot.cnlInkLoading !== doc || !slot.isConnected) return;
+  if (cnlInkState.host === slot) {
+    slot.cnlInkReady = true;
+    return;
+  }
+  const strokes = Array.isArray(payload && payload.strokes) ? payload.strokes : [];
+  slot.cnlInkStrokes = strokes;
+  slot.cnlInkPw = Number(payload && payload.pw) || box.width;
+  slot.cnlInkReady = true;
+
+  cnlInkPaintList(layers.wash, strokes, true, box.width, box.height, cnlInkState.shown);
+  cnlInkPaintList(layers.pen, strokes, false, box.width, box.height, cnlInkState.shown);
 }
 
 /* Build one empty slot per page and let the observer fill them in. */
@@ -4094,9 +6657,28 @@ function cnlPdfPaintPages() {
   const column = cnl$('#cnlPdfColumn');
   if (!column || !cnlPdfState.doc) return;
 
+  cnlInkSave();
+  if (cnlInkOverride && cnlInkOverride.el &&
+      cnlInkOverride.el.classList && cnlInkOverride.el.classList.contains('cnl-pdf-page')) {
+    cnlInkPark();
+    cnlInkOverride = null;
+    cnlInkState.doc = null;
+  }
+
   if (cnlPdfState.observer) cnlPdfState.observer.disconnect();
   column.textContent = '';
   cnlPdfState.slots = [];
+  const zoom = CNL_PDF_ZOOMS[cnlPdfState.zoom] || 1;
+  const stack = document.createElement('div');
+  stack.className = 'cnl-pdf-stack';
+  // A percentage width plus CSS zoom cancels out (100% of the column after
+  // zoom is still the column). Pin the un-zoomed width in pixels so 125–300%
+  // actually enlarges the page. The column stays overflow-x:hidden, so the
+  // extra width is clipped and only vertical scroll remains.
+  const base = Math.max(1, column.clientWidth);
+  stack.style.width = base + 'px';
+  stack.style.zoom = String(zoom);
+  column.appendChild(stack);
 
   for (let i = 0; i < cnlPdfState.pages; i++) {
     const slot = document.createElement('div');
@@ -4111,7 +6693,7 @@ function cnlPdfPaintPages() {
     number.textContent = String(i + 1);
     slot.appendChild(number);
 
-    column.appendChild(slot);
+    stack.appendChild(slot);
     cnlPdfState.slots.push(slot);
   }
 
@@ -4119,11 +6701,22 @@ function cnlPdfPaintPages() {
 
   cnlPdfState.observer = new IntersectionObserver(entries => {
     entries.forEach(entry => {
-      if (entry.isIntersecting) cnlPdfDrawPage(entry.target);
+      if (entry.isIntersecting) {
+        cnlPdfDrawPage(entry.target);
+        cnlPdfInkPrepare(entry.target);
+      }
     });
   }, { root: column, rootMargin: CNL_PDF_MARGIN });
 
   cnlPdfState.slots.forEach(slot => cnlPdfState.observer.observe(slot));
+
+  requestAnimationFrame(() => {
+    if (!cnlPdfState.doc) return;
+    const visible = cnlPdfState.slots[cnlPdfVisiblePage()] || cnlPdfState.slots[0];
+    if (visible) {
+      try { cnlPdfInkActivate(visible); } catch (_) {}
+    }
+  });
 }
 
 function cnlPdfWidth() {
@@ -4172,6 +6765,7 @@ async function cnlPdfDrawPage(slot) {
       slot.style.paddingTop = (aspect * 100) + '%';
     }
     slot.classList.add('cnl-on');
+    cnlPdfInkPrepare(slot);
   });
 
   image.addEventListener('error', () => {
@@ -4183,6 +6777,8 @@ async function cnlPdfDrawPage(slot) {
 
   image.src = url;
   slot.appendChild(image);
+  const pen = slot.querySelector(':scope > .cnl-ink-pen');
+  if (pen) slot.appendChild(pen);
 }
 
 function cnlPdfStepZoom(direction) {
@@ -4199,26 +6795,174 @@ function cnlPdfStepZoom(direction) {
 
   if (column && anchor > 0) {
     const slot = cnlPdfState.slots[anchor];
-    if (slot) column.scrollTop = slot.offsetTop - column.offsetTop;
+    if (slot) column.scrollTop = cnlPdfSlotTop(column, slot);
   }
+}
+
+function cnlPdfSlotTop(column, slot) {
+  if (!column || !slot) return 0;
+  const cr = column.getBoundingClientRect();
+  const sr = slot.getBoundingClientRect();
+  return sr.top - cr.top + column.scrollTop;
 }
 
 function cnlPdfVisiblePage() {
   const column = cnl$('#cnlPdfColumn');
   if (!column) return 0;
-  const top = column.scrollTop;
+  const top = column.scrollTop + 1;
   for (let i = 0; i < cnlPdfState.slots.length; i++) {
     const slot = cnlPdfState.slots[i];
-    if (slot.offsetTop - column.offsetTop + slot.offsetHeight > top) return i;
+    if (cnlPdfSlotTop(column, slot) + slot.getBoundingClientRect().height > top) return i;
   }
   return 0;
 }
 
 function cnlPdfPaintZoom() {
   const level = cnl$('#cnlPdfZoomLevel');
-  if (!level) return;
-  const zoom = CNL_PDF_ZOOMS[cnlPdfState.zoom] || 1;
-  level.textContent = Math.round(zoom * 100) + '%';
+  if (level) {
+    const zoom = CNL_PDF_ZOOMS[cnlPdfState.zoom] || 1;
+    level.textContent = Math.round(zoom * 100) + '%';
+  }
+  const zoom = cnl$('#cnlPdfZoom');
+  if (!zoom) return;
+  const buttons = cnl$$('button', zoom);
+  if (buttons[0]) buttons[0].disabled = cnlPdfState.zoom <= 0;
+  if (buttons[1]) buttons[1].disabled = cnlPdfState.zoom >= CNL_PDF_ZOOMS.length - 1;
+}
+
+/* Window zoom used to scale the header, menus and the pen nib with the page.
+   These rungs live on the sheet instead, so the chrome stays 100%. */
+const CNL_NOTE_ZOOMS = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+const CNL_NOTE_ZOOM_KEY = 'cnlNoteZoomV1';
+let cnlNoteZoomAt = CNL_NOTE_ZOOMS.indexOf(1);
+if (cnlNoteZoomAt < 0) cnlNoteZoomAt = 2;
+
+function cnlNoteZoomValue() {
+  return CNL_NOTE_ZOOMS[cnlNoteZoomAt] || 1;
+}
+
+function cnlNoteZoomLoad() {
+  try {
+    const saved = Number(localStorage.getItem(CNL_NOTE_ZOOM_KEY));
+    const at = CNL_NOTE_ZOOMS.indexOf(saved);
+    if (at >= 0) cnlNoteZoomAt = at;
+  } catch (_) {}
+}
+
+function cnlNoteZoomApply() {
+  const z = String(cnlNoteZoomValue());
+  const paper = cnl$('#paper');
+  const sheet = cnl$('#cnlNbSheet');
+  const poster = cnl$('#aiPosterPage');
+  if (paper) paper.style.zoom = z;
+  if (sheet) sheet.style.zoom = z;
+  if (poster) poster.style.zoom = z;
+  document.body.classList.toggle('cnl-page-zoomed', cnlNoteZoomValue() !== 1);
+  cnlSheetZoomPaint();
+  try { cnlInkSyncCursor(); } catch (_) {}
+}
+
+function cnlSheetZoomPaint() {
+  const label = Math.round(cnlNoteZoomValue() * 100) + '%';
+  cnl$$('.cnl-sheet-zoom .cnl-pdf-zoom-level').forEach(el => { el.textContent = label; });
+}
+
+function cnlPageZoomControl(id, btnClass) {
+  const existing = cnl$('#' + id);
+  if (existing) return existing;
+  const wrap = document.createElement('div');
+  wrap.id = id;
+  wrap.className = 'cnl-pdf-zoom cnl-sheet-zoom';
+  wrap.title = 'Zoom the page. Menus and the pen stay the same size.';
+  [['\u2212', -1], ['+', 1]].forEach(pair => {
+    const step = document.createElement('button');
+    step.type = 'button';
+    step.className = btnClass;
+    step.textContent = pair[0];
+    step.title = pair[1] < 0 ? 'Zoom out' : 'Zoom in';
+    step.addEventListener('click', event => {
+      event.stopPropagation();
+      cnlPageZoomBy(pair[1]);
+    });
+    wrap.appendChild(step);
+  });
+  const level = document.createElement('span');
+  level.className = 'cnl-pdf-zoom-level';
+  wrap.insertBefore(level, wrap.children[1] || null);
+  cnlSheetZoomPaint();
+  return wrap;
+}
+
+function cnlPageZoomKind() {
+  const backdrop = cnl$('#aiPosterBackdrop');
+  if (backdrop && backdrop.classList.contains('show')) return 'sheet';
+  if (cnlPdfState && cnlPdfState.doc) return 'pdf';
+  if (cnl$('#cnlNbSheet')) return 'note';
+  if (document.body && document.body.classList.contains('view-reader')) return 'note';
+  return '';
+}
+
+function cnlPageZoomTyping(el) {
+  if (!el) return false;
+  const tag = (el.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
+  return !!el.isContentEditable;
+}
+
+function cnlPageZoomBy(direction) {
+  if (cnlPageZoomKind() === 'pdf') {
+    cnlPdfStepZoom(direction);
+    return;
+  }
+  const next = cnlNoteZoomAt + direction;
+  if (next < 0 || next >= CNL_NOTE_ZOOMS.length) return;
+  cnlNoteZoomAt = next;
+  try { localStorage.setItem(CNL_NOTE_ZOOM_KEY, String(cnlNoteZoomValue())); } catch (_) {}
+  cnlNoteZoomApply();
+}
+
+function cnlPageZoomReset() {
+  if (cnlPageZoomKind() === 'pdf') {
+    if (cnlPdfState.zoom === CNL_PDF_ZOOM_FIT) return;
+    const column = cnl$('#cnlPdfColumn');
+    const anchor = cnlPdfVisiblePage();
+    cnlPdfState.zoom = CNL_PDF_ZOOM_FIT;
+    cnlPdfPaintPages();
+    if (column && anchor > 0) {
+      const slot = cnlPdfState.slots[anchor];
+      if (slot) column.scrollTop = cnlPdfSlotTop(column, slot);
+    }
+    return;
+  }
+  const at = CNL_NOTE_ZOOMS.indexOf(1);
+  cnlNoteZoomAt = at >= 0 ? at : 2;
+  try { localStorage.setItem(CNL_NOTE_ZOOM_KEY, '1'); } catch (_) {}
+  cnlNoteZoomApply();
+}
+
+function cnlPageZoomWheel(event) {
+  if (!event.ctrlKey && !event.metaKey) return;
+  event.preventDefault();
+  if (cnlPageZoomTyping(event.target)) return;
+  if (!cnlPageZoomKind()) return;
+  const delta = event.deltaY || event.deltaX;
+  if (!delta) return;
+  cnlPageZoomBy(delta < 0 ? 1 : -1);
+}
+
+function cnlPageZoomKeys(event) {
+  if (!event.ctrlKey && !event.metaKey) return;
+  const key = event.key;
+  const plus = key === '+' || key === '=' || key === 'Add';
+  const minus = key === '-' || key === '_' || key === 'Subtract';
+  const zero = key === '0';
+  if (!plus && !minus && !zero) return;
+  event.preventDefault();
+  if (cnlPageZoomTyping(event.target)) return;
+  if (!cnlPageZoomKind()) return;
+  if (plus) cnlPageZoomBy(1);
+  else if (minus) cnlPageZoomBy(-1);
+  else cnlPageZoomReset();
 }
 
 async function cnlPdfLoadOutline() {
@@ -4246,6 +6990,7 @@ function cnlPdfToggleOutline() {
   const panel = cnl$('#cnlPdfOutline');
   if (!panel) return;
   panel.hidden = !panel.hidden;
+  document.body.classList.toggle('cnl-pdf-outline-open', !panel.hidden);
   if (panel.hidden) return;
 
   panel.textContent = '';
@@ -4276,7 +7021,56 @@ function cnlPdfGoto(index) {
   const column = cnl$('#cnlPdfColumn');
   const slot = cnlPdfState.slots[Math.max(0, Number(index) || 0)];
   if (!column || !slot) return;
-  column.scrollTop = slot.offsetTop - column.offsetTop;
+  column.scrollTop = cnlPdfSlotTop(column, slot);
+}
+
+function cnlPdfPaintOpenChrome() {
+  const open = !!(cnlPdfState && cnlPdfState.doc);
+  document.body.classList.toggle('cnl-pdf-open', open);
+  const pills = cnl$('#cnlPdfPagePills');
+  if (pills) pills.hidden = !open;
+}
+
+function cnlPdfTurnPage(direction) {
+  if (!cnlPdfState || !cnlPdfState.doc) return;
+  const column = cnl$('#cnlPdfColumn');
+  if (!column) return;
+  const at = cnlPdfVisiblePage();
+  const next = at + direction;
+  if (next < 0 || next >= cnlPdfState.slots.length) return;
+  const slot = cnlPdfState.slots[next];
+  if (slot) column.scrollTop = cnlPdfSlotTop(column, slot);
+}
+
+function cnlInstallPdfPagePills() {
+  let row = cnl$('#cnlPdfPagePills');
+  if (!row) {
+    row = document.createElement('div');
+    row.id = 'cnlPdfPagePills';
+    const prev = document.createElement('button');
+    prev.type = 'button';
+    prev.id = 'cnlPdfPrevPage';
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.id = 'cnlPdfNextPage';
+    row.append(prev, next);
+  }
+  if (document.body && row.parentElement !== document.body) {
+    document.body.appendChild(row);
+  }
+  const prev = cnl$('#cnlPdfPrevPage');
+  const next = cnl$('#cnlPdfNextPage');
+  cnlMarkPillIcon(prev, CNL_PREV_ICON, 'Previous page', 'Previous page');
+  cnlMarkPillIcon(next, CNL_NEXT_ICON, 'Next page', 'Next page');
+  if (prev && prev.dataset.cnlBound !== '1') {
+    prev.dataset.cnlBound = '1';
+    prev.addEventListener('click', () => cnlPdfTurnPage(-1));
+  }
+  if (next && next.dataset.cnlBound !== '1') {
+    next.dataset.cnlBound = '1';
+    next.addEventListener('click', () => cnlPdfTurnPage(1));
+  }
+  cnlPdfPaintOpenChrome();
 }
 
 // The column is a percentage of the window, so a resized window changes what a
@@ -4292,44 +7086,564 @@ window.addEventListener('resize', () => {
   }, 220);
 });
 
+let cnlStudyResultHome = null;
+
+function cnlDrawerOpen(open) {
+  const backdrop = cnl$('#cnlDrawerBackdrop');
+  if (!backdrop) return;
+  backdrop.classList.toggle('show', !!open);
+}
+window.cnlDrawerOpen = cnlDrawerOpen;
+
+function cnlSetTab(tab) {
+  const next = tab || 'home';
+  document.body.dataset.cnlTab = next;
+  cnlDrawerOpen(false);
+  cnl$$('#cnlTabBar .cnl-tab').forEach(btn => {
+    btn.classList.toggle('cnl-active', btn.dataset.cnlTab === next);
+  });
+  if (next !== 'flash' && next !== 'quiz') cnlRestoreStudyResult();
+  if (next !== 'create') cnl$('#createAiNoteBackdrop')?.classList.remove('show');
+  if (next !== 'home' && typeof setAppView === 'function') setAppView('home');
+  if (next === 'create') {
+    cnl$('#createWithAiHomeBtn')?.click();
+    const cancel = cnl$('#cancelCreateAiNoteBtn');
+    if (cancel && !cancel.dataset.cnlTabBound) {
+      cancel.dataset.cnlTabBound = '1';
+      cancel.addEventListener('click', () => cnlSetTab('home'));
+    }
+  }
+  if (next === 'flash') cnlPaintFlashPage();
+  if (next === 'quiz') cnlPaintQuizPage();
+}
+
+function cnlGoHomeCategory(mode) {
+  cnlSetTab('home');
+  if (typeof setAppView === 'function') setAppView('home');
+  cnlSetHomeMode(mode);
+  if (mode === CNL_HOME_RAPID) {
+    cnlRapidLoading = true;
+    cnlRefreshHomePosters(true);
+  }
+  if (mode === CNL_HOME_PDF) cnlPdfFetch(true);
+  if (mode === CNL_HOME_NOTEBOOK) cnlPdfFetch(true);
+  if (mode === CNL_HOME_PERFORMANCE) {
+    cnlPerformanceRender();
+    cnlRefreshPerformance(true);
+  }
+}
+
+function cnlInstallChrome() {
+  if (!cnl$('#cnlMenuBtn')) {
+    const menu = document.createElement('button');
+    menu.id = 'cnlMenuBtn';
+    menu.type = 'button';
+    menu.className = 'icon-btn';
+    menu.setAttribute('aria-label', 'Open menu');
+    menu.addEventListener('click', () => cnlDrawerOpen(true));
+    document.body.appendChild(menu);
+  }
+  const menuBtn = cnl$('#cnlMenuBtn');
+  if (menuBtn) {
+    menuBtn.classList.add('icon-btn');
+    cnlMarkPillIcon(menuBtn, CNL_MENU_ICON, 'Menu', 'Open menu');
+    const nav = cnl$('#topLeftNav');
+    if (nav && menuBtn.parentElement !== nav) nav.insertBefore(menuBtn, nav.firstChild);
+  }
+  if (cnl$('#cnlTabBar')) return;
+
+  const backdrop = document.createElement('div');
+  backdrop.id = 'cnlDrawerBackdrop';
+  backdrop.addEventListener('click', event => {
+    if (event.target === backdrop) cnlDrawerOpen(false);
+  });
+  const drawer = document.createElement('div');
+  drawer.id = 'cnlDrawer';
+  const head = document.createElement('div');
+  head.className = 'cnl-drawer-head';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Close menu');
+  close.style.width = '40px';
+  close.style.border = '0';
+  close.style.background = 'transparent';
+  close.style.fontSize = '20px';
+  close.style.cursor = 'pointer';
+  close.textContent = '\u2630';
+  close.addEventListener('click', () => cnlDrawerOpen(false));
+  const name = document.createElement('b');
+  name.textContent = 'Cortex Master';
+  head.append(close, name);
+
+  function row(icon, label, action) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cnl-drawer-row';
+    const mark = document.createElement('span');
+    mark.textContent = icon;
+    btn.append(mark, document.createTextNode(label));
+    btn.addEventListener('click', () => { cnlDrawerOpen(false); action(); });
+    return btn;
+  }
+
+  drawer.append(
+    head,
+    row('\u2302', 'Home', () => cnlGoHomeCategory(CNL_HOME_LANDING)),
+    row('\ud83d\udcd6', 'Deep Dive', () => cnlGoHomeCategory(CNL_HOME_DEEP)),
+    row('\u26a1', 'Snapshots', () => cnlGoHomeCategory(CNL_HOME_RAPID)),
+    row('\ud83d\udcca', 'Performance', () => cnlGoHomeCategory(CNL_HOME_PERFORMANCE)),
+    row('\u23f1', 'Flashcard settings', () => cnlOpenFsrsPanel()),
+    row('\ud83d\uddc4', 'Storage', () => cnlOpenStoragePanel()),
+    row('\u2699', 'AI Settings', () => cnl$('#aiSettingsHomeBtn')?.click())
+  );
+  backdrop.appendChild(drawer);
+  document.body.appendChild(backdrop);
+
+  const tabs = document.createElement('nav');
+  tabs.id = 'cnlTabBar';
+  [
+    ['home', '\u2302', 'Home'],
+    ['create', '\u2728', 'Create with AI'],
+    ['flash', '\u2605', 'Flashcards'],
+    ['quiz', '\u2753', 'Quiz']
+  ].forEach(item => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cnl-tab' + (item[0] === 'home' ? ' cnl-active' : '');
+    btn.dataset.cnlTab = item[0];
+    const icon = document.createElement('span');
+    icon.className = 'cnl-tab-icon';
+    icon.textContent = item[1];
+    const label = document.createElement('span');
+    label.textContent = item[2];
+    btn.append(icon, label);
+    btn.addEventListener('click', () => cnlSetTab(item[0]));
+    tabs.appendChild(btn);
+  });
+  document.body.appendChild(tabs);
+
+  function page(id, title, blurb) {
+    const wrap = document.createElement('section');
+    wrap.id = id;
+    wrap.className = 'cnl-tab-page';
+    const heading = document.createElement('h2');
+    heading.textContent = title;
+    const note = document.createElement('p');
+    note.className = 'cnl-tab-blurb';
+    note.textContent = blurb;
+    const setup = document.createElement('div');
+    setup.className = 'cnl-study-setup';
+    const list = document.createElement('div');
+    list.className = 'cnl-tab-list';
+    wrap.append(heading, note, setup, list);
+    document.body.appendChild(wrap);
+    return wrap;
+  }
+
+  const create = page(
+    'cnlCreatePage',
+    'Create with AI',
+    'Type a topic. The note is generated as a DOCX and opens in the reader; save it into My Notes from the top bar.'
+  );
+  const createHost = document.createElement('div');
+  createHost.id = 'cnlCreateHost';
+  create.appendChild(createHost);
+
+  page(
+    'cnlFlashPage',
+    'Flashcards',
+    'Pick a subject, then solve a saved deck or create new cards. A deck is one heading — they are not opened together.'
+  );
+  page(
+    'cnlQuizPage',
+    'Quiz',
+    'Pick a subject, then take a saved quiz or create new ones. Taking a saved quiz spends no key.'
+  );
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && cnl$('#cnlDrawerBackdrop')?.classList.contains('show')) {
+      cnlDrawerOpen(false);
+    }
+  }, true);
+
+  document.body.dataset.cnlTab = 'home';
+  document.body.dataset.cnlHome = CNL_HOME_LANDING;
+}
+
+function cnlStudyRow(title, detail, onClick) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'cnl-study-row';
+  const text = document.createElement('div');
+  const name = document.createElement('b');
+  name.textContent = title;
+  const sub = document.createElement('small');
+  sub.textContent = detail;
+  text.append(name, sub);
+  btn.appendChild(text);
+  btn.addEventListener('click', onClick);
+  return btn;
+}
+
+function cnlMountStudyResult(host) {
+  const area = cnl$('#aiResultArea');
+  if (!area || !host) return;
+  if (!cnlStudyResultHome) {
+    cnlStudyResultHome = { parent: area.parentNode, next: area.nextSibling };
+  }
+  host.appendChild(area);
+  area.classList.remove('ai-mode-hidden');
+}
+
+function cnlRestoreStudyResult() {
+  const area = cnl$('#aiResultArea');
+  if (!area || !cnlStudyResultHome || !cnlStudyResultHome.parent) return;
+  if (cnlStudyResultHome.next) {
+    cnlStudyResultHome.parent.insertBefore(area, cnlStudyResultHome.next);
+  } else {
+    cnlStudyResultHome.parent.appendChild(area);
+  }
+}
+
+function cnlStudyMountFor(pageId) {
+  const page = cnl$('#' + pageId);
+  if (!page) return null;
+  let mount = page.querySelector('.cnl-study-mount');
+  if (!mount) {
+    mount = document.createElement('div');
+    mount.className = 'cnl-study-mount';
+    page.appendChild(mount);
+  }
+  return mount;
+}
+
+async function cnlFetchStudyPack(kind) {
+  try {
+    const res = await fetch('/api/study-pack?kind=' + encodeURIComponent(kind), { cache: 'no-store' });
+    if (res.status === 404) return kind === 'flashcards' ? { decks: [] } : { quizzes: [] };
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (_) {
+    return null;
+  }
+}
+
+function cnlLibraryFolders() {
+  const names = {};
+  (typeof pendingDocuments !== 'undefined' ? pendingDocuments : []).forEach(doc => {
+    const folder = String(doc.folderName || doc.subject || '').trim() || 'Unfiled';
+    names[folder] = true;
+  });
+  return Object.keys(names).sort((a, b) => a.localeCompare(b));
+}
+
+function cnlFillSubjectSelect(select, extra) {
+  if (!select) return;
+  const names = Array.from(new Set(cnlLibraryFolders().concat(extra || [])))
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
+  select.textContent = '';
+  if (!names.length) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = 'No subjects yet';
+    select.appendChild(opt);
+    select.disabled = true;
+    return;
+  }
+  select.disabled = false;
+  names.forEach(name => {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    select.appendChild(opt);
+  });
+}
+
+function cnlStudySetup(pageId) {
+  const page = cnl$('#' + pageId);
+  const setup = page && page.querySelector('.cnl-study-setup');
+  if (!setup) return null;
+  setup.textContent = '';
+  const label = document.createElement('div');
+  label.className = 'cnl-field-label';
+  label.textContent = 'Subject';
+  const select = document.createElement('select');
+  select.className = 'cnl-study-select';
+  const actions = document.createElement('div');
+  actions.className = 'cnl-study-actions';
+  const solve = document.createElement('button');
+  solve.type = 'button';
+  solve.className = 'folder-btn primary';
+  solve.textContent = 'Solve existing';
+  const create = document.createElement('button');
+  create.type = 'button';
+  create.className = 'folder-btn';
+  create.textContent = 'Create new';
+  actions.append(solve, create);
+  setup.append(label, select, actions);
+  return { select, solve, create };
+}
+
+function cnlListHint(list, text) {
+  list.textContent = '';
+  const empty = document.createElement('div');
+  empty.className = 'cnl-study-empty';
+  empty.textContent = text;
+  list.appendChild(empty);
+}
+
+function cnlPageDecksByFolder() {
+  const fromPage = cnlPageFlashDecks();
+  const by = {};
+  fromPage.forEach(entry => {
+    const folder = String(entry.folderName || 'Unfiled');
+    const cards = (entry.data && entry.data.cards) || [];
+    if (!cards.length) return;
+    if (!by[folder]) by[folder] = { folder, decks: 0, cards: 0, entries: [] };
+    by[folder].decks += 1;
+    by[folder].cards += cards.length;
+    by[folder].entries.push(entry);
+  });
+  return by;
+}
+
+async function cnlFlashDecksByFolder() {
+  const pack = await cnlFetchStudyPack('flashcards');
+  const by = cnlPageDecksByFolder();
+  ((pack && pack.decks) || []).forEach(entry => {
+    const cards = (entry.data && entry.data.cards) || [];
+    if (!cards.length) return;
+    const folder = String(entry.folderName || 'Unfiled');
+    if (!by[folder]) by[folder] = { folder, decks: 0, cards: 0, entries: [] };
+    const key = String(entry.key || '');
+    if (key && by[folder].entries.some(row => String(row.key || '') === key)) return;
+    by[folder].decks += 1;
+    by[folder].cards += cards.length;
+    by[folder].entries.push(entry);
+  });
+  return by;
+}
+
+async function cnlPaintFlashPage() {
+  const page = cnl$('#cnlFlashPage');
+  const list = page && page.querySelector('.cnl-tab-list');
+  if (!list) return;
+  cnlRestoreStudyResult();
+  list.textContent = '';
+  const by = await cnlFlashDecksByFolder();
+  const setup = cnlStudySetup('cnlFlashPage');
+  if (!setup) return;
+  cnlFillSubjectSelect(setup.select, Object.keys(by));
+  cnlListHint(list, 'Choose a subject, then Solve existing or Create new.');
+  setup.solve.addEventListener('click', () => {
+    const folder = setup.select.value;
+    const group = by[folder];
+    if (!group || !group.entries.length) {
+      cnlListHint(list, 'No saved flashcards for this subject yet. Create new to make them.');
+      return;
+    }
+    list.textContent = '';
+    group.entries
+      .slice()
+      .sort((a, b) => String(a.documentName || '').localeCompare(String(b.documentName || ''))
+        || String(a.scopeLabel || '').localeCompare(String(b.scopeLabel || '')))
+      .forEach(entry => {
+        const cards = (entry.data && entry.data.cards) || [];
+        list.appendChild(cnlStudyRow(
+          String(entry.scopeLabel || entry.documentName || 'Deck'),
+          [entry.documentName, cards.length + ' card' + (cards.length === 1 ? '' : 's')]
+            .filter(Boolean).join(' \u00b7 '),
+          () => cnlOpenFlashDeck(entry)
+        ));
+      });
+  });
+  setup.create.addEventListener('click', () => cnlConfirmLibraryH1('flashcards'));
+}
+
+function cnlOpenFlashDeck(entry) {
+  const cards = (entry && entry.data && entry.data.cards) || [];
+  if (!cards.length || typeof window.aiRenderFlashcards !== 'function') {
+    cnlToast('Could not open those flashcards.');
+    return;
+  }
+  const mount = cnlStudyMountFor('cnlFlashPage');
+  cnlMountStudyResult(mount);
+  window.aiSetInterfaceMode?.('flashcards');
+  window.aiRenderFlashcards(
+    entry.data,
+    {
+      preserve: false,
+      descriptor: {
+        scopeKey: String(entry.key || entry.scopeLabel || 'deck'),
+        scopeLabel: String(entry.scopeLabel || entry.documentName || 'Flashcards')
+      }
+    }
+  );
+}
+
+async function cnlPaintQuizPage() {
+  const page = cnl$('#cnlQuizPage');
+  const list = page && page.querySelector('.cnl-tab-list');
+  if (!list) return;
+  cnlRestoreStudyResult();
+  list.textContent = '';
+  const pack = await cnlFetchStudyPack('quizzes');
+  const quizzes = (pack && pack.quizzes) || [];
+  const by = {};
+  quizzes.forEach(row => {
+    const folder = String(row.folder || 'Unfiled');
+    if (!by[folder]) by[folder] = [];
+    by[folder].push(row);
+  });
+  const setup = cnlStudySetup('cnlQuizPage');
+  if (!setup) return;
+  cnlFillSubjectSelect(setup.select, Object.keys(by));
+  cnlListHint(list, 'Choose a subject, then Solve existing or Create new.');
+  setup.solve.addEventListener('click', () => {
+    const folder = setup.select.value;
+    const rows = by[folder] || [];
+    if (!rows.length) {
+      cnlListHint(list, 'No saved quizzes for this subject yet. Create new to write them.');
+      return;
+    }
+    list.textContent = '';
+    rows
+      .slice()
+      .sort((a, b) => String(a.document || '').localeCompare(String(b.document || ''))
+        || String(a.headingText || '').localeCompare(String(b.headingText || '')))
+      .forEach(row => {
+        const count = Array.isArray(row.questions) ? row.questions.length : 0;
+        list.appendChild(cnlStudyRow(
+          String(row.headingText || 'Quiz'),
+          [row.document, count + ' question' + (count === 1 ? '' : 's')]
+            .filter(Boolean).join(' \u00b7 '),
+          () => cnlOpenSavedQuiz(row)
+        ));
+      });
+  });
+  setup.create.addEventListener('click', () => cnlConfirmLibraryH1('quiz'));
+}
+
+function cnlOpenSavedQuiz(row) {
+  if (!row || !Array.isArray(row.questions) || !row.questions.length) return;
+  if (typeof window.aiRenderQuiz !== 'function') {
+    cnlToast('Could not open that quiz.');
+    return;
+  }
+  const mount = cnlStudyMountFor('cnlQuizPage');
+  cnlMountStudyResult(mount);
+  window.aiSetInterfaceMode?.('quiz');
+  window.aiRenderQuiz(row);
+}
+
 function cnlInstallHome() {
   if (cnlHomeInstalled) return;
   cnlInstallHomeLanding();
   cnlInstallFsrsPanel();
+  cnlInstallStoragePanel();
   cnlInstallRapidRevision();
   cnlInstallPdfShelf();
+  cnlInstallNotebookShelf();
   cnlInstallPerformance();
   cnlInstallCredit();
+  cnlInstallChrome();
   if (!cnl$('#cnlHomeBack') || !cnl$('#cnlHomeDeepDive') || !cnl$('#cnlHomeRapidRevision')) return;
-  if (!cnl$('#cnlHomePerformance') || !cnl$('#cnlPerformance')) return;
+  if (!cnl$('#cnlPerformance')) return;
   if (!cnl$('#cnlHomePdfs') || !cnl$('#cnlPdfShelf')) return;
+  if (!cnl$('#cnlHomeNotebooks') || !cnl$('#cnlNotebookShelf')) return;
   cnlHomeInstalled = true;
 
-  // HOME goes straight to the landing, where the AI controls and the log live.
-  // The Snapshots mode's own back arrow is different: it steps out of a
-  // chapter, then a subject, and only then leaves the mode.
-  cnl$('#cnlHomeBack').addEventListener('click', () => cnlSetHomeMode(CNL_HOME_LANDING));
-  cnl$('#cnlHomeDeepDive').addEventListener('click', () => cnlSetHomeMode(CNL_HOME_DEEP));
+  cnl$('#cnlHomeBack').addEventListener('click', () => {
+    cnlSetTab('home');
+    cnlSetHomeMode(CNL_HOME_LANDING);
+  });
+  cnl$('#cnlHomeDeepDive').addEventListener('click', async () => {
+    cnlSetHomeMode(CNL_HOME_DEEP);
+    let empty = true;
+    try { empty = !pendingDocuments.length; } catch (_) {}
+    if (empty && typeof loadServerLibrary === 'function') {
+      try { await loadServerLibrary(); } catch (_) {}
+      cnlSetHomeMode(CNL_HOME_DEEP);
+    } else if (typeof renderHomeScreen === 'function') {
+      renderHomeScreen();
+    }
+  });
   cnl$('#cnlHomeRapidRevision').addEventListener('click', () => {
+    cnlRapidLoading = true;
     cnlSetHomeMode(CNL_HOME_RAPID);
     cnlRefreshHomePosters(true);
   });
   cnl$('#cnlHomePdfs').addEventListener('click', () => {
     cnlSetHomeMode(CNL_HOME_PDF);
-    // Forced, because the folder is the user's own: they may have dropped a book
-    // into it since the last look, and the shelf is the only thing that would say so.
     cnlPdfFetch(true);
   });
-  // No fetch here: entering the mode recalculates inside cnlSetHomeMode, which is what
-  // makes the summary show a quiz that was finished a moment ago.
-  cnl$('#cnlHomePerformance').addEventListener('click',
-    () => cnlSetHomeMode(CNL_HOME_PERFORMANCE));
+  cnl$('#cnlHomeNotebooks').addEventListener('click', () => {
+    cnlSetHomeMode(CNL_HOME_NOTEBOOK);
+    cnlPdfFetch(true);
+  });
   cnl$('#cnlRapidBack').addEventListener('click', cnlRapidBack);
-  cnl$('#cnlRapidRefresh').addEventListener('click', () => cnlRefreshHomePosters(true));
+  cnl$('#cnlRapidRefresh').addEventListener('click', () => cnlRefreshLibrary());
   cnl$('#cnlPerfRefresh').addEventListener('click', () => cnlRefreshPerformance(true));
+  cnlInstallLibraryRefresh();
 
   cnlSetHomeMode(CNL_HOME_LANDING);
+  cnlInstallNoteWait();
+  cnlEnsureLibraryWait();
   cnlRefreshHomePosters(true);
+  try { cnlPaintH1Coverage(true); } catch (_) {}
+}
+
+function cnlInstallLibraryRefresh() {
+  if (cnl$('#cnlLibraryRefresh')) return;
+  const btn = document.createElement('button');
+  btn.id = 'cnlLibraryRefresh';
+  btn.type = 'button';
+  btn.className = 'icon-btn';
+  btn.textContent = '\u27f3';
+  btn.title = 'Refresh from Master';
+  btn.setAttribute('aria-label', 'Refresh from Master');
+  btn.addEventListener('click', () => cnlRefreshLibrary());
+  const actions = cnl$('.reader-header-actions');
+  if (actions) actions.appendChild(btn);
+  else cnl$('.app-header')?.appendChild(btn);
+}
+
+async function cnlRefreshLibrary() {
+  if (window.cnlLibraryRefreshing) return;
+  window.cnlLibraryRefreshing = true;
+  const buttons = cnl$$('#cnlLibraryRefresh, #cnlPdfRefresh, #cnlNbRefresh, #cnlRapidRefresh');
+  buttons.forEach(btn => {
+    btn.disabled = true;
+    btn.classList.add('cnl-busy');
+  });
+  const home = cnl$('#homeScreen');
+  const mode = home && home.dataset.cnlHome;
+  try {
+    const res = await fetch('/api/refresh', { cache: 'no-store' });
+    if (!res.ok) throw new Error('Could not refresh from Master.');
+    const data = await res.json().catch(() => ({}));
+    if (typeof loadServerLibrary === 'function') {
+      await loadServerLibrary();
+      if (mode && mode !== CNL_HOME_LANDING) cnlSetHomeMode(mode);
+    }
+    await cnlPdfFetch(true);
+    try { await cnlPaintH1Coverage(true); } catch (_) {}
+    try { await cnlRefreshHomePosters(true); } catch (_) {}
+    const notes = Number(data.notes) || 0;
+    const pdfs = Number(data.pdfs) || 0;
+    const notebooks = Number(data.notebooks) || 0;
+    cnlToast('Updated \u00b7 ' + notes + ' notes \u00b7 ' + pdfs + ' PDFs \u00b7 '
+      + notebooks + ' notebooks');
+  } catch (err) {
+    cnlToast((err && err.message) || 'Could not refresh from Master.');
+  } finally {
+    window.cnlLibraryRefreshing = false;
+    buttons.forEach(btn => {
+      btn.disabled = false;
+      btn.classList.remove('cnl-busy');
+    });
+  }
 }
 
 function cnlRapidRender() {
@@ -4361,8 +7675,12 @@ function cnlRapidRenderSubjects(body) {
   cnlRapidSetPath([]);
   const groups = cnlHomePosters.subjects;
   if (!groups.length) {
-    body.appendChild(cnlEmptyPanel('No saved snapshots yet.',
-      'Create a snapshot in any note and its subject folder appears here.'));
+    body.appendChild(cnlEmptyPanel(
+      cnlRapidLoading ? 'Loading snapshots…' : 'No saved snapshots yet.',
+      cnlRapidLoading
+        ? 'Reading snapshot files from FIREBASE MASTER.'
+        : 'Create a snapshot in any note and its subject folder appears here.'
+    ));
     return;
   }
 
@@ -4546,34 +7864,40 @@ async function cnlPosterDelete(ref, row) {
 }
 
 async function cnlRapidOpen(ref) {
-  // The note is opened before the poster rather than the poster being shown on
-  // its own, because Save, Review and the read/reviewed counts all hang off the
-  // open document. Every note the desktop app serves lives in pendingDocuments
-  // with its blob fetched on open, so that is where the poster's doc resolves.
-  const record = pendingDocuments.find(p => p.serverRelativePath === ref.doc);
-  if (!record) {
-    cnlToast('That note is no longer in the library.');
-    return;
-  }
-
-  // The heading level travels in the stored scope key, and the reader wants it
-  // alongside the index to land on the right section.
-  const level = /^h(\d)-/.exec(String(ref.scopeKey || ''));
-  currentSubject = record.folderName || cnlRapidSubject;
-  currentReaderDocKey = record.pendingKey;
-
+  // Snapshots category opens the saved sheet itself. The note stays closed so
+  // back from the snapshot returns to this list, not the reader.
+  const wait = cnlWaitDialog(
+    'Opening snapshot',
+    'Loading “' + (ref.title || ref.scopeLabel || 'snapshot') + '”.'
+  );
   try {
-    await openPendingDocument(record.pendingKey, ref.headingIndex, level ? Number(level[1]) : null);
+    const url = '/api/poster?doc=' + encodeURIComponent(ref.doc || '')
+      + '&documentKey=' + encodeURIComponent(ref.documentKey || '')
+      + '&scope=' + encodeURIComponent(ref.scopeKey || '');
+    const res = await fetch(url, { cache: 'no-store' });
+    const saved = await res.json().catch(() => null);
+    const data = saved && (saved.data || (saved.payload && saved.payload.data));
+    if (!data) {
+      cnlToast('That saved snapshot could not be loaded.');
+      return;
+    }
+    const opened = window.cnlOpenSavedPosterData?.(data, {
+      scopeKey: ref.scopeKey,
+      scopeValue: ref.scopeValue,
+      scopeLabel: ref.scopeLabel || ref.title,
+      headingIndex: ref.headingIndex,
+      documentKey: ref.documentKey,
+      docName: ref.displayName || ref.title,
+      saved: true,
+      savedAt: ref.savedAt,
+      provider: ref.provider
+    });
+    if (!opened) cnlToast('That saved snapshot could not be loaded.');
   } catch (err) {
-    cnlToast('Could not open that note.');
-    return;
+    cnlFail(err);
+  } finally {
+    wait.close();
   }
-
-  setAppView('reader');
-  renderReaderSidebar(getCurrentReaderDocument() || record);
-
-  const opened = await window.cnlOpenSavedPosterByRef?.(ref);
-  if (!opened) cnlToast('That saved snapshot could not be loaded.');
 }
 
 async function cnlRefreshHomePosters(force) {
@@ -4582,16 +7906,29 @@ async function cnlRefreshHomePosters(force) {
   const now = Date.now();
   if (!force && now - cnlHomeFetchedAt < 1500) return;
   cnlHomeFetchedAt = now;
+  const onRapid = cnl$('#homeScreen')?.dataset.cnlHome === CNL_HOME_RAPID;
+  cnlRapidLoading = true;
+  if (onRapid) cnlRapidRender();
+  const haveSubjects = (cnlHomePosters.subjects || []).length > 0;
+  const wait = force && onRapid && !haveSubjects
+    ? cnlWaitDialog('Loading snapshots', 'Reading the catalog from Master.')
+    : null;
 
   let data = null;
   try {
     const res = await fetch('/api/posters', { cache: 'no-store' });
     if (res.ok) data = await res.json();
   } catch (_) { data = null; }
+  cnlRapidLoading = false;
+  wait?.close();
 
   // A failed request leaves the last good listing alone. An empty Snapshots would
   // read as "your posters are gone", which is not what happened.
   if (!data) return;
+  if (onRapid && !cnlSnapFollowUp) {
+    cnlSnapFollowUp = true;
+    setTimeout(() => { cnlRefreshHomePosters(true); }, 2500);
+  }
 
   cnlHomePosters = {
     today: data.today || { read: 0, reviewed: 0 },
@@ -4621,6 +7958,10 @@ function cnlWatchHomeScreen() {
     // than the two delete handlers, which clear up after themselves.
     cnlDropEmptySubjects();
     cnlRefreshHomePosters(false);
+    try { cnlPaintH1Coverage(false); } catch (_) {}
+    try {
+      if (pendingDocuments.length) cnlCloseLibraryWait();
+    } catch (_) {}
     return result;
   };
   wrapped.cnlWrapsHome = true;
@@ -4653,10 +7994,10 @@ const CNL_INK_TOOLS = {
   'pen-bold': { color: '#AF3E3E', width: 2, hl: false, wash: false, label: 'Bold' },
   'highlight-rose': { color: '#FFEAEA', width: 14, hl: true, wash: true, label: 'Rose' },
   'highlight-lemon': { color: '#FFF9BD', width: 14, hl: true, wash: true, label: 'Lemon' },
-  'highlight-peach': { color: '#FFD6BA', width: 14, hl: true, wash: true, label: 'Peach' },
+  'highlight-peach': { color: '#CCFBFA', width: 14, hl: true, wash: true, label: 'Mint' },
   'underline-rose': { color: '#E89090', width: 2, hl: true, wash: false, label: 'Rose' },
   'underline-lemon': { color: '#D4C04A', width: 2, hl: true, wash: false, label: 'Lemon' },
-  'underline-peach': { color: '#E8A070', width: 2, hl: true, wash: false, label: 'Peach' },
+  'underline-peach': { color: '#B1E5E6', width: 2, hl: true, wash: false, label: 'Mint' },
   eraser: { color: '#667395', width: 22, hl: false, wash: false, eraser: true, label: 'Eraser' }
 };
 
@@ -4676,15 +8017,15 @@ const CNL_INK_LADDERS = {
 };
 
 const CNL_INK_TIP_KEY = 'cnlInkTipsV1';
+const CNL_INK_TOOL_KEY = 'cnlInkLastToolV1';
 
 // Undo is bounded because every entry holds the stroke it removed. A revision pass
 // over one chapter is tens of strokes; this is far past it and still cheap.
 const CNL_INK_MAX_UNDO = 200;
 
-// A stroke is sampled per pointer event, which on a 240Hz pen is a lot of points
-// for one line. Anything closer than this to the previous point adds nothing the
-// curve does not already say.
-const CNL_INK_MIN_STEP = 1.1;
+// Drop samples that did not actually move. This is not smoothing: it only skips
+// duplicates the coalesced pointer list repeats. The stroke is the points.
+const CNL_INK_MIN_STEP = 0.25;
 
 const cnlInkState = {
   doc: null, host: null, wash: null, pen: null,
@@ -4694,7 +8035,12 @@ const cnlInkState = {
   // them rather than folded into them, so moving the ink onto a reflowed page is
   // one multiplication from a known base instead of a chain of deltas that drifts.
   baseWidth: 0,
-  saveTimer: null, loadToken: 0, dirty: false, observer: null, sizeTimer: null
+  // Window of the long note the two canvases currently back. PDF pages and
+  // notebook sheets keep these equal to the full surface. A chapter used to
+  // back the whole scrollHeight, which is what made inked notes hitch.
+  sliceTop: 0, sliceW: 0, sliceH: 0,
+  saveTimer: null, loadToken: 0, dirty: false, observer: null, sizeTimer: null,
+  paintFrame: 0, ptr: null, scrollFn: null, scrollFrame: 0
 };
 
 function cnlInkFamilyOf(id) {
@@ -4723,11 +8069,75 @@ function cnlInkSetTip(family, value) {
   try { localStorage.setItem(CNL_INK_TIP_KEY, JSON.stringify(tips)); } catch (_) {}
 }
 
+function cnlInkLastTool() {
+  try {
+    const id = localStorage.getItem(CNL_INK_TOOL_KEY);
+    if (id && CNL_INK_TOOLS[id]) return id;
+  } catch (_) {}
+  return 'pen-medium';
+}
+
+function cnlInkRememberTool(id) {
+  if (!id || !CNL_INK_TOOLS[id]) return;
+  try { localStorage.setItem(CNL_INK_TOOL_KEY, id); } catch (_) {}
+}
+
 function cnlInkWidthFor(id) {
   const tool = CNL_INK_TOOLS[id];
   if (!tool) return 2;
   const family = cnlInkFamilyOf(id);
   return family ? cnlInkTips()[family] : tool.width;
+}
+
+/* A stored tip is CSS pt, the same unit Master keeps on a stroke. Canvas space
+   is CSS pixels, and 1pt is 96/72 px at the CSS reference DPI - which is also
+   the first half of Master's strokeWidthPx before density. Density itself is
+   the canvas backing ratio, so drawing `w` as pixels made a 1.5pt nib two
+   device pixels on a 150% display and the stroke looked stepped. */
+function cnlInkTipPx(width) {
+  return Math.max(0.2, Number(width) * (96 / 72));
+}
+
+function cnlInkCursorRing(color) {
+  const hex = String(color || '').replace('#', '');
+  if (hex.length < 6) return '#292664';
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  if ([r, g, b].some(n => Number.isNaN(n))) return '#292664';
+  return (r * 299 + g * 587 + b * 114) / 1000 > 170 ? '#555879' : 'rgba(255,255,255,.85)';
+}
+
+/* A CSS cursor whose nib is the live colour and thickness, hotspot on the
+   centre so the mark lands under the dot rather than beside a crosshair.
+   Windows scales any cursor smaller than 32px up to 32px, which used to make
+   a Fine nib look several times thicker than the stroke it draws. The circle
+   is therefore painted at true tip size inside a 32px (or larger) sheet. */
+function cnlInkCursor() {
+  const id = cnlInkState.tool;
+  const tool = id && CNL_INK_TOOLS[id];
+  if (!tool) return '';
+  const zoom = cnlInkState.host ? cnlCssZoom(cnlInkState.host) : 1;
+  const diameter = Math.max(2, Math.min(48, cnlInkTipPx(cnlInkWidthFor(id)) * zoom));
+  const ring = diameter < 6 ? 0.5 : 1;
+  const size = Math.max(32, Math.ceil(diameter + ring * 2 + 2));
+  const mid = size / 2;
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size
+    + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '">'
+    + '<circle cx="' + mid + '" cy="' + mid + '" r="' + (diameter / 2)
+    + '" fill="' + tool.color + '" stroke="' + cnlInkCursorRing(tool.color)
+    + '" stroke-width="' + ring + '"/></svg>';
+  const hot = Math.round(mid);
+  return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") '
+    + hot + ' ' + hot + ', crosshair';
+}
+
+function cnlInkSyncCursor() {
+  const css = cnlInkState.tool ? cnlInkCursor() : '';
+  cnl$$('.cnl-ink-pen').forEach(layer => {
+    layer.style.cursor = layer.classList.contains('cnl-ink-live') ? css : '';
+  });
+  if (cnlInkState.host) cnlInkState.host.style.cursor = css;
 }
 
 /* The surface the ink is being drawn on, and what it is filed under.
@@ -4743,11 +8153,17 @@ function cnlInkWidthFor(id) {
    is also how the thing it is imitating works. */
 let cnlInkOverride = null;
 
-function cnlInkSetOverride(element, doc) {
+function cnlInkSetOverride(element, doc, scope) {
   // Whatever is unsaved belongs to the surface being left, not the one arriving.
   cnlInkSave();
-  cnlInkOverride = element && doc ? { el: element, doc: String(doc) } : null;
+  cnlInkOverride = element && doc
+    ? { el: element, doc: String(doc), scope: scope || 'note' }
+    : null;
   cnlInkState.doc = null;
+}
+
+function cnlInkFileScope() {
+  return (cnlInkOverride && cnlInkOverride.scope) || 'note';
 }
 
 function cnlInkSurface() {
@@ -4757,39 +8173,1235 @@ function cnlInkSurface() {
   return cnl$('#paper');
 }
 
+/* The surface the user can actually see. Notes work because the bound canvas is
+   the one on #paper. A snapshot, notebook or PDF was leaving that notes canvas
+   armed, so the overlay in front ate the clicks and nothing drew. */
+function cnlInkWantedSurface() {
+  const backdrop = cnl$('#aiPosterBackdrop');
+  if (backdrop && backdrop.classList.contains('show')) {
+    const page = cnl$('#aiPosterPage');
+    if (page) {
+      return { el: page, doc: cnlPosterInkKey() || 'snapshot', scope: 'poster' };
+    }
+  }
+  const home = cnl$('#homeScreen');
+  const mode = home && home.dataset.cnlHome;
+  if (mode === 'notebook' && cnlNbState && cnlNbState.open) {
+    const sheet = cnl$('#cnlNbSheet');
+    if (sheet) {
+      return {
+        el: sheet,
+        doc: cnlNbInkDoc(cnlNbState.open, cnlNbState.page),
+        scope: 'note'
+      };
+    }
+  }
+  if (mode === 'pdf' && cnlPdfState && cnlPdfState.doc && cnlPdfState.slots && cnlPdfState.slots.length) {
+    const current = (cnlInkState.host && cnlInkState.host.classList
+      && cnlInkState.host.classList.contains('cnl-pdf-page')
+      && cnlInkState.host.isConnected) ? cnlInkState.host : null;
+    const slot = current || cnlPdfState.slots[cnlPdfVisiblePage()] || cnlPdfState.slots[0];
+    if (slot) return { el: slot, doc: cnlPdfInkDoc(slot), scope: 'note' };
+  }
+  const paper = cnl$('#paper');
+  return paper ? { el: paper, doc: null, scope: 'note' } : null;
+}
+
+function cnlInkSyncLive() {
+  cnl$$('.cnl-ink-pen').forEach(layer => {
+    layer.classList.toggle('cnl-ink-live', !!cnlInkState.tool && layer === cnlInkState.pen);
+  });
+  cnlInkSyncCursor();
+}
+
+function cnlInkEnsureSurface() {
+  const want = cnlInkWantedSurface();
+  if (!want || !want.el) return;
+  const onPaper = want.el.id === 'paper';
+  if (onPaper) {
+    if (cnlInkOverride) cnlInkSetOverride(null, null);
+  } else if (!(cnlInkOverride && cnlInkOverride.el === want.el && cnlInkOverride.doc === want.doc)) {
+    if (!want.doc) return;
+    cnlInkSetOverride(want.el, want.doc, want.scope);
+  }
+  if (cnlInkState.host === want.el && cnlInkState.pen && cnlInkState.pen.isConnected) {
+    cnlInkSyncLive();
+    return;
+  }
+  cnlInkOnSurface();
+  cnlInkSyncLive();
+}
+
 function cnlInkDoc() {
   if (cnlInkOverride) return cnlInkOverride.doc;
+
   // The same record the layout and snapshot routes resolve against, so a note's ink
   // is filed under the path the rest of its study data already uses.
   let record = null;
   try {
     record = (typeof getCurrentReaderDocument === 'function') ? getCurrentReaderDocument() : null;
   } catch (_) { record = null; }
-  const path = (record && record.serverRelativePath) ? String(record.serverRelativePath) : '';
-  return path || null;
+  if (record && record.serverRelativePath) return String(record.serverRelativePath);
+
+  /* That record is keyed on currentReaderDocKey, which several ways into the reader
+     leave unset - the note renders, the key does not follow it, and the lookup comes
+     back null with a note plainly on screen. Ink then had nowhere to be filed and
+     every stroke was dropped on the way to disk, silently, because a save with no
+     document to save against returns rather than complains.
+
+     readerDocLabel is written by renderDocumentBlob itself, so it is set whenever
+     something has actually been rendered, whichever route rendered it. It holds
+     display text rather than a path, so the path comes from matching it against the
+     library the app already has in memory. */
+  let label = null;
+  try {
+    label = (typeof readerDocLabel !== 'undefined') ? readerDocLabel : null;
+  } catch (_) { label = null; }
+  if (!label || !label.name) return null;
+
+  let docs = [];
+  try {
+    docs = (typeof allCurrentDocuments === 'function') ? allCurrentDocuments() : [];
+  } catch (_) { docs = []; }
+
+  const wanted = String(label.name).trim().toLowerCase();
+  const folder = label.folder ? String(label.folder).trim().toLowerCase() : null;
+  const named = docs.filter(d => {
+    if (!d || !d.serverRelativePath) return false;
+    const name = String(d.displayName || d.fileName || '')
+      .replace(/\.docx$/i, '').trim().toLowerCase();
+    return name === wanted;
+  });
+
+  // Two notes of the same name in different subjects are two notes. Where the folder
+  // tells them apart, use it; where it does not, file nothing rather than file the
+  // marks against the wrong note.
+  if (named.length === 1) return String(named[0].serverRelativePath);
+  const inFolder = named.filter(
+    d => String(d.folderName || '').trim().toLowerCase() === folder);
+  return inFolder.length === 1 ? String(inFolder[0].serverRelativePath) : null;
+}
+
+/* =========================================================================
+   Slides: a teaching deck made from a note, drawn in the snapshot's language
+   =========================================================================
+
+   The same material a snapshot is built from, laid out as cards instead of a
+   sheet. Nothing here is new machinery: the scope descriptor, the study material,
+   the provider call and the file the deck is saved into are all the snapshot's,
+   and the only reason a deck is not simply a snapshot is that it is read a card
+   at a time rather than scrolled. The `slides-` prefix on its scope key is what
+   keeps it out of the Snapshots list - the same trick a flashcard deck uses.  */
+
+/* How far the fitter may shrink a crowded card, and in what steps. */
+const CNL_SLIDE_MIN_FIT = 0.55;
+const CNL_SLIDE_FIT_STEP = 0.03;
+
+/* A heading the model has carried onto another card. */
+const CNL_SLIDE_CONTINUED = /\s*[(\[\u2014\u2013-]*\s*cont(?:inued|\.)?\s*[)\]]*\s*$/i;
+
+/* Where a wrapped bullet keeps its words, and what sits under it. A deck is
+   written by a model, and the shape it answers in has drifted between models and
+   between versions of the schema, so every name that has been seen is read rather
+   than the bullet being dropped for having the wrong key. */
+const CNL_SLIDE_TEXT_KEYS = ['text', 'point', 'label', 'content', 'title', 'heading', 'step'];
+const CNL_SLIDE_SUB_KEYS = ['subs', 'subBullets', 'subpoints', 'subPoints', 'bullets', 'points'];
+
+/* Keys the card already draws. Anything else a deck carries is swept up and
+   shown rather than leaving a blank card. */
+const CNL_SLIDE_HANDLED = new Set([
+  'title', 'layout', 'bullets', 'bulletGroups', 'leftBullets', 'rightBullets',
+  'numbered', 'groups', 'boxes', 'tables', 'flowcharts', 'keyPoint', 'speakerNotes',
+  'section', 'subtitle', 'visual',
+]);
+
+const CNL_SLIDE_LABEL_BOLD = /^\s*\*\*\s*([^:\n]{2,80}:)\s*\*\*/;
+const CNL_SLIDE_LABEL_PLAIN = /^\s*([^:\n]{2,80}:)/;
+const CNL_SLIDE_LEADING_NUMBER = /^\s*\d+[.)]\s*/;
+
+/* What the model is asked for. Verbatim from the master's own teaching prompt, so
+   a deck made here reads like a deck made on the phone. */
+const CNL_SLIDES_PROMPT = `Create a clean **teaching slide deck** from the selected study material, using the same content philosophy as the poster.
+
+Requirements:
+- Use only the supplied material; do not add unsupported facts.
+- Preserve the source order from first line to last line.
+- Start with a title slide.
+- Keep only a **small number of broad major headings** as slide titles. Use major sections such as **Definition, Etiology/Classification, Pathogenesis, Clinical Features, Diagnosis/Investigations, Complications, and Management** when present in the source.
+- **Do not create a new slide or heading for every minor subsection, category, organ system, or teaching point.** Minor headings should usually become structured content inside the relevant major slide.
+- If one major section is too large for a single slide, continue it across additional slides using the **same major heading**, optionally with "(continued)".
+
+## Core writing rule
+- **Use fewer words to say more.** Remove filler, repetition, and explanatory padding while preserving every clinically important idea.
+- Write **telegraphic clinical phrases, not sentences**. Drop articles, linking verbs and lead-ins ("It is important to note that", "This condition is characterised by").
+- Do not make the deck skeletal. Compression should come primarily from **better structure**, not from deleting useful content.
+- A slide is a fixed frame that cannot scroll. When a heading has more content than fits sparsely, **continue it on the next slide** under the same major heading - never crowd one slide.
+
+## Hard limits per slide
+These are limits, not targets; fewer is better.
+- At most **5 Level-1 bullets** in total across the slide (counting any inside \`groups\`), each at most **10 words**.
+- At most **2 subheadings** (\`groups\`) per slide.
+- At most **3 Level-2 sub-bullets** under a bullet, each at most **8 words**.
+- At most **2 text boxes** (\`boxes\`) per slide, each a heading plus up to 3 short lines.
+- At most **one** table or flowchart per slide; a table you build yourself is at most **4 columns and 5 rows**; flowchart at most **5 steps**, each a few words.
+- A table copied from the source keeps all of its columns; if it is too tall for one slide, carry the remaining rows onto the next slide under the same heading rather than deleting them.
+- A cell or flow step is a label or value, not a sentence.
+- Do not put a table and a flowchart on the same slide, or a table beside a long numbered list.
+
+## How to build a slide
+Slides are drawn in the same language as a revision snapshot. Build every slide out of these elements, in this order of preference.
+
+1. **Major heading** - the slide \`title\`, drawn as the coloured head band. Every slide a heading runs across repeats that heading, with "(continued)" on the later ones, so they read as one shaded section.
+2. **Subheadings inside the slide** - \`groups\`. A subheading is a short bold heading with its own bullets or numbered list under it. Use one whenever a slide covers two named parts of its heading (for example "Clinical features" then "Red flags"). This, not a table, is the normal way to hold two ideas on one slide.
+3. **Labels** - open a bullet with a short \`Label:\` when the point names a category (\`Onset:\`, \`First line:\`, \`Monitoring:\`, \`Hallmark:\`). The label is coloured for you; do not bold it yourself, and do not write a label that only restates the sentence after it.
+4. **Two-level bullets** - this is the backbone of the deck. A Level-1 bullet states the idea; Level-2 sub-bullets under it hold the causes, examples, tests, drugs, exceptions or qualifiers. Use \`bulletGroups\` (\`text\` with \`subBullets\`) whenever a point has details, rather than stretching one long bullet.
+5. **Text boxes** - \`boxes\`, each a \`heading\` with its own \`text\` or \`bullets\`, drawn set apart from the section. Use a box to lift one self-contained item off the slide: a definition, a diagnostic criteria set, a dose regimen, a classic triad, a caveat. At most one or two per slide, and never for content that is simply the next bullet.
+6. **Numbered lists** - \`numbered\`, for anything genuinely ordered: stages, steps, algorithms, criteria that are counted.
+7. **Flowcharts** - for a mechanism or a decision pathway, as a few short steps.
+8. **Tables** - in two cases only.
+   - **The source already has a table.** A table in the notes is fenced in the study material as \`[TABLE]\` ... \`[/TABLE]\`, one row per line with cells separated by \` | \`. **Always keep such a table as a table**, with its first row as the headers and its own rows and column order preserved. Shorten long cells to key words, drop a row only if the slide cannot hold it (then continue the table on the next slide under the same heading), and give it a short title. Never rewrite a fenced table into bullets or prose.
+   - **The facts are truly parallel and read across columns** - a comparison of two or more entities, or one attribute measured across several options. If a table would have one real column of content, or a column that just repeats the row label, write it as bullets with labels or a subheading instead. Never build a table for a plain list, and never turn prose into a two-column table just to shorten it.
+
+## Emphasis
+Bold carries the point of the slide, so it must stay rare enough to stand out.
+- Bold the **drug names, doses, thresholds, cut-off values, diagnostic criteria, and defining terms**.
+- Roughly **one or two bolded fragments per bullet at most**; never bold a whole bullet.
+- Use \`keyPoint\` only for the single highest-yield line of the slide, in under 15 words.
+
+- Do not repeat the same information in bullets and again in a box, table or flowchart. Choose the one structure that carries it best.
+- Use flat Level-1 bullets with no sub-bullets only when the points really are simple and parallel.
+
+## Density and hierarchy
+- Aim for **3-4 Level-1 ideas per slide**, with Level-2 bullets beneath them when required.
+- A main bullet must fit on **one line**; move supporting detail into Level-2 bullets instead of lengthening the main bullet.
+- Level-2 bullets should be **shorter than the parent bullet**.
+- Avoid excessive fragmentation: closely related words should stay together.
+- Use two-column layout when it clearly improves a broad section, but do not force two columns when a table, numbered list, or flowchart is clearer.
+
+## Clinical preservation
+- Keep essential **criteria, thresholds, drug names/doses/routes/frequency/duration, mechanisms, exceptions, complications, prognostic markers, and important investigation findings** visible on the slide when supported by the source.
+- speakerNotes may add narration, but **must not become a dumping ground for important source content removed from the slide**.
+
+Before returning JSON, check every slide against the hard limits above and against this shape: **major heading -> subheadings, labelled two-level bullets and at most one boxed item -> no prose**. Check that every \`[TABLE]\` block in the source appears as a table in the deck, and rewrite any table you invented as bullets unless its columns genuinely compare. Split any slide that exceeds a limit into two slides under the same heading rather than trimming clinical content.
+- Return valid structured JSON matching the slides schema.`;
+
+/* The shape the answer has to come back in.
+
+   Gemini's responseSchema, which is also what the app's OpenAI and OpenRouter
+   calls translate from, so one schema serves all three providers the way the
+   snapshot's does. Everything below `slides` is optional: a card is allowed to be
+   bullets alone, and a model that fills in every field at once would be ignoring
+   the prompt's own "fewer is better". */
+const CNL_SLIDES_SCHEMA = (() => {
+  const line = { type: 'STRING' };
+  const lines = { type: 'ARRAY', items: line };
+  const bullet = {
+    type: 'OBJECT',
+    properties: { text: line, subBullets: lines },
+    required: ['text'],
+  };
+  const bullets = { type: 'ARRAY', items: bullet };
+  return {
+    type: 'OBJECT',
+    properties: {
+      title: line,
+      subtitle: line,
+      slides: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            title: line,
+            layout: { type: 'STRING', enum: ['title', 'one-column', 'two-column'] },
+            bullets: bullets,
+            leftBullets: bullets,
+            rightBullets: bullets,
+            numbered: bullets,
+            groups: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: { heading: line, bullets: bullets, numbered: bullets },
+                required: ['heading'],
+              },
+            },
+            boxes: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: { heading: line, text: line, bullets: lines },
+                required: ['heading'],
+              },
+            },
+            tables: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  title: line,
+                  headers: lines,
+                  rows: { type: 'ARRAY', items: lines },
+                },
+                required: ['headers', 'rows'],
+              },
+            },
+            flowcharts: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: { title: line, steps: lines },
+                required: ['steps'],
+              },
+            },
+            keyPoint: line,
+            speakerNotes: line,
+          },
+          required: ['title'],
+        },
+      },
+    },
+    required: ['title', 'slides'],
+  };
+})();
+
+/* ---------- reading a deck, however the model wrote it ---------- */
+
+function cnlSlidePlain(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'object') return '';
+  return String(value);
+}
+
+/* One bullet and whatever sits under it, out of an array that may hold plain
+   strings, wrapped objects, or further arrays. */
+function cnlSlidePoints(array, limit = 8) {
+  if (!Array.isArray(array)) return [];
+  const out = [];
+  for (const item of array) {
+    if (out.length >= limit) break;
+    if (Array.isArray(item)) {
+      out.push(...cnlSlidePoints(item, limit - out.length));
+    } else if (item && typeof item === 'object') {
+      const key = CNL_SLIDE_TEXT_KEYS.find(k => cnlSlidePlain(item[k]));
+      const text = key ? cnlSlidePlain(item[key]) : '';
+      const subKey = CNL_SLIDE_SUB_KEYS.find(k => Array.isArray(item[k]) && item[k].length);
+      const subs = subKey ? cnlSlidePoints(item[subKey], 5).map(p => p.text) : [];
+      if (text || subs.length) out.push({ text, subs });
+    } else {
+      const text = cnlSlidePlain(item);
+      if (text) out.push({ text, subs: [] });
+    }
+  }
+  return out;
+}
+
+function cnlSlideEscape(raw) {
+  return String(raw == null ? '' : raw)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+/* The snapshot's two inline marks, and only those: an opening `Label:` in navy,
+   and `**emphasis**` in plum. Everything else is escaped, because this text came
+   from a model and is about to be written into the page as HTML. */
+function cnlSlideInline(raw, withLabels = true) {
+  let text = String(raw || '');
+  if (!text.trim()) return '';
+  let out = '';
+
+  if (withLabels) {
+    const bold = CNL_SLIDE_LABEL_BOLD.exec(text);
+    const plain = (!bold && !text.trimStart().startsWith('**'))
+      ? CNL_SLIDE_LABEL_PLAIN.exec(text) : null;
+    const match = bold || plain;
+    if (match) {
+      out += '<span class="cnl-slide-label">' + cnlSlideEscape(match[1].trim()) + '</span>';
+      text = text.slice(match[0].length).trimStart();
+      if (text) out += ' ';
+    }
+  }
+
+  let i = 0;
+  while (i < text.length) {
+    const open = text.indexOf('**', i);
+    if (open < 0) { out += cnlSlideEscape(text.slice(i)); break; }
+    if (open > i) out += cnlSlideEscape(text.slice(i, open));
+    const close = text.indexOf('**', open + 2);
+    if (close < 0) { out += cnlSlideEscape(text.slice(open)); break; }
+    out += '<strong>' + cnlSlideEscape(text.slice(open + 2, close)) + '</strong>';
+    i = close + 2;
+  }
+  return out;
+}
+
+/* ---------- drawing one card ---------- */
+
+function cnlSlideListHtml(items) {
+  if (!items.length) return '';
+  let out = '<ul class="cnl-slide-list">';
+  for (const point of items) {
+    out += '<li class="cnl-slide-li">' + cnlSlideInline(point.text);
+    if (point.subs.length) {
+      out += '<ul class="cnl-slide-list">';
+      for (const sub of point.subs) {
+        out += '<li class="cnl-slide-li sub">' + cnlSlideInline(sub) + '</li>';
+      }
+      out += '</ul>';
+    }
+    out += '</li>';
+  }
+  return out + '</ul>';
+}
+
+function cnlSlideNumberedHtml(items) {
+  if (!items.length) return '';
+  let out = '<ol class="cnl-slide-list">';
+  for (const point of items) {
+    // The model sometimes writes its own numbers; the list draws them.
+    const text = point.text.replace(CNL_SLIDE_LEADING_NUMBER, '');
+    if (!text) continue;
+    out += '<li class="cnl-slide-num">' + cnlSlideInline(text);
+    if (point.subs.length) {
+      out += '<ul class="cnl-slide-list">';
+      for (const sub of point.subs) {
+        out += '<li class="cnl-slide-li sub">' + cnlSlideInline(sub) + '</li>';
+      }
+      out += '</ul>';
+    }
+    out += '</li>';
+  }
+  return out + '</ol>';
+}
+
+function cnlSlideBoxHtml(box) {
+  const heading = cnlSlidePlain(box && box.heading);
+  const text = cnlSlidePlain(box && box.text);
+  const bullets = cnlSlidePoints(box && box.bullets);
+  if (!heading && !text && !bullets.length) return '';
+  let out = '<div class="cnl-slide-box">';
+  if (heading) out += '<div class="cnl-slide-box-h">' + cnlSlideEscape(heading) + '</div>';
+  if (text) out += '<div class="cnl-slide-box-text">' + cnlSlideInline(text) + '</div>';
+  return out + cnlSlideListHtml(bullets) + '</div>';
+}
+
+/* One cell, however it was written: a string, a number, or a wrapped value. */
+function cnlSlideCell(row, at) {
+  const value = Array.isArray(row) ? row[at] : undefined;
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const key = CNL_SLIDE_TEXT_KEYS.find(k => cnlSlidePlain(value[k]));
+    return key ? cnlSlidePlain(value[key]) : '';
+  }
+  return cnlSlidePlain(value);
+}
+
+function cnlSlideTableHtml(table) {
+  const headers = Array.isArray(table && table.headers) ? table.headers : [];
+  const rows = Array.isArray(table && table.rows) ? table.rows : [];
+  const widest = rows.reduce((n, r) => Math.max(n, Array.isArray(r) ? r.length : 0), 0);
+  const columns = Math.max(headers.length, widest);
+  if (!columns) return '';
+
+  let out = '';
+  const title = cnlSlidePlain(table.title);
+  if (title) out += '<div class="cnl-slide-table-title">' + cnlSlideInline(title) + '</div>';
+  out += '<table class="cnl-slide-table"><tbody>';
+  if (headers.length) {
+    out += '<tr>';
+    for (let c = 0; c < columns; c++) {
+      out += '<th>' + cnlSlideInline(cnlSlideCell(headers, c), false) + '</th>';
+    }
+    out += '</tr>';
+  }
+  // A table carried over from the note keeps its rows; the fitter shrinks the
+  // card rather than the renderer dropping data.
+  rows.forEach((row, r) => {
+    out += r % 2 ? '<tr class="stripe">' : '<tr>';
+    for (let c = 0; c < columns; c++) {
+      out += '<td>' + cnlSlideInline(cnlSlideCell(row, c), false) + '</td>';
+    }
+    out += '</tr>';
+  });
+  return out + '</tbody></table>';
+}
+
+function cnlSlideFlowHtml(flow) {
+  const steps = cnlSlidePoints(flow && flow.steps, 6)
+    .map(p => p.text).filter(Boolean);
+  if (!steps.length) return '';
+  let out = '<div class="cnl-slide-flow">';
+  const title = cnlSlidePlain(flow.title);
+  if (title) out += '<div class="cnl-slide-flow-title">' + cnlSlideInline(title) + '</div>';
+  steps.forEach((step, i) => {
+    out += '<div class="cnl-slide-step">' + cnlSlideInline(step, false) + '</div>';
+    if (i < steps.length - 1) out += '<div class="cnl-slide-arrow">&#8594;</div>';
+  });
+  return out + '</div>';
+}
+
+/* Whatever a card carries that none of the known shapes claimed. A deck made by
+   an older build, or a model that answered in its own shape, would otherwise come
+   out as a blank card. */
+function cnlSlideStrandedHtml(slide) {
+  const lines = [];
+  Object.keys(slide || {}).forEach(key => {
+    if (CNL_SLIDE_HANDLED.has(key)) return;
+    const value = slide[key];
+    if (Array.isArray(value)) {
+      lines.push(...cnlSlidePoints(value).map(p => p.text).filter(Boolean));
+    } else if (!value || typeof value !== 'object') {
+      const text = cnlSlidePlain(value);
+      if (text) lines.push(text);
+    }
+  });
+  if (!lines.length) return '';
+  return cnlSlideListHtml(lines.map(text => ({ text, subs: [] })));
+}
+
+/* A card's body in source order: its own bullets first, then each subheading with
+   the points under it, then boxes, tables and flows. */
+function cnlSlideStructuredHtml(slide, own) {
+  let out = cnlSlideListHtml(own);
+  out += cnlSlideNumberedHtml(cnlSlidePoints(slide.numbered));
+
+  (Array.isArray(slide.groups) ? slide.groups : []).forEach(group => {
+    if (!group) return;
+    const heading = cnlSlidePlain(group.heading);
+    if (heading) out += '<div class="cnl-slide-group-h">' + cnlSlideEscape(heading) + '</div>';
+    out += cnlSlideListHtml(cnlSlidePoints(group.bullets));
+    out += cnlSlideNumberedHtml(cnlSlidePoints(group.numbered));
+  });
+
+  (Array.isArray(slide.boxes) ? slide.boxes : []).slice(0, 2)
+    .forEach(box => { out += cnlSlideBoxHtml(box); });
+  (Array.isArray(slide.tables) ? slide.tables : []).slice(0, 2)
+    .forEach(table => { out += cnlSlideTableHtml(table); });
+  (Array.isArray(slide.flowcharts) ? slide.flowcharts : []).slice(0, 2)
+    .forEach(flow => { out += cnlSlideFlowHtml(flow); });
+
+  const visual = cnlSlidePlain(slide.visual);
+  if (visual) out += cnlSlideBoxHtml({ heading: 'Suggested visual', text: visual });
+  return out;
+}
+
+function cnlSlideTitleCardHtml(slide, deckTitle, deckSubtitle) {
+  const heading = cnlSlidePlain(slide.title) || deckTitle;
+  const under = cnlSlidePlain(slide.keyPoint) || deckSubtitle;
+  let out = '<div class="cnl-slide-body">';
+  out += '<div class="cnl-slide-kicker">Teaching slide deck</div>';
+  out += '<h1 class="cnl-slide-deck-title">' + cnlSlideEscape(heading) + '</h1>';
+  if (under) out += '<div class="cnl-slide-deck-sub">' + cnlSlideInline(under) + '</div>';
+  return out + '</div>';
+}
+
+function cnlSlideContentCardHtml(slide, layout) {
+  const title = cnlSlidePlain(slide.title);
+  const continued = CNL_SLIDE_CONTINUED.test(title);
+  let out = '<div class="cnl-slide-head"><span>' +
+    cnlSlideEscape(title.replace(CNL_SLIDE_CONTINUED, '')) + '</span>';
+  if (continued) out += '<span class="cont">continued</span>';
+  out += '</div>';
+
+  const twoColumn = layout === 'two-column';
+  out += '<div class="cnl-slide-body' + (twoColumn ? ' two-column' : '') + '">';
+
+  // Decks made before subheadings existed carry one line of their own.
+  const subtitle = cnlSlidePlain(slide.subtitle);
+  if (subtitle) {
+    out += '<div class="cnl-slide-group-h' + (twoColumn ? ' full' : '') + '">' +
+      cnlSlideEscape(subtitle) + '</div>';
+  }
+
+  const left = cnlSlidePoints(slide.leftBullets);
+  const right = cnlSlidePoints(slide.rightBullets);
+  let body;
+  if (twoColumn && (left.length || right.length)) {
+    body = cnlSlideListHtml(left.length ? left : cnlSlidePoints(slide.bullets)) +
+      cnlSlideListHtml(right);
+    // Anything structured spans both columns rather than sitting in one.
+    const structured = cnlSlideStructuredHtml(slide, []);
+    if (structured.trim()) body += '<div class="full">' + structured + '</div>';
+  } else {
+    let own = cnlSlidePoints(slide.bulletGroups);
+    if (!own.length) own = cnlSlidePoints(slide.bullets);
+    if (!own.length) own = left.concat(right);
+    body = cnlSlideStructuredHtml(slide, own);
+  }
+
+  // A card is never left blank: anything the shape did not account for is still
+  // shown rather than dropped.
+  out += body.trim() ? body : cnlSlideStrandedHtml(slide);
+  out += '</div>';
+
+  const keyPoint = cnlSlidePlain(slide.keyPoint);
+  if (keyPoint) out += '<div class="cnl-slide-key">' + cnlSlideInline(keyPoint) + '</div>';
+  return out;
+}
+
+/* ---------- the player ---------- */
+
+let cnlSlideDeck = null;      // {data, scope, meta, saved}
+let cnlSlideAt = 0;
+
+/* A section is a run of cards carrying the same major heading, and it is toned the
+   way a snapshot tones its sections - navy on the pale blue wash, then plum on the
+   pale rose - so every card a heading expands into reads as one block. */
+function cnlSlideSections(slides) {
+  const tones = [];
+  let section = -1;
+  let last = null;
+  slides.forEach(slide => {
+    const bare = cnlSlidePlain(slide && slide.title)
+      .replace(CNL_SLIDE_CONTINUED, '').trim().toLowerCase();
+    if (bare !== last) { section += 1; last = bare; }
+    tones.push(section);
+  });
+  return tones;
+}
+
+/* The type on a card is a share of the card's own width, so a deck looks the same
+   whatever the window is doing, and every size inside the card is an em off this
+   one figure. Written in px here rather than in cqw in the stylesheet because an
+   element cannot query itself: a cqw on .cnl-slide would resolve against the
+   stage, and the card is narrower than the stage whenever the window is taller
+   than 16:9. */
+function cnlSlideBase(card) {
+  return Math.max(1, card.clientWidth) * 0.0215 * (cnlSlideScale / 100);
+}
+
+/* Type that would run past the card is stepped down until the whole card is on
+   it. Nothing is ever clipped away - a crowded slide goes small rather than
+   losing its last bullet, which is the one thing a fixed frame must not do. */
+function cnlSlideFit(card) {
+  const body = card.querySelector('.cnl-slide-body');
+  const tooTall = () =>
+    (body && body.scrollHeight > body.clientHeight + 1) ||
+    card.scrollHeight > card.clientHeight + 1;
+
+  const base = cnlSlideBase(card);
+  let fit = 1;
+  card.style.fontSize = base + 'px';
+  if (body) body.style.overflowY = 'hidden';
+  while (fit > CNL_SLIDE_MIN_FIT && tooTall()) {
+    fit -= CNL_SLIDE_FIT_STEP;
+    card.style.fontSize = (base * fit) + 'px';
+  }
+
+  /* There is a floor on how small the type may go, and a card crowded enough to
+     reach it still does not fit. The frame cannot grow, so the choice is between
+     hiding the overflow and letting it scroll, and a note is the wrong place to
+     lose a line quietly: the bullet that goes over the edge is as likely to be a
+     dose as a pleasantry. So the last resort scrolls.
+
+     It engages only at the floor, which the prompt's own per-slide limits are
+     meant to keep a deck away from, so an ordinary card is still the fixed frame
+     it is supposed to be. */
+  if (body && tooTall()) body.style.overflowY = 'auto';
+}
+
+function cnlSlidePaint() {
+  const stage = cnl$('#cnlSlideStage');
+  if (!stage || !cnlSlideDeck) return;
+
+  const slides = Array.isArray(cnlSlideDeck.data && cnlSlideDeck.data.slides)
+    ? cnlSlideDeck.data.slides : [];
+  if (!slides.length) {
+    stage.innerHTML = '<div class="cnl-slide-empty">That deck has no slides in it.</div>';
+    return;
+  }
+
+  cnlSlideAt = Math.max(0, Math.min(cnlSlideAt, slides.length - 1));
+  const slide = slides[cnlSlideAt] || {};
+  const deckTitle = cnlSlidePlain(cnlSlideDeck.data.title);
+  const deckSub = cnlSlidePlain(cnlSlideDeck.data.subtitle);
+  const layout = cnlSlidePlain(slide.layout) || 'one-column';
+  const titleCard = layout === 'title';
+  const even = cnlSlideSections(slides)[cnlSlideAt] % 2 === 1;
+
+  const card = document.createElement('section');
+  card.className = 'cnl-slide' + (even ? ' even' : '') + (titleCard ? ' title-card' : '');
+  card.innerHTML =
+    (titleCard
+      ? cnlSlideTitleCardHtml(slide, deckTitle, deckSub)
+      : cnlSlideContentCardHtml(slide, layout)) +
+    '<div class="cnl-slide-foot">' + (cnlSlideAt + 1) + ' / ' + slides.length + '</div>';
+
+  stage.innerHTML = '';
+  stage.appendChild(card);
+  cnlSlideFit(card);
+  // Averia arrives after first layout, and its metrics change what fits.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => cnlSlideFit(card));
+
+  const count = cnl$('#cnlSlideCount');
+  if (count) count.textContent = (cnlSlideAt + 1) + ' / ' + slides.length;
+  const prev = cnl$('#cnlSlidePrev');
+  const next = cnl$('#cnlSlideNext');
+  if (prev) prev.disabled = cnlSlideAt === 0;
+  if (next) next.disabled = cnlSlideAt >= slides.length - 1;
+}
+
+function cnlSlideTurn(by) {
+  if (!cnlSlideDeck) return;
+  const slides = Array.isArray(cnlSlideDeck.data && cnlSlideDeck.data.slides)
+    ? cnlSlideDeck.data.slides : [];
+  const at = cnlSlideAt + by;
+  if (at < 0 || at >= slides.length) return;
+  cnlSlideAt = at;
+  cnlSlidePaint();
+}
+
+function cnlSlideStep(by) {
+  cnlSlideScale = Math.max(70, Math.min(150, (cnlSlideScale || 100) + by * 5));
+  try { localStorage.setItem('cnlSlideScaleV1', String(cnlSlideScale)); } catch (_) {}
+  // Repainting re-runs the fitter, which is what a size change has to do: a step
+  // up may no longer fit, and a step down may mean the last one need not have
+  // shrunk at all.
+  cnlSlidePaint();
+}
+
+let cnlSlideScale = (() => {
+  try {
+    const saved = Number(localStorage.getItem('cnlSlideScaleV1'));
+    if (Number.isFinite(saved) && saved >= 70 && saved <= 150) return saved;
+  } catch (_) {}
+  return 100;
+})();
+
+function cnlSlideClose() {
+  const back = cnl$('#cnlSlideBackdrop');
+  if (back) back.hidden = true;
+  document.body.classList.remove('cnl-slides-open');
+}
+
+function cnlSlideOpen() {
+  const back = cnl$('#cnlSlideBackdrop');
+  if (!back) return;
+  back.hidden = false;
+  document.body.classList.add('cnl-slides-open');
+  cnlSlidePaint();
+}
+
+/* ---------- where a deck is kept ---------- */
+
+/* A deck is saved beside the note, in the same file a snapshot would use, under a
+   scope key the Snapshots list is taught to skip. */
+/* The AI module is a closure of its own and this payload is spliced in after it
+   closes, so none of what follows is in scope here by name. html_transform hands
+   the seven pieces out on window from inside that closure, beside the export the
+   module already made for the Create-with-AI modal. */
+function cnlSlideFallbackDescriptor() {
+  return { scopeValue: 'full', scopeKey: 'full', scopeLabel: 'Full document' };
+}
+
+function cnlSlideLiveDescriptor() {
+  try {
+    const live = typeof window.cnlReadingScopeDescriptor === 'function'
+      ? window.cnlReadingScopeDescriptor()
+      : null;
+    if (live && typeof live === 'object') return live;
+  } catch (err) {
+    console.warn('Slide scope failed', err);
+  }
+  return cnlSlideFallbackDescriptor();
+}
+
+function cnlSlideDescriptor(descriptor) {
+  const base = (descriptor && typeof descriptor === 'object')
+    ? descriptor
+    : cnlSlideLiveDescriptor();
+  return { ...base, scopeKey: 'slides-' + (base.scopeKey || 'full') };
+}
+
+async function cnlSlideLoadSaved(descriptor) {
+  try {
+    const saved = await window.aiLoadSavedPosterForDescriptor(cnlSlideDescriptor(descriptor));
+    return saved && saved.data && Array.isArray(saved.data.slides) ? saved : null;
+  } catch (err) {
+    console.warn('Saved slides lookup failed', err);
+    return null;
+  }
+}
+
+async function cnlSlideSave() {
+  if (!cnlSlideDeck) return;
+  const status = cnl$('#cnlSlideStatus');
+  const btn = cnl$('#cnlSlideSave');
+  if (btn) btn.disabled = true;
+  if (status) { status.className = 'cnl-slide-status'; status.textContent = 'Saving…'; }
+
+  try {
+    const payload = {
+      kind: 'slides',
+      data: cnlSlideDeck.data,
+      scope: cnlSlideDeck.scope,
+      meta: cnlSlideDeck.meta,
+      savedAt: new Date().toISOString(),
+    };
+    const result = await window.aiSavePosterPayload(payload);
+    cnlSlideDeck.saved = true;
+    if (status) {
+      status.className = 'cnl-slide-status ok';
+      status.textContent = result && result.path ? 'Saved in ' + result.path : 'Slides saved';
+    }
+  } catch (err) {
+    console.error(err);
+    if (status) {
+      status.className = 'cnl-slide-status err';
+      status.textContent = (err && err.message) || 'Could not save these slides.';
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+/* ---------- making one ---------- */
+
+async function cnlSlideGenerate() {
+  const status = cnl$('#cnlSlideStatus');
+  const stage = cnl$('#cnlSlideStage');
+  const gen = cnl$('#cnlSlideGen');
+
+  if (!window.aiGetActiveKey('poster')) {
+    if (status) {
+      status.className = 'cnl-slide-status err';
+      status.textContent =
+        'Save your ' + window.aiProviderLabel('poster') + ' API key in AI Settings first.';
+    }
+    return;
+  }
+
+  if (gen) gen.disabled = true;
+  if (status) { status.className = 'cnl-slide-status'; status.textContent = 'Generating slides…'; }
+  if (stage) stage.innerHTML = '<div class="cnl-slide-empty">Generating slides…</div>';
+
+  try {
+    // The snapshot's own resolver, so a deck is built from exactly the text a
+    // snapshot of the same scope would have been.
+    const { material, scopeLabel, scopeVal } = await window.aiResolveStudyMaterial('poster');
+    if (!material || !material.trim()) throw new Error('No text found for that selection.');
+
+    const sourceRules = 'You are helping a medical student/clinician revise from the clinical ' +
+      'reference material below. Base your output strictly on this material; do not introduce ' +
+      'facts it does not support. IMPORTANT COVERAGE RULE: the supplied study material is the ' +
+      'COMPLETE extracted heading section. EVERY extracted character is included in this ' +
+      'request. Read it from the FIRST line to the LAST line. Preserve source order. Before ' +
+      'returning JSON, perform a coverage audit and ensure no clinically meaningful source ' +
+      'subsection has been skipped.';
+    const prompt = sourceRules +
+      '\n\n--- STUDY MATERIAL START ---\n' + material + '\n--- STUDY MATERIAL END ---\n\n' +
+      '--- USER-EDITABLE INSTRUCTIONS ---\n' + CNL_SLIDES_PROMPT;
+
+    const data = await window.aiCallSelectedProvider(prompt, CNL_SLIDES_SCHEMA, 'poster');
+    if (!data || !Array.isArray(data.slides) || !data.slides.length) {
+      throw new Error('The model did not return any slides.');
+    }
+
+    const descriptor =
+      cnlSlideDescriptor(window.aiPosterScopeDescriptor(scopeVal, scopeLabel));
+    cnlSlideDeck = {
+      data,
+      scope: descriptor,
+      meta: {
+        docName: (cnl$('#filename') || {}).textContent || '',
+        scopeValue: descriptor.scopeValue,
+        scopeLabel: descriptor.scopeLabel,
+        provider: window.aiProviderLabel('poster'),
+      },
+      saved: false,
+    };
+    cnlSlideAt = 0;
+    cnlSlidePaint();
+
+    // The first deck for a section saves itself, the way the first snapshot does;
+    // a regenerated one waits for Save, because the previous copy is on disk and
+    // only an explicit Save should replace it.
+    const existing = await cnlSlideLoadSaved(descriptor);
+    if (!existing) {
+      await cnlSlideSave();
+      if (status && status.classList.contains('ok')) {
+        status.textContent = 'Saved automatically · first deck for this section';
+      }
+    } else if (status) {
+      status.className = 'cnl-slide-status';
+      status.textContent = 'Generated · press Save to replace the saved deck';
+    }
+  } catch (err) {
+    console.error(err);
+    if (status) {
+      status.className = 'cnl-slide-status err';
+      status.textContent = (err && err.message) || 'Could not generate slides.';
+    }
+    if (stage) stage.innerHTML = '<div class="cnl-slide-empty">No slides yet.</div>';
+  } finally {
+    if (gen) gen.disabled = false;
+  }
+}
+
+/* ---------- the overlay, and the way in ---------- */
+
+function cnlInstallSlides() {
+  if (cnl$('#cnlSlideBackdrop')) return;
+
+  const back = document.createElement('div');
+  back.id = 'cnlSlideBackdrop';
+  back.className = 'cnl-slide-backdrop';
+  back.hidden = true;
+  back.innerHTML =
+    '<div class="cnl-slide-bar">' +
+      '<button id="cnlSlideClose" class="study-top-btn" type="button">Close</button>' +
+      '<span id="cnlSlideStatus" class="cnl-slide-status"></span>' +
+      '<span class="cnl-slide-spacer"></span>' +
+      '<button id="cnlSlideSmaller" class="icon-btn" type="button" title="Smaller type">A-</button>' +
+      '<button id="cnlSlideBigger" class="icon-btn" type="button" title="Larger type">A+</button>' +
+      '<button id="cnlSlideGen" class="study-top-btn" type="button">Generate</button>' +
+      '<button id="cnlSlideSave" class="study-top-btn" type="button">Save</button>' +
+    '</div>' +
+    '<div id="cnlSlideStage" class="cnl-slide-stage"></div>' +
+    '<div class="cnl-slide-nav">' +
+      '<button id="cnlSlidePrev" class="icon-btn" type="button" title="Previous slide">‹</button>' +
+      '<span id="cnlSlideCount" class="cnl-slide-count"></span>' +
+      '<button id="cnlSlideNext" class="icon-btn" type="button" title="Next slide">›</button>' +
+    '</div>';
+  document.body.appendChild(back);
+
+  cnl$('#cnlSlideClose').addEventListener('click', cnlSlideClose);
+  cnl$('#cnlSlidePrev').addEventListener('click', () => cnlSlideTurn(-1));
+  cnl$('#cnlSlideNext').addEventListener('click', () => cnlSlideTurn(1));
+  cnl$('#cnlSlideGen').addEventListener('click', cnlSlideGenerate);
+  cnl$('#cnlSlideSave').addEventListener('click', cnlSlideSave);
+  cnl$('#cnlSlideSmaller').addEventListener('click', () => cnlSlideStep(-1));
+  cnl$('#cnlSlideBigger').addEventListener('click', () => cnlSlideStep(1));
+
+  // A deck is read a card at a time, so the arrow keys are the main control.
+  document.addEventListener('keydown', e => {
+    const open = cnl$('#cnlSlideBackdrop');
+    if (!open || open.hidden) return;
+    if (e.key === 'Escape') { cnlSlideClose(); return; }
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+      e.preventDefault(); cnlSlideTurn(1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      e.preventDefault(); cnlSlideTurn(-1);
+    }
+  });
+}
+
+/* Opens a deck the caller already has, the way the app's own
+   cnlOpenSavedPosterByRef opens a snapshot from outside the reader. The player is
+   the only thing that can draw a deck, so anything that comes to hold one - a
+   listing, a shelf, a test - needs a way in that is not the reader's button. */
+window.cnlOpenSlidesDeck = (data, meta = {}) => {
+  if (!data || !Array.isArray(data.slides) || !data.slides.length) return false;
+  cnlInstallSlides();
+  cnlSlideDeck = {
+    data,
+    scope: meta.scope || cnlSlideDescriptor(null),
+    meta,
+    saved: meta.saved === true,
+  };
+  cnlSlideAt = 0;
+  cnlSlideOpen();
+  const status = cnl$('#cnlSlideStatus');
+  if (status) {
+    status.className = 'cnl-slide-status';
+    status.textContent = String(meta.scopeLabel || '');
+  }
+  return true;
+};
+
+/* The button in the reader's top bar. Like the Snapshot button beside it, it is
+   the way back into a deck that already exists first, and only offers to make one
+   when the heading being read has none. */
+function cnlInstallSlidesButton() {
+  // Prefer the markup html_transform already planted beside Snapshot. Creating
+  // here is the fallback for an export that has not been rewritten yet.
+  // Binding is separate from creating: a button that is already in the HTML
+  // used to make this function return before the click landed on anything.
+  let btn = cnl$('#cnlSlidesTopBtn');
+  if (!btn) {
+    const anchor = cnl$('#aiPosterTopBtn') || cnl$('#aiQuizTopBtn');
+    if (!anchor) return;
+    btn = document.createElement('button');
+    btn.id = 'cnlSlidesTopBtn';
+    btn.className = 'study-top-btn reader-only';
+    btn.type = 'button';
+    btn.title = 'Teaching slides for this heading';
+    anchor.insertAdjacentElement('afterend', btn);
+  }
+  cnlMarkStudyIcon(btn, CNL_SLIDES_ICON, 'Slides');
+  btn.title = 'Teaching slides for this heading';
+  if (btn.dataset.cnlBound === '1') return;
+  btn.dataset.cnlBound = '1';
+
+  btn.addEventListener('click', async event => {
+    event.preventDefault();
+    event.stopPropagation();
+    try {
+      cnlInstallSlides();
+      cnlSlideDeck = null;
+      cnlSlideAt = 0;
+      cnlSlideOpen();
+      const status = cnl$('#cnlSlideStatus');
+      const stage = cnl$('#cnlSlideStage');
+      if (stage) stage.innerHTML = '<div class="cnl-slide-empty">Looking for saved slides…</div>';
+      if (status) { status.className = 'cnl-slide-status'; status.textContent = ''; }
+
+      const descriptor = cnlSlideLiveDescriptor();
+      const saved = await cnlSlideLoadSaved(descriptor);
+      if (saved) {
+        cnlSlideDeck = {
+          data: saved.data,
+          scope: cnlSlideDescriptor(descriptor),
+          meta: saved.meta || {},
+          saved: true,
+        };
+        if (status) status.textContent = 'Saved deck · ' + (descriptor.scopeLabel || '');
+        cnlSlidePaint();
+        return;
+      }
+
+      if (stage) {
+        stage.innerHTML = '<div class="cnl-slide-empty">' +
+          'No slides for this heading yet.<br>Press <strong>Generate</strong> to make a deck ' +
+          'from it.</div>';
+      }
+      if (status) status.textContent = descriptor.scopeLabel || '';
+    } catch (err) {
+      console.error(err);
+      cnlToast((err && err.message) || 'Could not open slides.');
+    }
+  });
+}
+
+/* ---------- bold side headings, drawn as a snapshot's sections ---------- */
+
+/* A snapshot reads as a run of shaded sections, each opening on its heading, and
+   the master draws a note the same way: a first-level bold side heading takes the
+   head of a box, and everything under it down to the next heading sits inside
+   that box. The levels below stay as headings within the section, exactly as they
+   are on a snapshot.
+
+   The page has no such wrapper, so one is put in after every render. */
+const CNL_BS_CLASS = 'cnl-bs-section';
+const CNL_BS_HEAD = '.doc-block.boldside1';
+// A section ends at the next section head, or at any Word heading above it.
+const CNL_BS_END = '.doc-block.h1, .doc-block.h2, .doc-block.h3, .doc-block.h4, ' + CNL_BS_HEAD;
+// The head's air, as a share of its own type: what it keeps above itself, and the
+// narrower gap between its underline and the first line beneath.
+const CNL_BS_PAD = 0.42;
+const CNL_BS_GAP = 0.65;
+
+function cnlSectionPaper(paper) {
+  if (!paper) return;
+
+  cnl$$(CNL_BS_HEAD, paper).forEach(head => {
+    const parent = head.parentNode;
+    if (!parent || (parent.classList && parent.classList.contains(CNL_BS_CLASS))) return;
+
+    const section = document.createElement('div');
+    section.className = CNL_BS_CLASS;
+    parent.insertBefore(section, head);
+
+    let node = head;
+    while (node) {
+      const next = node.nextElementSibling;
+      section.appendChild(node);
+      if (!next || !next.matches || next.matches(CNL_BS_END) ||
+          next.classList.contains(CNL_BS_CLASS)) {
+        break;
+      }
+      node = next;
+    }
+  });
+
+  // Tone is a section's place in the note, not its heading level, so two
+  // sections never touch in the same colour.
+  Array.from(paper.getElementsByClassName(CNL_BS_CLASS)).forEach((section, i) => {
+    section.setAttribute('data-tone', i % 2 ? '1' : '0');
+  });
+}
+
+/* The band sits flush against the top of its box, so Word's space-before is
+   dropped rather than left to read as a stripe of colour above the heading; what
+   that air was doing goes under the band and at the foot of the box instead.
+
+   In the heading's own type, so it follows the reader's type scale. */
+function cnlStyleSections(paper) {
+  if (!paper) return;
+  Array.from(paper.getElementsByClassName(CNL_BS_CLASS)).forEach(section => {
+    const head = section.firstElementChild;
+    if (!head) return;
+    const size = parseFloat(getComputedStyle(head).fontSize) || 0;
+    const pad = (size * CNL_BS_PAD) + 'px';
+    const gap = (size * CNL_BS_GAP) + 'px';
+    head.style.setProperty('margin-top', '0px', 'important');
+    head.style.setProperty('margin-bottom', '0px', 'important');
+    head.style.setProperty('padding-top', pad, 'important');
+    head.style.setProperty('padding-bottom', gap, 'important');
+    section.style.setProperty('padding-bottom', pad, 'important');
+
+    /* The head's colour has to be written here rather than left to the
+       stylesheet. Word puts a colour on every run inline, and this reader's own
+       palette pass rewrites those inline and marked important; an author rule
+       cannot reach past that, however important it is, so the phone's
+       navy-on-blue / plum-on-rose rule matched and lost, and every head came out
+       whatever colour the note happened to give it.
+
+       Written inline and important for the same reason the palette pass is, and
+       after it, so this is the one that stands. */
+    const tint = section.getAttribute('data-tone') === '1' ? '#6F3D5D' : '#28467C';
+    const title = head.firstElementChild;
+    if (!title) return;
+    title.style.setProperty('border-bottom', '2px solid ' + tint, 'important');
+    [title, ...cnl$$('*', title)].forEach(node => {
+      node.style.setProperty('color', tint, 'important');
+      node.style.setProperty('background', 'transparent', 'important');
+      node.style.setProperty('background-color', 'transparent', 'important');
+    });
+  });
+}
+
+function cnlSectionsOnRender() {
+  const paper = cnl$('#paper');
+  if (!paper) return;
+  cnlSectionPaper(paper);
+  cnlStyleSections(paper);
 }
 
 /* ---------- the two canvases ---------- */
+
+/* The most a canvas may measure on one side, and in total, before the browser
+   refuses to back it.
+
+   Refuses silently, which is the part that matters. Past the limit there is no
+   exception and no warning: the canvas keeps its width and height, every drawing
+   call is accepted, and nothing is ever painted. A long note is enough to cross it
+   - fifty thousand CSS pixels of text on a 1.4x display is over seventy thousand
+   device pixels - so the pen menu opened, a colour could be chosen, and drawing did
+   nothing at all.
+
+   Measured at 65535 in Chromium; the margin is because exceeding it costs the whole
+   feature and a slightly smaller backing store costs nothing anyone can see. */
+const CNL_INK_MAX_SIDE = 65000;
+const CNL_INK_MAX_AREA = 256 * 1024 * 1024;
+
+/* How many device pixels to back one CSS pixel of the page with.
+
+   Normally the display's own ratio, for ink that is as sharp as the text under it.
+   On a page too long to back at that ratio it is whatever does fit, which on a very
+   long note drops below 1 and makes the ink a little soft. That is the right trade:
+   soft ink on a fifty-page note is a note you can write on, and the sharp version
+   of it was a canvas that silently threw every stroke away. */
+function cnlInkRatio(width, height) {
+  const w = Math.max(1, width);
+  const h = Math.max(1, height);
+
+  const dpr = window.devicePixelRatio || 1;
+  let ratio = Math.min(3, Math.max(1, dpr));
+  // 2x on a PDF page, a notebook sheet, a snapshot, or a short note. A long
+  // chapter stays at display ratio rather than 2x, which is what used to OOM.
+  // Never drop below 1x for scroll: that stretched a handful of pixels across
+  // the page and the stroke looked stepped.
+  const twoXBytes = w * h * 4 * 4;
+  if (twoXBytes <= 48 * 1024 * 1024 && w * 2 <= CNL_INK_MAX_SIDE && h * 2 <= CNL_INK_MAX_SIDE) {
+    ratio = Math.max(ratio, 2);
+  }
+  ratio = Math.min(ratio, CNL_INK_MAX_SIDE / w, CNL_INK_MAX_SIDE / h);
+  ratio = Math.min(ratio, Math.sqrt(CNL_INK_MAX_AREA / (w * h)));
+  return Math.max(1, ratio);
+}
+
+function cnlInk2d(canvas) {
+  if (!canvas) return null;
+  if (!canvas.cnlCtx) {
+    canvas.cnlCtx = canvas.getContext('2d', { alpha: true, desynchronized: false });
+  }
+  return canvas.cnlCtx;
+}
+
+function cnlInkSyncCtx(canvas) {
+  const ctx = cnlInk2d(canvas);
+  if (!ctx) return null;
+  const w = Math.max(1, cnlInkState.sliceW || cnlInkState.width);
+  const h = Math.max(1, cnlInkState.sliceH || cnlInkState.height);
+  const top = cnlInkState.sliceTop || 0;
+  const sx = canvas.width / w;
+  const sy = canvas.height / h;
+  ctx.setTransform(sx, 0, 0, sy, 0, -top * sy);
+  ctx.imageSmoothingEnabled = sx < 0.98;
+  if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  return ctx;
+}
+
+function cnlInkSizeCanvas(canvas, width, height, ratio, originY) {
+  if (!canvas) return;
+  const bw = Math.max(1, Math.round(width * ratio));
+  const bh = Math.max(1, Math.round(height * ratio));
+  const same = canvas.width === bw && canvas.height === bh
+    && canvas.style.width === width + 'px' && canvas.style.height === height + 'px';
+  if (!same) {
+    canvas.width = bw;
+    canvas.height = bh;
+    canvas.style.width = width + 'px';
+    canvas.style.height = height + 'px';
+    canvas.cnlCtx = null;
+  }
+  const top = originY == null ? (cnlInkState.sliceTop || 0) : originY;
+  canvas.style.left = '0';
+  canvas.style.top = top + 'px';
+  const ctx = cnlInk2d(canvas);
+  if (!ctx) return;
+  const sx = canvas.width / Math.max(1, width);
+  const sy = canvas.height / Math.max(1, height);
+  ctx.setTransform(sx, 0, 0, sy, 0, -top * sy);
+  ctx.imageSmoothingEnabled = sx < 0.98;
+  if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+}
 
 function cnlInkStyle() {
   if (cnl$('#cnlInkStyle')) return;
   const style = document.createElement('style');
   style.id = 'cnlInkStyle';
   style.textContent = [
-    /* The wash layer sits at the bottom of #paper's own stacking context and
-       everything the reader rendered is lifted one above it, which is what puts a
-       highlighter behind the glyphs without touching how the note is built. */
-    '#paper{position:relative}',
-    '#paper>*:not(.cnl-ink-layer){position:relative;z-index:1}',
-    '.cnl-ink-layer{position:absolute;left:0;top:0;pointer-events:none;touch-action:none}',
-    '.cnl-ink-wash{z-index:0}',
+    /* Isolate the sheet so a highlighter can sit at z-index:-1 behind the glyphs.
+       Lifting every paragraph with position:relative;z-index:1 did the same job
+       and made a long note hitch on every scroll. */
+    '#paper{position:relative;isolation:isolate;z-index:0}',
+    '#aiPosterPage{position:relative;isolation:isolate;z-index:1}',
+    '#aiPosterBackdrop .ai-poster-toolbar{z-index:6}',
+    '.cnl-nb-sheet{position:relative;isolation:isolate;z-index:1}',
+    '.cnl-nb-sheet .cnl-ink-pen{z-index:4}',
+    '.cnl-nb-bar,.cnl-rapid-bar{position:relative;z-index:6}',
+    '.cnl-pdf-page{position:relative}',
+    '#aiPosterPage .cnl-ink-pen{z-index:4}',
+    '.cnl-ink-layer{position:absolute;left:0;top:0;display:block;pointer-events:none;touch-action:none;image-rendering:auto}',
+    '.cnl-ink-wash{z-index:-1}',
     '.cnl-ink-pen{z-index:4}',
-    '.cnl-ink-layer.cnl-ink-live{pointer-events:auto;cursor:crosshair}',
+    /* Off-screen paragraphs are not laid out until they scroll in. Only while
+       the note has no full-page ink canvas: measuring that canvas needs the
+       real height, not the estimated one. */
+    '#paper.cnl-scroll-light .doc-block,#paper.cnl-scroll-light .doc-root>table{content-visibility:auto;contain-intrinsic-size:auto 3.2em}',
+    '.cnl-pdf-page .cnl-pdf-image{z-index:1}',
+    /* Multiply against the page picture: a highlighter is a wash on top of a
+       raster, not behind glyphs, so without this it would just sit as a slab. */
+    '.cnl-pdf-page .cnl-ink-wash{z-index:2;mix-blend-mode:multiply}',
+    '.cnl-pdf-page .cnl-ink-pen{z-index:3}',
+    '#cnlPdfPenWrap[hidden]{display:none!important}',
+    '.cnl-ink-layer.cnl-ink-live{pointer-events:auto;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}',
+    'body.cnl-inking .ai-poster-toolbar,body.cnl-inking .ai-poster-toolbar *,body.cnl-inking .cnl-pen-wrap,body.cnl-inking .cnl-pen-wrap *,body.cnl-inking .cnl-pen-menu,body.cnl-inking .cnl-pen-menu *,body.cnl-inking .cnl-nb-bar,body.cnl-inking .cnl-nb-bar *,body.cnl-inking .cnl-rapid-bar,body.cnl-inking .cnl-rapid-bar *,body.cnl-inking #cnlInkEditPills,body.cnl-inking #cnlInkEditPills *{cursor:auto}',
+    'body.cnl-inking .cnl-pen-dot,body.cnl-inking .cnl-pen-tip button,body.cnl-inking .cnl-pen-acts button{cursor:pointer}',
+    'body.cnl-inking .cnl-pdf-page .cnl-pdf-image,body.cnl-inking .cnl-pdf-page .cnl-pdf-number{pointer-events:none}',
     '.cnl-ink-off{display:none}',
     /* The menu hangs inside the toolbar rather than on body, for the reason the
        type menu does: the snapshot backdrop stacks above body-level boxes. */
-    '.cnl-pen-wrap{position:relative;display:inline-block}',
-    '.cnl-pen-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:400;',
+    '.cnl-pen-wrap{position:relative;display:inline-flex;align-items:center;gap:4px}',
+    '.cnl-cursor-btn{display:inline-flex;align-items:center;justify-content:center}',
+    '.cnl-cursor-btn svg{display:block;width:15px;height:15px}',
+    '.cnl-pen-open[aria-pressed="true"],.cnl-cursor-btn[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #292664}',
+    '.cnl-pen-menu{position:fixed;z-index:200000;',
     'background:#fff;border:1px solid rgba(41,38,100,.18);border-radius:12px;',
     'box-shadow:0 12px 32px rgba(23,20,60,.18);padding:10px;min-width:232px}',
     '.cnl-pen-menu[hidden]{display:none}',
@@ -4822,36 +9434,141 @@ function cnlInkLayer(cls) {
   return canvas;
 }
 
+function cnlInkContext(event) {
+  if (cnlInkState.tool) event.preventDefault();
+}
+
+function cnlInkOver(host, event) {
+  if (!host || !event) return false;
+  if (host === event.target || host.contains(event.target)) return true;
+  const r = host.getBoundingClientRect();
+  return event.clientX >= r.left && event.clientX < r.right
+      && event.clientY >= r.top && event.clientY < r.bottom;
+}
+
+function cnlInkBindHost(host) {
+  if (!host || host.cnlInkBound) return;
+  host.cnlInkBound = true;
+  const opts = { capture: true, passive: false };
+  host.addEventListener('pointerdown', cnlInkDown, opts);
+  host.addEventListener('pointerup', cnlInkUp, opts);
+  host.addEventListener('pointercancel', cnlInkUp, opts);
+  host.addEventListener('contextmenu', cnlInkContext, opts);
+}
+
+function cnlInkUnbindHost(host) {
+  if (!host || !host.cnlInkBound) return;
+  cnlInkBindMove(false);
+  host.cnlInkBound = false;
+  host.style.cursor = '';
+  const opts = { capture: true };
+  host.removeEventListener('pointerdown', cnlInkDown, opts);
+  host.removeEventListener('pointerup', cnlInkUp, opts);
+  host.removeEventListener('pointercancel', cnlInkUp, opts);
+  host.removeEventListener('contextmenu', cnlInkContext, opts);
+}
+
+function cnlInkBindPen(pen) {
+  if (!pen || pen.cnlInkBound) return;
+  pen.cnlInkBound = true;
+  const opts = { passive: false };
+  pen.addEventListener('pointerdown', cnlInkDown, opts);
+  pen.addEventListener('pointerup', cnlInkUp);
+  pen.addEventListener('pointercancel', cnlInkUp);
+  pen.addEventListener('contextmenu', cnlInkContext);
+}
+
+function cnlInkUnbindPen(pen) {
+  if (!pen || !pen.cnlInkBound) return;
+  cnlInkBindMove(false);
+  pen.cnlInkBound = false;
+  pen.removeEventListener('pointerdown', cnlInkDown);
+  pen.removeEventListener('pointerup', cnlInkUp);
+  pen.removeEventListener('pointercancel', cnlInkUp);
+  pen.removeEventListener('contextmenu', cnlInkContext);
+}
+
+/* pointermove is non-passive so a stylus can preventDefault. Listening for it
+   on the whole note while the pen is holstered is what made wheel scrolling
+   wait on JS. Bind it only while a tool is up. */
+function cnlInkBindMove(on) {
+  const host = cnlInkState.host;
+  const pen = cnlInkState.pen;
+  const hostOpts = { capture: true, passive: false };
+  if (on) {
+    if (host && !host.cnlInkMove) {
+      host.cnlInkMove = true;
+      host.addEventListener('pointermove', cnlInkMove, hostOpts);
+    }
+    if (pen && !pen.cnlInkMove) {
+      pen.cnlInkMove = true;
+      pen.addEventListener('pointermove', cnlInkMove, { passive: false });
+    }
+    return;
+  }
+  if (host && host.cnlInkMove) {
+    host.cnlInkMove = false;
+    host.removeEventListener('pointermove', cnlInkMove, hostOpts);
+  }
+  if (pen && pen.cnlInkMove) {
+    pen.cnlInkMove = false;
+    pen.removeEventListener('pointermove', cnlInkMove);
+  }
+}
+
+function cnlInkArmWindow(on) {
+  if (on) {
+    window.addEventListener('pointerup', cnlInkUp, true);
+    window.addEventListener('pointercancel', cnlInkUp, true);
+  } else {
+    window.removeEventListener('pointerup', cnlInkUp, true);
+    window.removeEventListener('pointercancel', cnlInkUp, true);
+  }
+}
+
 function cnlInkAttach() {
   const paper = cnlInkSurface();
   if (!paper) return false;
 
   if (cnlInkState.host === paper && cnlInkState.pen && cnlInkState.pen.isConnected) {
-    cnlInkResize();
+    paper.appendChild(cnlInkState.pen);
+    cnlInkBindHost(paper);
+    cnlInkBindPen(cnlInkState.pen);
+    if (cnlInkState.tool) cnlInkBindMove(true);
+    cnlInkSyncLive();
     return true;
   }
 
   cnlInkStyle();
-  cnlInkDetachLayers();
+  // Park rather than tear down: a PDF column keeps a canvas on every page, and
+  // removing the last one would wipe marks the reader can still see.
+  cnlInkPark();
 
-  const wash = cnlInkLayer('cnl-ink-wash');
-  const pen = cnlInkLayer('cnl-ink-pen');
-  // Wash first so it is beneath everything the reader rendered; the pen layer last
-  // so it is above. Both are children of #paper, so both scroll with the note.
-  paper.insertBefore(wash, paper.firstChild);
+  let wash = paper.querySelector(':scope > .cnl-ink-wash');
+  let pen = paper.querySelector(':scope > .cnl-ink-pen');
+  if (!wash || !pen) {
+    wash = cnlInkLayer('cnl-ink-wash');
+    pen = cnlInkLayer('cnl-ink-pen');
+    paper.insertBefore(wash, paper.firstChild);
+  }
+  // Pen last on every host, the way notes and snapshots already stack, so a PDF
+  // picture or notebook sheet cannot sit on top of the live canvas.
+  if (wash.parentNode !== paper) paper.insertBefore(wash, paper.firstChild);
   paper.appendChild(pen);
+
+  if (cnlInkState.tool) pen.classList.add('cnl-ink-live');
+  else pen.classList.remove('cnl-ink-live');
+  wash.classList.toggle('cnl-ink-off', !cnlInkState.shown);
+  pen.classList.toggle('cnl-ink-off', !cnlInkState.shown);
 
   cnlInkState.host = paper;
   cnlInkState.wash = wash;
   cnlInkState.pen = pen;
-
-  pen.addEventListener('pointerdown', cnlInkDown);
-  pen.addEventListener('pointermove', cnlInkMove);
-  pen.addEventListener('pointerup', cnlInkUp);
-  pen.addEventListener('pointercancel', cnlInkUp);
-  pen.addEventListener('pointerleave', cnlInkUp);
-  // Drawing must not also select the paragraph under the nib.
-  pen.addEventListener('contextmenu', e => { if (cnlInkState.tool) e.preventDefault(); });
+  cnlInkBindHost(paper);
+  cnlInkBindPen(pen);
+  if (cnlInkState.tool) cnlInkBindMove(true);
+  cnlInkSyncLive();
+  cnlInkWatchScroll(true);
 
   /* The render pass runs before the reader is on screen, so #paper measures zero at
      that point and a canvas sized from it would be one pixel square. Watching the
@@ -4875,38 +9592,149 @@ function cnlInkAttach() {
   return true;
 }
 
+function cnlInkPark() {
+  cnlInkCancelPaint();
+  cnlInkWatchScroll(false);
+  const host = cnlInkState.host;
+  if (host && host.classList && host.classList.contains('cnl-pdf-page')) {
+    host.cnlInkStrokes = cnlInkState.strokes;
+    host.cnlInkPw = cnlInkState.width;
+    host.cnlInkReady = true;
+  }
+  cnlInkUnbindHost(host);
+  cnlInkUnbindPen(cnlInkState.pen);
+  cnlInkArmWindow(false);
+  if (cnlInkState.observer) {
+    cnlInkState.observer.disconnect();
+    cnlInkState.observer = null;
+  }
+  cnlInkState.host = null;
+  cnlInkState.wash = null;
+  cnlInkState.pen = null;
+}
+
 function cnlInkDetachLayers() {
+  cnlInkCancelPaint();
+  cnlInkWatchScroll(false);
+  cnlInkArmWindow(false);
+  cnlInkUnbindHost(cnlInkState.host);
+  cnlInkUnbindPen(cnlInkState.pen);
   ['wash', 'pen'].forEach(key => {
     const layer = cnlInkState[key];
     if (layer && layer.parentNode) layer.parentNode.removeChild(layer);
     cnlInkState[key] = null;
   });
+  if (cnlInkState.observer) {
+    cnlInkState.observer.disconnect();
+    cnlInkState.observer = null;
+  }
   cnlInkState.host = null;
 }
 
 /* The canvas is sized in device pixels and scaled back down in CSS, so a stroke is
    as sharp as the screen allows rather than as sharp as a CSS pixel. Everything
    above this line works in CSS pixels and never learns the ratio. */
+function cnlInkVisible(paper) {
+  const zoom = cnlCssZoom(paper) || 1;
+  const rect = paper.getBoundingClientRect();
+  const top = Math.max(0, Math.floor((0 - rect.top) / zoom));
+  const bottom = Math.max(top + 1, Math.ceil((window.innerHeight - rect.top) / zoom));
+  return { top, bottom, height: bottom - top };
+}
+
+function cnlInkSlice(paper, pageH) {
+  // A short sheet is cheaper as one bitmap. A long chapter is not: two full-height
+  // canvases are what made inked notes hitch on every wheel tick.
+  if (!paper || paper.id !== 'paper' || pageH < window.innerHeight * 1.5) {
+    return { top: 0, h: Math.max(1, pageH) };
+  }
+  const vis = cnlInkVisible(paper);
+  const over = Math.max(vis.height, 720);
+  const top = Math.max(0, vis.top - over);
+  const bot = Math.min(pageH, vis.bottom + over);
+  return { top, h: Math.max(1, bot - top) };
+}
+
+function cnlInkWatchScroll(on) {
+  if (!on) {
+    if (cnlInkState.scrollFn) {
+      window.removeEventListener('scroll', cnlInkState.scrollFn, true);
+      document.removeEventListener('scroll', cnlInkState.scrollFn, true);
+      cnlInkState.scrollFn = null;
+    }
+    if (cnlInkState.scrollFrame) {
+      cancelAnimationFrame(cnlInkState.scrollFrame);
+      cnlInkState.scrollFrame = 0;
+    }
+    return;
+  }
+  if (cnlInkState.scrollFn) return;
+  if (!cnlInkState.host || cnlInkState.host.id !== 'paper') return;
+  cnlInkState.scrollFn = () => {
+    if (cnlInkState.scrollFrame) return;
+    cnlInkState.scrollFrame = requestAnimationFrame(() => {
+      cnlInkState.scrollFrame = 0;
+      cnlInkMaybeReslice();
+    });
+  };
+  window.addEventListener('scroll', cnlInkState.scrollFn, { passive: true, capture: true });
+  document.addEventListener('scroll', cnlInkState.scrollFn, { passive: true, capture: true });
+}
+
+function cnlInkMaybeReslice() {
+  const paper = cnlInkState.host;
+  if (!paper || paper.id !== 'paper') return;
+  const vis = cnlInkVisible(paper);
+  const top = cnlInkState.sliceTop || 0;
+  const bot = top + (cnlInkState.sliceH || 0);
+  if (vis.top >= top && vis.bottom <= bot) return;
+  cnlInkResize();
+}
+
+function cnlInkHostBox(paper) {
+  // Measuring with the canvases visible folds their own size into scrollHeight,
+  // which then sizes them larger, which then reflows the text. Hide them for
+  // the two reads so the box is the note, not the note plus its overlays.
+  const observer = cnlInkState.observer;
+  if (observer) observer.disconnect();
+  const hidden = [];
+  for (let i = 0; i < paper.children.length; i += 1) {
+    const child = paper.children[i];
+    if (child.classList && child.classList.contains('cnl-ink-layer')) {
+      hidden.push([child, child.style.display]);
+      child.style.display = 'none';
+    }
+  }
+  const rect = paper.getBoundingClientRect();
+  const zoom = cnlCssZoom(paper) || 1;
+  const width = Math.max(1, Math.ceil(
+    paper.scrollWidth || paper.clientWidth || (rect.width / zoom) || 1));
+  const height = Math.max(1, Math.ceil(
+    paper.scrollHeight || paper.offsetHeight || paper.clientHeight || (rect.height / zoom) || 1));
+  hidden.forEach(pair => { pair[0].style.display = pair[1]; });
+  if (observer && cnlInkState.host) observer.observe(cnlInkState.host);
+  return { width, height };
+}
+
 function cnlInkResize() {
   const paper = cnlInkState.host;
   if (!paper) return;
 
-  const width = Math.max(1, Math.ceil(paper.scrollWidth));
-  const height = Math.max(1, Math.ceil(paper.scrollHeight));
-  const ratio = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+  const box = cnlInkHostBox(paper);
+  const width = box.width;
+  const height = box.height;
+  const slice = cnlInkSlice(paper, height);
+  const ratio = cnlInkRatio(width, slice.h);
 
   cnlInkState.width = width;
   cnlInkState.height = height;
+  cnlInkState.sliceTop = slice.top;
+  cnlInkState.sliceW = width;
+  cnlInkState.sliceH = slice.h;
   cnlInkRebase();
 
   [cnlInkState.wash, cnlInkState.pen].forEach(canvas => {
-    if (!canvas) return;
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-    canvas.style.width = width + 'px';
-    canvas.style.height = height + 'px';
-    const ctx = canvas.getContext('2d');
-    if (ctx) ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    cnlInkSizeCanvas(canvas, width, slice.h, ratio);
   });
 
   cnlInkRepaint();
@@ -4957,6 +9785,17 @@ function cnlInkRebase() {
 
 /* ---------- painting ---------- */
 
+function cnlInkCancelPaint() {
+  if (!cnlInkState.paintFrame) return;
+  cancelAnimationFrame(cnlInkState.paintFrame);
+  cnlInkState.paintFrame = 0;
+}
+
+function cnlInkFlushPaint() {
+  cnlInkCancelPaint();
+  cnlInkRepaint();
+}
+
 function cnlInkRepaint() {
   cnlInkPaint(cnlInkState.wash, true);
   cnlInkPaint(cnlInkState.pen, false);
@@ -4964,11 +9803,13 @@ function cnlInkRepaint() {
 
 function cnlInkPaint(canvas, wantWash) {
   if (!canvas) return;
-  const ctx = canvas.getContext('2d');
+  const ctx = cnlInk2d(canvas);
   if (!ctx) return;
 
-  ctx.clearRect(0, 0, cnlInkState.width, cnlInkState.height);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (!cnlInkState.shown) return;
+  cnlInkSyncCtx(canvas);
 
   const all = cnlInkState.live
     ? cnlInkState.strokes.concat([cnlInkState.live])
@@ -4985,68 +9826,142 @@ function cnlInkPaint(canvas, wantWash) {
   });
 }
 
+/* Master writes ColorInt as #AARRGGBB. Canvas 8-digit hex is #RRGGBBAA, so a
+   slate Fine stroke (#FF555879) painted red on PC. Six-digit #RRGGBB is already
+   CSS and is left alone. */
+function cnlInkCssColor(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '#555879';
+  let hex = (s[0] === '#' ? s.slice(1) : s).toUpperCase();
+  let alpha = '';
+  if (/^[0-9A-F]{8}$/.test(hex)) {
+    alpha = hex.slice(0, 2);
+    hex = hex.slice(2);
+  }
+  if (/^[0-9A-F]{6}$/.test(hex)) {
+    if (hex === 'FFD6BA') hex = 'CCFBFA';
+    if (hex === 'E8A070') hex = 'B1E5E6';
+    if (!alpha || parseInt(alpha, 16) >= 250) return '#' + hex;
+    const r = parseInt(hex.slice(0, 2), 16);
+    const g = parseInt(hex.slice(2, 4), 16);
+    const b = parseInt(hex.slice(4, 6), 16);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' +
+      (Math.round((parseInt(alpha, 16) / 255) * 1000) / 1000) + ')';
+  }
+  return s[0] === '#' ? s : s;
+}
+
+function cnlInkStrokeStyle(ctx, stroke) {
+  ctx.strokeStyle = cnlInkCssColor(stroke.c);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = cnlInkTipPx(stroke.w);
+  // A wash is laid down with multiply so overlapping passes deepen the way a real
+  // marker does, instead of the second pass hiding the first.
+  ctx.globalCompositeOperation = (stroke.hl && stroke.wash) ? 'multiply' : 'source-over';
+  ctx.globalAlpha = (stroke.hl && stroke.wash) ? 0.85 : 1;
+}
+
 function cnlInkDraw(ctx, stroke) {
   const pts = stroke.pts;
   if (!pts || !pts.length) return;
 
   ctx.save();
-  ctx.strokeStyle = stroke.c;
-  ctx.lineWidth = Math.max(0.2, stroke.w);
-  // A wash is laid down with multiply so overlapping passes deepen the way a real
-  // marker does, instead of the second pass hiding the first.
-  ctx.globalCompositeOperation = (stroke.hl && stroke.wash) ? 'multiply' : 'source-over';
-  ctx.globalAlpha = (stroke.hl && stroke.wash) ? 0.85 : 1;
+  cnlInkStrokeStyle(ctx, stroke);
 
   if (pts.length === 1) {
     ctx.beginPath();
-    ctx.arc(pts[0][0], pts[0][1], Math.max(0.2, stroke.w) / 2, 0, Math.PI * 2);
-    ctx.fillStyle = stroke.c;
+    ctx.arc(pts[0][0], pts[0][1], cnlInkTipPx(stroke.w) / 2, 0, Math.PI * 2);
+    ctx.fillStyle = cnlInkCssColor(stroke.c);
     ctx.fill();
     ctx.restore();
     return;
   }
 
-  // Through the midpoints rather than through the samples: a quadratic anchored at
-  // each midpoint with the sample as its control point is continuous where two
-  // segments meet, so a fast stroke reads as one curve instead of a chain of
-  // corners.
+  // Straight through the samples. Midpoint quadratics and predicted points were
+  // rounding the line off the nib and then snapping it back on lift.
   ctx.beginPath();
   ctx.moveTo(pts[0][0], pts[0][1]);
-  for (let i = 1; i < pts.length - 1; i += 1) {
-    const mx = (pts[i][0] + pts[i + 1][0]) / 2;
-    const my = (pts[i][1] + pts[i + 1][1]) / 2;
-    ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+  for (let i = 1; i < pts.length; i += 1) {
+    ctx.lineTo(pts[i][0], pts[i][1]);
   }
-  const last = pts[pts.length - 1];
-  ctx.lineTo(last[0], last[1]);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function cnlInkDrawLiveFrom(fromIndex) {
+  const live = cnlInkState.live;
+  if (!live || !live.pts || live.pts.length < 2) return;
+  const start = Math.max(0, fromIndex);
+  if (start >= live.pts.length - 1) return;
+  const canvas = (live.hl && live.wash) ? cnlInkState.wash : cnlInkState.pen;
+  const ctx = cnlInkSyncCtx(canvas);
+  if (!ctx) return;
+  ctx.save();
+  cnlInkStrokeStyle(ctx, live);
+  ctx.beginPath();
+  ctx.moveTo(live.pts[start][0], live.pts[start][1]);
+  for (let i = start + 1; i < live.pts.length; i += 1) {
+    ctx.lineTo(live.pts[i][0], live.pts[i][1]);
+  }
   ctx.stroke();
   ctx.restore();
 }
 
 /* ---------- input ---------- */
 
+/* CSS zoom on the sheet scales getBoundingClientRect but not the canvas
+   coordinate space the strokes are stored in. Walk ancestors so a zoomed
+   notebook page and a zoomed note both map the nib onto the words. */
+function cnlCssZoom(node) {
+  let zoom = 1;
+  let el = node;
+  while (el && el.nodeType === 1) {
+    let z = 0;
+    try {
+      const cs = getComputedStyle(el).zoom;
+      if (cs && cs !== 'normal') z = Number(cs);
+    } catch (_) {}
+    if (!(z > 0)) z = Number(el.style && el.style.zoom) || 0;
+    if (z > 0 && z !== 1) zoom *= z;
+    el = el.parentElement;
+  }
+  return zoom > 0 ? zoom : 1;
+}
+
 function cnlInkPoint(event) {
-  const rect = cnlInkState.pen.getBoundingClientRect();
+  const box = cnlInkState.host || cnlInkState.pen;
+  if (!box) return [0, 0, 1];
+  const rect = box.getBoundingClientRect();
+  const zoom = cnlCssZoom(box);
   return [
-    event.clientX - rect.left,
-    event.clientY - rect.top,
+    (event.clientX - rect.left) / zoom,
+    (event.clientY - rect.top) / zoom,
     typeof event.pressure === 'number' && event.pressure > 0 ? event.pressure : 1
   ];
 }
 
 function cnlInkDraws(event) {
   if (!cnlInkState.tool) return false;
-  // A finger is left to the page underneath so one still scrolls it, which is also
-  // what keeps a resting palm from drawing.
-  return event.pointerType !== 'touch';
+  // A resting palm is left to scroll. A stylus is sometimes reported as touch
+  // in WebView2, so a contact with pressure still draws.
+  if (event.pointerType === 'touch' && !(event.pressure > 0)) return false;
+  return true;
 }
 
 function cnlInkDown(event) {
-  if (!cnlInkDraws(event)) return;
+  if (!cnlInkDraws(event) || cnlInkIsChrome(event)) return;
+  try { cnlInkEnsureSurface(); } catch (_) {}
+  if (!cnlInkState.host || !cnlInkState.pen) return;
+  if (!cnlInkOver(cnlInkState.host, event)) return;
+  if (cnlInkState.ptr === event.pointerId && cnlInkState.live) return;
   event.preventDefault();
 
   const point = cnlInkPoint(event);
+  cnlInkState.ptr = event.pointerId;
+  try { cnlInkState.host.setPointerCapture(event.pointerId); } catch (_) {}
   try { cnlInkState.pen.setPointerCapture(event.pointerId); } catch (_) {}
+  cnlInkArmWindow(true);
 
   if (cnlInkState.tool === 'eraser') {
     cnlInkState.live = null;
@@ -5062,7 +9977,7 @@ function cnlInkDown(event) {
     wash: tool.wash,
     pts: [point]
   };
-  cnlInkRepaint();
+  cnlInkFlushPaint();
 }
 
 function cnlInkMove(event) {
@@ -5083,9 +9998,12 @@ function cnlInkMove(event) {
   // Coalesced events are the samples the browser buffered between frames, so a fast
   // stroke keeps the shape the pen actually made rather than the one two frames
   // apart suggest.
-  const raw = (typeof event.getCoalescedEvents === 'function')
-    ? event.getCoalescedEvents() : [];
+  let raw = [];
+  try {
+    if (typeof event.getCoalescedEvents === 'function') raw = event.getCoalescedEvents();
+  } catch (_) { raw = []; }
   const batch = raw.length ? raw : [event];
+  const from = live.pts.length - 1;
 
   batch.forEach(sample => {
     const point = cnlInkPoint(sample);
@@ -5095,11 +10013,16 @@ function cnlInkMove(event) {
     if (dx * dx + dy * dy >= CNL_INK_MIN_STEP * CNL_INK_MIN_STEP) live.pts.push(point);
   });
 
-  cnlInkRepaint();
+  // Paint the new segment now. Waiting a frame, then redrawing a guessed tip,
+  // is what made the line lag and then change.
+  if (live.pts.length > from + 1) cnlInkDrawLiveFrom(from);
 }
 
 function cnlInkUp(event) {
-  try { cnlInkState.pen.releasePointerCapture(event.pointerId); } catch (_) {}
+  cnlInkArmWindow(false);
+  try { cnlInkState.host && cnlInkState.host.releasePointerCapture(event.pointerId); } catch (_) {}
+  try { cnlInkState.pen && cnlInkState.pen.releasePointerCapture(event.pointerId); } catch (_) {}
+  cnlInkState.ptr = null;
 
   const live = cnlInkState.live;
   cnlInkState.live = null;
@@ -5114,7 +10037,7 @@ function cnlInkUp(event) {
   }
 
   cnlInkState.dirty = true;
-  cnlInkRepaint();
+  cnlInkFlushPaint();
   cnlInkQueueSave();
   cnlInkPaintMenu();
 }
@@ -5145,7 +10068,7 @@ function cnlInkErase(x, y) {
 }
 
 function cnlInkNear(stroke, x, y, reach) {
-  const limit = reach + stroke.w / 2;
+  const limit = reach + cnlInkTipPx(stroke.w) / 2;
   const pts = stroke.pts;
   if (pts.length === 1) {
     return Math.hypot(x - pts[0][0], y - pts[0][1]) <= limit;
@@ -5214,11 +10137,12 @@ function cnlInkQueueSave() {
 async function cnlInkSave() {
   clearTimeout(cnlInkState.saveTimer);
   const doc = cnlInkState.doc;
+  const scope = cnlInkFileScope();
   if (!doc || !cnlInkState.dirty) return;
 
   const payload = {
     strokes: cnlInkState.strokes.map(s => ({
-      c: s.c, w: s.w, hl: s.hl, wash: s.wash,
+      c: cnlInkCssColor(s.c), w: s.w, hl: s.hl, wash: s.wash,
       // Rounded on the way out: a tenth of a pixel is past what any screen shows and
       // three decimals a point would double the file for nothing.
       pts: s.pts.map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10,
@@ -5229,8 +10153,12 @@ async function cnlInkSave() {
   };
 
   try {
-    await cnlPostJson('/api/ink', { doc: doc, scope: 'note', ink: payload });
+    // Scope is captured above: this save is often started on the way to another
+    // surface, and reading cnlInkFileScope() after the await would file poster
+    // marks under the note that is about to load.
+    await cnlPostJson('/api/ink', { doc: doc, scope: scope, ink: payload });
     cnlInkState.dirty = false;
+    cnlInkRememberHost();
   } catch (err) {
     // Left dirty on purpose, so the next stroke tries again rather than the page
     // quietly deciding the note was saved.
@@ -5250,24 +10178,32 @@ async function cnlInkLoad(doc) {
 
   let payload = null;
   try {
-    const res = await fetch('/api/ink?doc=' + encodeURIComponent(doc) + '&scope=note');
+    const res = await fetch('/api/ink?doc=' + encodeURIComponent(doc)
+      + '&scope=' + encodeURIComponent(cnlInkFileScope()));
     // 404 is "nothing drawn yet", which is what most notes are.
-    if (res.status === 404) return;
+    if (res.status === 404) {
+      if (token === cnlInkState.loadToken) cnlInkRememberHost();
+      return;
+    }
     if (!res.ok) throw new Error(String(res.status));
     payload = await res.json();
   } catch (_) {
+    if (token === cnlInkState.loadToken) cnlInkRememberHost();
     return;
   }
 
   // A second note opened while the first was still loading must not have the first
   // one's ink land on it.
   if (token !== cnlInkState.loadToken) return;
+  // Drawn on while this fetch was in flight: keep those marks rather than
+  // replacing them with a snapshot that does not include them.
+  if (cnlInkState.dirty) return;
 
   const strokes = Array.isArray(payload && payload.strokes) ? payload.strokes : [];
   cnlInkState.strokes = strokes
     .filter(s => s && Array.isArray(s.pts) && s.pts.length)
     .map(s => ({
-      c: String(s.c || '#555879'),
+      c: cnlInkCssColor(s.c || '#555879'),
       w: Number(s.w) || 2,
       hl: !!s.hl,
       wash: !!s.wash,
@@ -5292,34 +10228,87 @@ async function cnlInkLoad(doc) {
 
   cnlInkRepaint();
   cnlInkPaintMenu();
+  cnlInkRememberHost();
+}
+
+function cnlInkRememberHost() {
+  const host = cnlInkState.host;
+  if (!host || !host.classList || !host.classList.contains('cnl-pdf-page')) return;
+  host.cnlInkStrokes = cnlInkState.strokes;
+  host.cnlInkPw = cnlInkState.width || host.cnlInkPw;
+  host.cnlInkReady = true;
 }
 
 /* ---------- the pen menu ---------- */
 
-function cnlInkSetTool(id) {
-  cnlInkState.tool = (cnlInkState.tool === id) ? null : id;
-  // Only a live layer takes pointer events; with no tool up the note selects and
-  // scrolls exactly as it did before any of this was added.
-  if (cnlInkState.pen) cnlInkState.pen.classList.toggle('cnl-ink-live', !!cnlInkState.tool);
-  const button = cnl$('#cnlPenBtn');
-  if (button) button.setAttribute('aria-pressed', cnlInkState.tool ? 'true' : 'false');
+function cnlInkHolster() {
+  try {
+    if (cnlInkState.tool) cnlInkApplyTool(null);
+    cnlInkCloseMenus();
+  } catch (_) {}
+}
+
+function cnlInkApplyTool(id) {
+  cnlInkState.tool = id || null;
+  if (cnlInkState.tool) cnlInkRememberTool(cnlInkState.tool);
+  if (!cnlInkState.tool) {
+    cnlInkState.live = null;
+    cnlInkArmWindow(false);
+    cnlInkBindMove(false);
+  }
+  document.body.classList.toggle('cnl-inking', !!cnlInkState.tool);
+  if (cnlInkState.tool) {
+    try {
+      cnlInkSetScrollLight(false);
+      cnlInkEnsureSurface();
+      cnlInkBindMove(true);
+    } catch (_) {}
+  } else if (!cnlInkOverride && !(cnlInkState.strokes && cnlInkState.strokes.length)) {
+    const paper = cnl$('#paper');
+    if (paper && cnlInkState.host === paper) cnlInkDetachLayers();
+    cnlInkSetScrollLight(true);
+  }
+  cnlInkSyncLive();
+  cnl$$('.cnl-pen-wrap > .cnl-pen-open').forEach(button => {
+    button.setAttribute('aria-pressed', cnlInkState.tool ? 'true' : 'false');
+  });
+  cnl$$('.cnl-cursor-btn').forEach(button => {
+    button.setAttribute('aria-pressed', cnlInkState.tool ? 'false' : 'true');
+  });
   cnlInkPaintMenu();
+}
+
+function cnlInkSetTool(id) {
+  cnlInkApplyTool(id);
+}
+
+function cnlInkCloseMenus() {
+  cnl$$('.cnl-pen-menu').forEach(menu => { menu.hidden = true; });
+}
+
+function cnlInkPlaceMenu(menu, button) {
+  const r = button.getBoundingClientRect();
+  menu.style.top = (r.bottom + 6) + 'px';
+  menu.style.left = '8px';
+  const width = menu.offsetWidth || 232;
+  menu.style.left = Math.max(8, Math.min(
+    r.right - width, window.innerWidth - width - 8)) + 'px';
 }
 
 function cnlInkToggleShown() {
   cnlInkState.shown = !cnlInkState.shown;
-  [cnlInkState.wash, cnlInkState.pen].forEach(c => {
-    if (c) c.classList.toggle('cnl-ink-off', !cnlInkState.shown);
+  cnl$$('.cnl-ink-layer').forEach(layer => {
+    layer.classList.toggle('cnl-ink-off', !cnlInkState.shown);
   });
-  if (!cnlInkState.shown && cnlInkState.tool) cnlInkSetTool(cnlInkState.tool);
+  if (!cnlInkState.shown && cnlInkState.tool) cnlInkApplyTool(null);
   cnlInkRepaint();
   cnlInkPaintMenu();
 }
 
-function cnlInkBuildMenu() {
+function cnlInkBuildMenu(menuId) {
   const menu = document.createElement('div');
   menu.className = 'cnl-pen-menu';
-  menu.id = 'cnlPenMenu';
+  menu.id = menuId || 'cnlPenMenu';
   menu.hidden = true;
 
   CNL_INK_FAMILIES.forEach(family => {
@@ -5340,7 +10329,11 @@ function cnlInkBuildMenu() {
       dot.style.background = tool.color;
       dot.title = family.label + ' \u00b7 ' + tool.label;
       dot.setAttribute('aria-label', family.label + ' ' + tool.label);
-      dot.addEventListener('click', () => cnlInkSetTool(id));
+      dot.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        cnlInkApplyTool(id);
+      });
       row.appendChild(dot);
     });
 
@@ -5349,13 +10342,19 @@ function cnlInkBuildMenu() {
     const down = document.createElement('button');
     down.type = 'button'; down.textContent = '\u2212';
     down.title = 'Thinner';
-    down.addEventListener('click', () => cnlInkStepTip(family.key, -1));
+    down.addEventListener('click', event => {
+      event.stopPropagation();
+      cnlInkStepTip(family.key, -1);
+    });
     const size = document.createElement('span');
     size.dataset.cnlTipFor = family.key;
     const up = document.createElement('button');
     up.type = 'button'; up.textContent = '+';
     up.title = 'Thicker';
-    up.addEventListener('click', () => cnlInkStepTip(family.key, 1));
+    up.addEventListener('click', event => {
+      event.stopPropagation();
+      cnlInkStepTip(family.key, 1);
+    });
     tip.append(down, size, up);
     row.appendChild(tip);
 
@@ -5374,23 +10373,30 @@ function cnlInkBuildMenu() {
   eraserDot.style.background = CNL_INK_TOOLS.eraser.color;
   eraserDot.title = 'Eraser';
   eraserDot.setAttribute('aria-label', 'Eraser');
-  eraserDot.addEventListener('click', () => cnlInkSetTool('eraser'));
+  eraserDot.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    cnlInkApplyTool('eraser');
+  });
   eraserRow.append(eraserName, eraserDot);
   menu.appendChild(eraserRow);
 
+  /* Marked by class rather than by id, because there is more than one of this menu
+     on the page: the reader has one and a notebook has its own. Ids would have
+     collided and cnlInkPaintMenu would have kept updating whichever came first. */
   const acts = document.createElement('div');
   acts.className = 'cnl-pen-acts';
   const undo = document.createElement('button');
-  undo.type = 'button'; undo.id = 'cnlPenUndo'; undo.textContent = 'Undo';
+  undo.type = 'button'; undo.className = 'cnl-pen-undo'; undo.textContent = 'Undo';
   undo.addEventListener('click', cnlInkUndo);
   const redo = document.createElement('button');
-  redo.type = 'button'; redo.id = 'cnlPenRedo'; redo.textContent = 'Redo';
+  redo.type = 'button'; redo.className = 'cnl-pen-redo'; redo.textContent = 'Redo';
   redo.addEventListener('click', cnlInkRedo);
   const hide = document.createElement('button');
-  hide.type = 'button'; hide.id = 'cnlPenHide'; hide.textContent = 'Hide';
+  hide.type = 'button'; hide.className = 'cnl-pen-hide'; hide.textContent = 'Hide';
   hide.addEventListener('click', cnlInkToggleShown);
   const clear = document.createElement('button');
-  clear.type = 'button'; clear.id = 'cnlPenClear'; clear.className = 'danger';
+  clear.type = 'button'; clear.className = 'cnl-pen-clear danger';
   clear.textContent = 'Clear';
   clear.addEventListener('click', cnlInkClear);
   acts.append(undo, redo, hide, clear);
@@ -5407,38 +10413,158 @@ function cnlInkStepTip(family, direction) {
   if (next === current) return;
   cnlInkSetTip(family, next);
   cnlInkPaintMenu();
+  cnlInkSyncCursor();
 }
 
+/* Bring every pen menu on the page up to date with the one controller behind them.
+
+   Every, not the one: the reader and a notebook each carry their own copy, and the
+   tool, the nib sizes and what there is to undo are shared. Painting only the first
+   would leave the notebook's menu showing the tool it had when it was built. */
 function cnlInkPaintMenu() {
-  const menu = cnl$('#cnlPenMenu');
-  if (!menu) return;
-
-  cnl$$('.cnl-pen-dot', menu).forEach(dot => {
-    dot.setAttribute('aria-pressed', dot.dataset.cnlTool === cnlInkState.tool ? 'true' : 'false');
-  });
-
   const tips = cnlInkTips();
-  Object.keys(CNL_INK_LADDERS).forEach(family => {
-    const ladder = CNL_INK_LADDERS[family];
-    const at = ladder.indexOf(tips[family]);
-    const label = cnl$('[data-cnl-tip-for="' + family + '"]', menu);
-    if (label) label.textContent = String(tips[family]);
-    const row = label && label.closest('.cnl-pen-tip');
-    if (row) {
-      const buttons = cnl$$('button', row);
-      if (buttons[0]) buttons[0].disabled = at <= 0;
-      if (buttons[1]) buttons[1].disabled = at >= ladder.length - 1;
+
+  cnl$$('.cnl-pen-menu').forEach(menu => {
+    cnl$$('.cnl-pen-dot', menu).forEach(dot => {
+      dot.setAttribute('aria-pressed', dot.dataset.cnlTool === cnlInkState.tool ? 'true' : 'false');
+    });
+
+    Object.keys(CNL_INK_LADDERS).forEach(family => {
+      const ladder = CNL_INK_LADDERS[family];
+      const at = ladder.indexOf(tips[family]);
+      const label = cnl$('[data-cnl-tip-for="' + family + '"]', menu);
+      if (label) label.textContent = String(tips[family]);
+      const row = label && label.closest('.cnl-pen-tip');
+      if (row) {
+        const buttons = cnl$$('button', row);
+        if (buttons[0]) buttons[0].disabled = at <= 0;
+        if (buttons[1]) buttons[1].disabled = at >= ladder.length - 1;
+      }
+    });
+
+    const undo = cnl$('.cnl-pen-undo', menu);
+    if (undo) undo.disabled = !cnlInkState.strokes.length;
+    const redo = cnl$('.cnl-pen-redo', menu);
+    if (redo) redo.disabled = !cnlInkState.undone.length;
+    const clear = cnl$('.cnl-pen-clear', menu);
+    if (clear) clear.disabled = !cnlInkState.strokes.length;
+    const hide = cnl$('.cnl-pen-hide', menu);
+    if (hide) hide.textContent = cnlInkState.shown ? 'Hide' : 'Show';
+  });
+  const pillUndo = cnl$('#cnlInkUndoBtn');
+  const pillRedo = cnl$('#cnlInkRedoBtn');
+  if (pillUndo) pillUndo.disabled = !cnlInkState.strokes.length;
+  if (pillRedo) pillRedo.disabled = !cnlInkState.undone.length;
+}
+
+/* One pen button with its menu, ready to be put in a toolbar.
+
+   The reader's copy and the notebook's are the same control over the same
+   controller; only where they hang differs. */
+function cnlInkListenEscape() {
+  if (cnlInkListenEscape.bound) return;
+  cnlInkListenEscape.bound = true;
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      if (!cnlInkState.tool && cnl$$('.cnl-pen-menu').every(m => m.hidden)) return;
+      cnlInkApplyTool(null);
+      cnlInkCloseMenus();
+      return;
+    }
+    if (!event.ctrlKey && !event.metaKey) return;
+    if (typeof cnlPageZoomTyping === 'function' && cnlPageZoomTyping(event.target)) return;
+    const key = (event.key || '').toLowerCase();
+    const redo = key === 'y' || (key === 'z' && event.shiftKey);
+    const undo = key === 'z' && !event.shiftKey;
+    if (!undo && !redo) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (undo) cnlInkUndo();
+    else cnlInkRedo();
+  }, true);
+}
+
+function cnlInstallInkEditPills() {
+  let row = cnl$('#cnlInkEditPills');
+  if (!row) {
+    row = document.createElement('div');
+    row.id = 'cnlInkEditPills';
+    const undo = document.createElement('button');
+    undo.type = 'button';
+    undo.id = 'cnlInkUndoBtn';
+    const redo = document.createElement('button');
+    redo.type = 'button';
+    redo.id = 'cnlInkRedoBtn';
+    row.append(undo, redo);
+  }
+  if (document.body && row.parentElement !== document.body) {
+    document.body.appendChild(row);
+  }
+  const undo = cnl$('#cnlInkUndoBtn');
+  const redo = cnl$('#cnlInkRedoBtn');
+  cnlMarkPillIcon(undo, CNL_UNDO_ICON, 'Undo', 'Undo (Ctrl+Z)');
+  cnlMarkPillIcon(redo, CNL_REDO_ICON, 'Redo', 'Redo (Ctrl+Y)');
+  if (undo && undo.dataset.cnlBound !== '1') {
+    undo.dataset.cnlBound = '1';
+    undo.addEventListener('click', cnlInkUndo);
+  }
+  if (redo && redo.dataset.cnlBound !== '1') {
+    redo.dataset.cnlBound = '1';
+    redo.addEventListener('click', cnlInkRedo);
+  }
+  cnlInkPaintMenu();
+}
+
+function cnlPenControl(buttonId, menuId, buttonClass) {
+  cnlInkStyle();
+  cnlInkListenEscape();
+
+  const wrap = document.createElement('span');
+  wrap.className = 'cnl-pen-wrap';
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = buttonId;
+  button.className = buttonClass + ' cnl-pen-open';
+  button.title = 'Pen, highlighter and underliner.';
+  button.setAttribute('aria-label', 'Pen');
+  button.setAttribute('aria-pressed', 'false');
+  cnlMarkStudyIcon(button, CNL_PEN_ICON, 'Pen');
+  button.title = 'Pen, highlighter and underliner.';
+
+  const cursor = document.createElement('button');
+  cursor.type = 'button';
+  cursor.className = buttonClass + ' cnl-cursor-btn';
+  cursor.title = 'Cursor. Puts the pen away so you can scroll and select.';
+  cursor.setAttribute('aria-label', 'Cursor');
+  cursor.setAttribute('aria-pressed', 'true');
+  cursor.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M5.8 2.6c.2-.15.5-.15.7.02l12.2 10.05c.32.26.14.78-.27.78h-6.05l3.55 6.85c.14.27.03.6-.24.74l-2.35 1.2c-.27.14-.6.03-.74-.24L9.1 15.2 6.35 18.7c-.28.35-.85.16-.85-.3V3.2c0-.23.1-.45.3-.6z"/></svg>';
+
+  const menu = cnlInkBuildMenu(menuId);
+  wrap.append(button, cursor, menu);
+
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    cnl$$('.cnl-pen-menu').forEach(other => { if (other !== menu) other.hidden = true; });
+    if (!cnlInkState.tool) cnlInkApplyTool(cnlInkLastTool());
+    menu.hidden = !menu.hidden;
+    if (!menu.hidden) {
+      cnlInkPaintMenu();
+      cnlInkPlaceMenu(menu, button);
     }
   });
+  cursor.addEventListener('click', event => {
+    event.stopPropagation();
+    cnlInkApplyTool(null);
+    cnlInkCloseMenus();
+  });
+  menu.addEventListener('click', event => event.stopPropagation());
+  document.addEventListener('click', event => {
+    if (event.target.closest && event.target.closest('.cnl-pen-wrap, .cnl-pen-menu')) return;
+    menu.hidden = true;
+  });
 
-  const undo = cnl$('#cnlPenUndo');
-  if (undo) undo.disabled = !cnlInkState.strokes.length;
-  const redo = cnl$('#cnlPenRedo');
-  if (redo) redo.disabled = !cnlInkState.undone.length;
-  const clear = cnl$('#cnlPenClear');
-  if (clear) clear.disabled = !cnlInkState.strokes.length;
-  const hide = cnl$('#cnlPenHide');
-  if (hide) hide.textContent = cnlInkState.shown ? 'Hide' : 'Show';
+  return wrap;
 }
 
 function cnlInstallPenMenu() {
@@ -5447,34 +10573,21 @@ function cnlInstallPenMenu() {
   const bar = anchor && anchor.parentNode;
   if (!bar) return;
 
-  cnlInkStyle();
-
-  const wrap = document.createElement('span');
-  wrap.className = 'cnl-pen-wrap';
-
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.id = 'cnlPenBtn';
   // The same class the neighbouring reader buttons carry, so it inherits their look
   // and their reader-only visibility rather than restating either.
-  button.className = 'study-top-btn reader-only';
-  button.title = 'Pen, highlighter and underliner';
-  button.textContent = 'Pen';
-  button.setAttribute('aria-pressed', 'false');
-
-  const menu = cnlInkBuildMenu();
-  wrap.append(button, menu);
-  bar.insertBefore(wrap, anchor);
-
-  button.addEventListener('click', event => {
-    event.stopPropagation();
-    menu.hidden = !menu.hidden;
-    if (!menu.hidden) cnlInkPaintMenu();
-  });
-  menu.addEventListener('click', event => event.stopPropagation());
-  document.addEventListener('click', () => { menu.hidden = true; });
-
+  bar.insertBefore(
+    cnlPenControl('cnlPenBtn', 'cnlPenMenu', 'study-top-btn reader-only'), anchor);
+  if (!cnl$('#cnlNoteZoom')) {
+    const zoom = cnlPageZoomControl('cnlNoteZoom', 'icon-btn reader-only');
+    zoom.classList.add('reader-only');
+    bar.insertBefore(zoom, cnl$('#cnlPenBtn') || anchor);
+  }
   cnlInkPaintMenu();
+}
+
+function cnlInkSetScrollLight(on) {
+  const paper = cnl$('#paper');
+  if (paper) paper.classList.toggle('cnl-scroll-light', !!on);
 }
 
 /* Called after every render, which is also every time the note changes. */
@@ -5483,18 +10596,35 @@ function cnlInkOnRender() {
   // reader is not on screen while a notebook is open, but it still re-renders on a
   // type change, and that would otherwise move the ink mid-page.
   if (cnlInkOverride) return;
-  if (!cnlInkAttach()) return;
+  cnlInkStyle();
   const doc = cnlInkDoc();
+  const paper = cnl$('#paper');
+  const needsLayer = !!(cnlInkState.tool || (cnlInkState.strokes && cnlInkState.strokes.length));
   if (doc === cnlInkState.doc) {
-    // Same note re-rendered - a type change, say. The marks are already loaded and
-    // cnlInkResize has just moved them onto the reflowed text.
-    cnlInkRepaint();
+    // Same note re-rendered - a type change, say. Keep a canvas only if there
+    // is something to draw; otherwise leave the note cheap to scroll.
+    if (needsLayer) {
+      cnlInkSetScrollLight(false);
+      if (!cnlInkAttach()) return;
+      cnlInkRepaint();
+    } else {
+      if (paper && cnlInkState.host === paper) cnlInkDetachLayers();
+      cnlInkSetScrollLight(true);
+    }
     return;
   }
   // Whatever is still unsaved belongs to the note being left, not the one arriving.
   cnlInkSave();
   cnlInkState.doc = doc;
-  cnlInkLoad(doc);
+  if (paper && cnlInkState.host === paper) cnlInkDetachLayers();
+  cnlInkSetScrollLight(true);
+  Promise.resolve(cnlInkLoad(doc)).then(() => {
+    if (cnlInkOverride || cnlInkState.doc !== doc) return;
+    if (cnlInkState.tool || (cnlInkState.strokes && cnlInkState.strokes.length)) {
+      cnlInkSetScrollLight(false);
+      if (cnlInkAttach()) cnlInkRepaint();
+    }
+  });
 }
 
 let cnlInkResizeTimer = null;
@@ -5511,27 +10641,153 @@ window.addEventListener('beforeunload', () => {
   try {
     navigator.sendBeacon('/api/ink', new Blob([JSON.stringify({
       doc: cnlInkState.doc,
-      scope: 'note',
+      scope: cnlInkFileScope(),
       ink: { strokes: cnlInkState.strokes, pw: cnlInkState.width, ph: cnlInkState.height }
     })], { type: 'application/json' }));
   } catch (_) {}
 });
 
+function cnlCanvasAllowed() {
+  if (document.body.classList.contains('view-reader')) return true;
+  const home = cnl$('#homeScreen');
+  if (!home) return false;
+  if (home.dataset.cnlHome === CNL_HOME_PDF && cnlPdfState && cnlPdfState.doc) return true;
+  if (home.dataset.cnlHome === CNL_HOME_NOTEBOOK && cnlNbState && cnlNbState.open) return true;
+  return false;
+}
+
+function cnlCanvasSet(on) {
+  const want = !!on && cnlCanvasAllowed();
+  document.body.classList.toggle('cnl-canvas-mode', want);
+  requestAnimationFrame(() => {
+    try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+    try { if (cnlInkState.host) cnlInkResize(); } catch (_) {}
+  });
+}
+
+function cnlCanvasEnterButton(id, btnClass) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = id;
+  btn.className = (btnClass || 'study-top-btn') + ' cnl-canvas-enter';
+  btn.textContent = 'Canvas';
+  btn.title = 'Fill the window with the page, pen, page options and outline.';
+  btn.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    cnlCanvasSet(true);
+  });
+  return btn;
+}
+
+function cnlCanvasExitButton(id, btnClass) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = id;
+  btn.className = (btnClass || 'study-top-btn') + ' cnl-canvas-exit';
+  btn.textContent = 'Exit canvas';
+  btn.title = 'Leave canvas mode.';
+  btn.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    cnlCanvasSet(false);
+  });
+  return btn;
+}
+
+function cnlInstallCanvasMode() {
+  if (cnl$('#cnlCanvasEnterBtn')) return;
+  const bar = cnl$('.reader-header-actions');
+  if (!bar) return;
+  bar.append(
+    cnlCanvasEnterButton('cnlCanvasEnterBtn', 'study-top-btn reader-only'),
+    cnlCanvasExitButton('cnlCanvasExit', 'study-top-btn reader-only')
+  );
+}
+
+/* The notes header auto-hides after ~200px of scroll down (initTopbarAutoHide
+   in the app HTML). When it is gone, the header itself has pointer-events:none,
+   so a mouseenter on .app-header never fires. A document mousemove watches the
+   top ~48px (36px bar plus slop) and the fixed chrome on that row - Outline,
+   Aa, and ink pills if they exist - and asks the same applyHidden path the
+   scroll handler uses to show the bar. Leaving the region re-hides only if
+   scroll still wants it hidden; hovering the bar itself keeps it visible. */
+function cnlInstallTopbarHoverReveal() {
+  if (window.cnlTopbarHoverRevealInstalled) return;
+  window.cnlTopbarHoverRevealInstalled = true;
+
+  const HIT = 48;
+  const CHROME = '.app-header, #cnlTypeBtn';
+
+  function pointerInTop(e) {
+    if (e && typeof e.clientY === 'number' && e.clientY <= HIT) return true;
+    const t = e && e.target;
+    return !!(t && t.closest && t.closest(CHROME));
+  }
+
+  function apply(inTop) {
+    if (inTop === !!window.cnlTopbarPointerInTop) return;
+    window.cnlTopbarPointerInTop = !!inTop;
+    if (typeof window.cnlApplyTopbarHidden === 'function') {
+      window.cnlApplyTopbarHidden();
+      return;
+    }
+    const header = cnl$('.app-header');
+    if (inTop) {
+      if (header) header.classList.remove('cnl-topbar-hidden');
+      document.body.classList.remove('cnl-topbar-hidden');
+      return;
+    }
+    const y = Math.max(
+      (document.documentElement && document.documentElement.scrollTop) || 0,
+      (document.body && document.body.scrollTop) || 0,
+      window.scrollY || 0
+    );
+    if (y > 200) {
+      if (header) header.classList.add('cnl-topbar-hidden');
+      document.body.classList.add('cnl-topbar-hidden');
+    }
+  }
+
+  document.addEventListener('mousemove', function (e) {
+    apply(pointerInTop(e));
+  }, true);
+  document.addEventListener('mouseout', function (e) {
+    if (e.relatedTarget) return;
+    apply(false);
+  }, true);
+}
+
 function cnlInit() {
+  window.cnlRefreshFlashcardCounts = async () => {};
+  try { cnlInstallInkEditPills(); } catch (_) {}
+  cnlInstallOutlineButton();
   cnlInstallPosterButtons();
   cnlInstallMoreMenu();
   cnlInstallAiNoteSave();
   cnlInstallPenMenu();
-  // After the More menu, so the outline toggle is appended to the right of it.
+  try { cnlInstallInkEditPills(); } catch (_) {}
+  cnlInkListenEscape();
+  cnlInstallSlidesButton();
+  cnlInstallStudyIcons();
+  cnlInstallCanvasMode();
   cnlMoveSidebarToggle();
+  cnlInstallOutlineButton();
   cnlInstallTypeMenu();
+  cnlWatchHomeBack();
+  cnlWatchGoHome();
+  try { cnlInstallPdfPagePills(); } catch (_) {}
+  cnlInstallTopbarHoverReveal();
   cnlStopNativeDrags();
+  cnlNoteZoomApply();
 
   const observer = new MutationObserver(() => cnlTagCards());
   ['#subjectGrid', '#chapterGrid'].forEach(sel => {
     const el = cnl$(sel);
     if (el) observer.observe(el, { childList: true });
   });
+  cnlWatchSubjectScreen();
+  cnlPaintNewNoteButtons();
   cnlTagCards();
 }
 
@@ -5539,6 +10795,10 @@ function cnlInit() {
 // sits inside <body>, so document.body already exists, and applying the classes
 // now puts them on body before the first note is painted - waiting would let the
 // reader flash in the wrong typography on every launch.
+cnlNoteZoomLoad();
+window.addEventListener('wheel', cnlPageZoomWheel, { passive: false, capture: true });
+document.addEventListener('keydown', cnlPageZoomKeys, true);
+
 cnlApplyPrefs();
 cnlWatchViewClasses();
 // Not awaited. The defaults are already on the page, so the reader is usable at
@@ -5548,6 +10808,10 @@ cnlLoadPrefs();
 // DOMContentLoaded handlers run. The assignment reaches the app's own scope -
 // this payload is a nested IIFE, so renderDocumentBlob resolves outward.
 cnlWatchRender();
+cnlWatchH1SectionView();
+cnlWatchAppView();
+cnlWatchSidebarToggleLabel();
+cnlWatchSubjectScreen();
 // Wrapped here for the same reason. The library load that renders the home tab is
 // a fetch, so it cannot run until this synchronous payload has finished, and the
 // wrapper is in place before the first render rather than after it.
@@ -5556,6 +10820,7 @@ cnlWatchHomeScreen();
 // above, and waiting would let the app's own home tab paint in full before the
 // landing hides it - a visible jump on every launch.
 cnlInstallHome();
+cnlInstallTopbarHoverReveal();
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', cnlInit);
@@ -5587,6 +10852,10 @@ APP_SCOPE_ANCHORS = (
     # The DOCX blob an AI note is saved from lives on a record in this list.
     "let pendingDocuments = [];",
     # Wrapped so Word header rows can be marked on the tables it just built.
+    "function setAppView(view){",
+    # Retitled so the left ☰ keeps saying Open menu after the page relabels it.
+    "function updateReaderSidebarToggle(){",
+    "function openSubjectScreen(subject){",
     "async function renderDocumentBlob(",
     # The wrapper reads the freshly built root and the prototype off this.
     "return {root,proto};",
@@ -5598,4 +10867,26 @@ APP_SCOPE_ANCHORS = (
     "function docsForSubject(subject){",
     # How the prune reads the stored folder names; there is no setter to anchor to.
     "function getSavedFolders(){",
+    # Slides are generated and stored through the snapshot's own machinery: which
+    # heading is being read, the text it resolves to, the provider call, and the
+    # file a snapshot is kept in. These live in the AI module's own closure, which
+    # this payload is spliced in after, so html_transform exports them on window
+    # from inside it - and that export line names each of them. A rename would
+    # therefore throw at page load rather than only when Slides is pressed, which
+    # is worse, not better, so each is anchored here as well.
+    "function cnlReadingScopeDescriptor(){",
+    "function aiPosterScopeDescriptor(",
+    "async function aiResolveStudyMaterial(kind){",
+    "async function aiCallSelectedProvider(",
+    "function aiGetActiveKey(",
+    "function aiProviderLabel(",
+    "async function aiSavePosterPayload(",
+    "async function aiLoadSavedPosterForDescriptor(",
+    "async function aiGenerate(kind,opts={}){",
+    "function aiRenderQuiz(data){",
+    "function aiCurrentSourceRecord(){",
+    "function aiSelectTool(kind){",
+    "function aiPopulateScopeSelect(){",
+    "async function aiLoadSavedFlashcardsForDescriptor(descriptor=null){",
+    "function aiGetFlashcardLibrary(){",
 )

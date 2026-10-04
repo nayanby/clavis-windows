@@ -23,6 +23,7 @@ when a file is taken onto the shelf rather than every time the shelf is drawn.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -47,10 +48,13 @@ PDFS_INDEX = "pdfs.json"
 PDF_FOLDERS_INDEX = "pdf_folders.json"
 NOTEBOOKS_INDEX = "notebooks.json"
 OUTLINES_INDEX = "outlines.json"
+DROPPED_INDEX = "dropped.json"
 
 # Dropped into a notebook's folder so the folder is recognisable as one in Explorer
 # rather than looking like an empty directory somebody could tidy away.
 NOTEBOOK_MARKER = ".cortex-notebook.json"
+NOTEBOOK_VISIBLE_MARKER = "notebook.json"
+NOTEBOOK_MARKERS = (NOTEBOOK_VISIBLE_MARKER, NOTEBOOK_MARKER)
 
 # A name is display text on one row of a list, not a path, so the cap is about the
 # row. The folder made from it is sanitised separately.
@@ -64,6 +68,11 @@ _MAX_NOTEBOOK_PAGES = 500
 _MAX_ITEMS = 2000
 _MAX_FOLDERS = 200
 
+# The largest PDF that may be imported through the app. Matches pdf_engine's own
+# ceiling, since a file this side would accept and that side would refuse to open is
+# a file that lands on the shelf and then fails at every page.
+_MAX_PDF_BYTES = 512 * 1024 * 1024
+
 # A page of user-added bookmarks per document. These are typed by hand, one row at
 # a time, so this is far past anything real.
 _MAX_OUTLINE_ROWS = 2000
@@ -71,6 +80,17 @@ _MAX_OUTLINE_ROWS = 2000
 _UNSAFE_FILE = re.compile(r'[\\/:*?"<>|\x00-\x1F]')
 
 _LOCK = threading.RLock()
+
+# Paper indexes and Storage listings are pulled once, then again from Refresh.
+# The shelf is polled every few seconds; asking Firebase each time would stall it.
+_INDEX_PULLED = False
+_REMOTE_PAPER_AT = 0.0
+_REMOTE_PDF_ROWS: list[dict] = []
+_REMOTE_NB_ROWS: list[dict] = []
+_REMOTE_PAPER_TTL = 30.0
+_DROPPED_PDFS: set[tuple[str, str]] = set()
+_DROPPED_NOTEBOOKS: set[str] = set()
+_REMOTE_PAPER_OK = False
 
 
 # ---- names and ids -----------------------------------------------------------
@@ -154,6 +174,300 @@ def _rows(data_root: Path, name: str) -> list:
     return [row for row in stored if isinstance(row, dict)]
 
 
+def _stable_id(kind: str, *parts: str) -> str:
+    raw = "|".join((kind,) + tuple(str(part).casefold() for part in parts))
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def pull_paper_indexes(data_root: Path, force: bool = False) -> None:
+    """Bring Master's paper indexes into the local cache.
+
+    Notes already read ``library_catalog.json``. PDFs and notebooks live in
+    ``paper/*.json`` plus the Storage listing, and Windows was only reading the
+    local copies - which stay empty until this pull runs.
+    """
+    global _INDEX_PULLED
+    if _INDEX_PULLED and not force:
+        return
+    _INDEX_PULLED = True
+    _load_dropped(data_root)
+    _prune_ghost_paper(data_root)
+
+
+def refresh_from_master(data_root: Path) -> None:
+    """Force the same pull Master's pull-to-refresh does for paper."""
+    global _INDEX_PULLED, _REMOTE_PAPER_AT
+    _INDEX_PULLED = False
+    _REMOTE_PAPER_AT = 0.0
+    pull_paper_indexes(data_root, force=True)
+    _remote_paper_rows(force=True)
+    adopt_pdfs(data_root)
+
+
+def _catalog_payload(data_root: Path) -> dict:
+    dest = paths.study_dir(data_root) / "library_catalog.json"
+    if not dest.is_file():
+        return {}
+    try:
+        payload = json.loads(dest.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _pdfs_from_catalog(data_root: Path) -> list[dict]:
+    rows = []
+    for raw in _catalog_payload(data_root).get("pdfs") or []:
+        if not isinstance(raw, dict):
+            continue
+        path = str(raw.get("path") or raw.get("file") or "").replace("\\", "/").lstrip("/")
+        if path.lower().startswith("pdfs/"):
+            path = path[5:]
+        parts = [part for part in path.split("/") if part]
+        file_name = str(raw.get("file") or (parts[-1] if parts else "")).strip()
+        if not file_name.lower().endswith(".pdf"):
+            if file_name:
+                file_name += ".pdf"
+        folder = str(raw.get("folder") or (parts[0] if len(parts) >= 2 else "")).strip()
+        row = _pdf_row(
+            {
+                "id": str(raw.get("id") or "").strip() or _stable_id("pdf", folder, file_name),
+                "name": raw.get("name") or raw.get("displayName"),
+                "file": file_name,
+                "pages": raw.get("pages") or 1,
+                "addedAt": raw.get("addedAt") or 0,
+                "folder": folder,
+            }
+        )
+        if row:
+            rows.append(row)
+    return rows
+
+
+def _notebooks_from_catalog(data_root: Path) -> list[dict]:
+    rows = []
+    for raw in _catalog_payload(data_root).get("notebooks") or []:
+        if not isinstance(raw, dict):
+            continue
+        folder = str(raw.get("folder") or raw.get("name") or "").strip()
+        name = raw.get("name") or folder
+        row = _notebook_row(
+            {
+                "id": str(raw.get("id") or "").strip() or _stable_id("nb", folder or name),
+                "name": name,
+                "ruled": raw.get("ruled", True),
+                "pages": raw.get("pages") or 1,
+                "createdAt": raw.get("createdAt") or 0,
+                "folder": folder or name,
+            }
+        )
+        if row:
+            rows.append(row)
+    return rows
+
+
+def _load_dropped(data_root: Path) -> None:
+    raw = _read_index(data_root, DROPPED_INDEX, {})
+    if not isinstance(raw, dict):
+        return
+    for item in raw.get("pdfs") or []:
+        if isinstance(item, (list, tuple)) and len(item) >= 2:
+            _DROPPED_PDFS.add((str(item[0]).lower(), str(item[1]).lower()))
+        elif isinstance(item, dict):
+            _DROPPED_PDFS.add(
+                (str(item.get("folder") or "").lower(), str(item.get("file") or "").lower())
+            )
+    for item in raw.get("notebooks") or []:
+        _DROPPED_NOTEBOOKS.add(str(item).lower())
+
+
+def _persist_dropped(data_root: Path) -> None:
+    _write_index(
+        data_root,
+        DROPPED_INDEX,
+        {
+            "pdfs": [list(key) for key in sorted(_DROPPED_PDFS)],
+            "notebooks": sorted(_DROPPED_NOTEBOOKS),
+        },
+    )
+
+
+def _pdf_is_local(data_root: Path, row: dict) -> bool:
+    return (paths.pdfs_dir(data_root) / _relative_of(row)).is_file()
+
+
+def _notebook_is_local(data_root: Path, row: dict) -> bool:
+    """A folder on disk is enough. New notebooks only have the marker until a page is saved."""
+    return notebook_dir(data_root, row).is_dir()
+
+
+def _prune_ghost_paper(data_root: Path) -> None:
+    """Drop index rows that were deleted or that no longer exist in Storage."""
+    _load_dropped(data_root)
+    remote_pdfs, remote_nbs = _remote_paper_rows(force=False)
+    remote_pdf_keys = {_pdf_drop_key(row) for row in remote_pdfs}
+    remote_nb_keys = {_nb_drop_key(row) for row in remote_nbs}
+
+    pdfs = [row for row in (_pdf_row(raw) for raw in _rows(data_root, PDFS_INDEX)) if row]
+    kept_pdfs = []
+    for row in pdfs:
+        key = _pdf_drop_key(row)
+        if _pdf_is_local(data_root, row):
+            _DROPPED_PDFS.discard(key)
+            kept_pdfs.append(row)
+            continue
+        if key in _DROPPED_PDFS:
+            continue
+        if _REMOTE_PAPER_OK and key not in remote_pdf_keys:
+            _DROPPED_PDFS.add(key)
+            continue
+        kept_pdfs.append(row)
+    if kept_pdfs != pdfs:
+        _write_index(data_root, PDFS_INDEX, kept_pdfs)
+
+    notebooks = [row for row in (_notebook_row(raw) for raw in _rows(data_root, NOTEBOOKS_INDEX)) if row]
+    kept_nbs = []
+    for row in notebooks:
+        key = _nb_drop_key(row)
+        if _notebook_is_local(data_root, row):
+            _DROPPED_NOTEBOOKS.discard(key)
+            kept_nbs.append(row)
+            continue
+        if key in _DROPPED_NOTEBOOKS:
+            continue
+        if _REMOTE_PAPER_OK and key not in remote_nb_keys:
+            _DROPPED_NOTEBOOKS.add(key)
+            continue
+        kept_nbs.append(row)
+    if kept_nbs != notebooks:
+        _write_index(data_root, NOTEBOOKS_INDEX, kept_nbs)
+    if kept_pdfs != pdfs or kept_nbs != notebooks:
+        _persist_dropped(data_root)
+
+
+def _remote_paper_rows(force: bool = False) -> tuple[list[dict], list[dict]]:
+    """PDF and notebook rows from Storage when the local index has not caught up."""
+    global _REMOTE_PAPER_AT, _REMOTE_PDF_ROWS, _REMOTE_NB_ROWS, _REMOTE_PAPER_OK
+    now = time.time()
+    if not force and _REMOTE_PAPER_AT and now - _REMOTE_PAPER_AT < _REMOTE_PAPER_TTL:
+        return _REMOTE_PDF_ROWS, _REMOTE_NB_ROWS
+
+    _REMOTE_PDF_ROWS = []
+    _REMOTE_NB_ROWS = []
+    _REMOTE_PAPER_AT = now
+    _REMOTE_PAPER_OK = False
+    return _REMOTE_PDF_ROWS, _REMOTE_NB_ROWS
+
+
+def _pdf_drop_key(row: dict) -> tuple[str, str]:
+    return (str(row.get("folder") or "").lower(), str(row.get("file") or "").lower())
+
+
+def _nb_drop_key(row: dict) -> str:
+    return str(row.get("folder") or row.get("name") or "").lower()
+
+
+def _forget_remote_paper() -> None:
+    global _REMOTE_PAPER_AT, _REMOTE_PDF_ROWS, _REMOTE_NB_ROWS, _REMOTE_PAPER_OK
+    _REMOTE_PAPER_AT = 0.0
+    _REMOTE_PDF_ROWS = []
+    _REMOTE_NB_ROWS = []
+    _REMOTE_PAPER_OK = False
+
+
+def _drop_remote_pdf(row: dict) -> None:
+    _forget_remote_paper()
+
+
+def _drop_remote_notebook(row: dict) -> None:
+    _forget_remote_paper()
+
+
+def _merge_pdf_rows(data_root: Path, rows: list[dict], live: bool = False) -> list[dict]:
+    rows = [row for row in rows if _pdf_drop_key(row) not in _DROPPED_PDFS]
+    known = {_pdf_drop_key(row) for row in rows}
+    if not live:
+        return rows
+    remote, _ = _remote_paper_rows(force=True)
+    for extra in remote:
+        key = _pdf_drop_key(extra)
+        if key in known or key in _DROPPED_PDFS:
+            continue
+        known.add(key)
+        rows.append(extra)
+    return rows
+
+
+def _merge_notebook_rows(data_root: Path, rows: list[dict], live: bool = False) -> list[dict]:
+    rows = [row for row in rows if _nb_drop_key(row) not in _DROPPED_NOTEBOOKS]
+    known = {row["id"] for row in rows}
+    folders = {row["folder"].lower() for row in rows}
+    if not live:
+        return rows
+    _, remote = _remote_paper_rows(force=True)
+    for extra in remote:
+        folder = extra["folder"].lower()
+        if extra["id"] in known or folder in folders or folder in _DROPPED_NOTEBOOKS:
+            continue
+        known.add(extra["id"])
+        folders.add(folder)
+        rows.append(extra)
+    return rows
+
+
+def _read_notebook_marker(folder: Path) -> dict:
+    for name in NOTEBOOK_MARKERS:
+        path = folder / name
+        if not path.is_file():
+            continue
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(payload, dict):
+            return payload
+    return {}
+
+
+def _merge_notebook_rows_from_disk(data_root: Path, rows: list[dict]) -> list[dict]:
+    """Pick up notebooks Master uploaded into Notebooks/ once OneDrive syncs them."""
+    root = paths.notebooks_dir(data_root)
+    if not root.is_dir():
+        return rows
+    known_ids = {row["id"] for row in rows}
+    folders = {row["folder"].lower() for row in rows}
+    changed = False
+    for folder in root.iterdir():
+        if not folder.is_dir() or folder.name.startswith("."):
+            continue
+        key = folder.name.lower()
+        if key in _DROPPED_NOTEBOOKS:
+            continue
+        marker = _read_notebook_marker(folder)
+        extra = _notebook_row(
+            {
+                "id": str(marker.get("id") or "").strip() or _stable_id("nb", folder.name),
+                "name": marker.get("name") or folder.name,
+                "ruled": marker.get("ruled", True),
+                "pages": marker.get("pages") or 1,
+                "createdAt": marker.get("createdAt") or 0,
+                "folder": folder.name,
+            }
+        )
+        if not extra:
+            continue
+        if extra["id"] in known_ids or key in folders:
+            continue
+        known_ids.add(extra["id"])
+        folders.add(key)
+        rows.append(extra)
+        changed = True
+    if changed:
+        with _LOCK:
+            _write_index(data_root, NOTEBOOKS_INDEX, rows)
+    return rows
+
+
 # ---- the PDF shelf -----------------------------------------------------------
 
 
@@ -189,26 +503,97 @@ def _relative_of(row: dict) -> str:
     return f"{folder}/{row['file']}" if folder else row["file"]
 
 
-def list_pdfs(data_root: Path) -> list:
-    """Every PDF on the shelf, newest first, with the missing ones left out.
+def list_pdfs(data_root: Path, refresh: bool = False, live: bool = False) -> list:
+    """Every PDF on the shelf, newest first.
 
-    Dropped rather than shown greyed out: the file was the thing, and a row for a
-    PDF the user deleted in Explorer is a row that can do nothing when tapped.
+    Startup uses the catalog and cached indexes. Live / refresh also lists Storage
+    so a book that has not been downloaded yet still appears.
     """
-    root = paths.pdfs_dir(data_root)
+    live = live or refresh
+    pull_paper_indexes(data_root, force=refresh)
+    _prune_ghost_paper(data_root)
     with _LOCK:
         rows = [r for r in (_pdf_row(raw) for raw in _rows(data_root, PDFS_INDEX)) if r]
-        alive = [r for r in rows if (root / _relative_of(r)).is_file()]
-        if len(alive) != len(rows):
-            log.info("dropped %d PDF row(s) whose file is gone", len(rows) - len(alive))
-            _write_index(data_root, PDFS_INDEX, alive)
-    alive.sort(key=lambda r: (-r["addedAt"], r["name"].lower()))
+    rows = _merge_pdf_rows(data_root, rows, live=live)
+    rows.sort(key=lambda r: (-r["addedAt"], r["name"].lower()))
 
     # The path is derived rather than stored, and folder_name() can change the
     # folder on the way through, so the view cannot rebuild it from the name it is
     # shown. It is handed over already made: it is what every later request about
     # this PDF - pages, outline, ink - is keyed on.
-    return [dict(row, path=_relative_of(row)) for row in alive]
+    return [dict(row, path=_relative_of(row)) for row in rows]
+
+
+def _unused_pdf_name(folder: Path, stem: str) -> Path:
+    """A free path keeping the name the file arrived with.
+
+    Not _free_name, which stamps the time onto the front. That is right for the
+    trash, where the name only has to be unique and nobody reads it, and wrong for
+    a shelf, where the name is the row: importing "Physiology Review.pdf" should
+    shelve Physiology Review, not 20260916-175550__Physiology Review.
+    """
+    candidate = folder / f"{stem}.pdf"
+    for n in range(2, 1000):
+        if not candidate.exists():
+            return candidate
+        candidate = folder / f"{stem} ({n}).pdf"
+    raise PaperError("Too many PDFs already share that name.")
+
+
+def import_pdf(data_root: Path, name, blob: bytes, folder=None) -> dict:
+    """Copy a PDF the user picked into the shelf folder, and return its row.
+
+    The folder beside their notes is the store, so importing is a copy into it and
+    then the same adoption a file dropped there by hand goes through. Copied rather
+    than referenced in place: the shelf has to keep working when the PDF came off a
+    USB stick or a Downloads folder they later empty.
+
+    The bytes are checked for a PDF header before anything is written. The picker
+    filters by extension, which says nothing about what is actually in the file, and
+    a renamed .docx would otherwise land on the shelf and fail at every page.
+    """
+    if not isinstance(blob, (bytes, bytearray)) or len(blob) < 32:
+        raise PaperError("That file has nothing in it.")
+    if not bytes(blob[:5]).startswith(b"%PDF-"):
+        raise PaperError("That is not a PDF.")
+    if len(blob) > _MAX_PDF_BYTES:
+        raise PaperError("That PDF is too large to import.")
+
+    # folder_name, not clean_name: clean_name is for a row's display text and lets
+    # separators through, and this string is about to be a file name. A picked file
+    # is named by whoever made it, which need not have been this user.
+    stem = folder_name(re.sub(r"\.pdf$", "", str(name or ""), flags=re.I), "Document")
+    root = paths.pdfs_dir(data_root)
+    target_dir = root / folder_name(folder, "") if folder else root
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    with _LOCK:
+        target = _unused_pdf_name(target_dir, stem)
+        fd, tmp_name = tempfile.mkstemp(dir=str(target_dir), prefix=".tmp-", suffix=".pdf")
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(blob)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp_name, target)
+        except BaseException:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
+
+    log.info("imported PDF: %s (%d bytes)", target.name, len(blob))
+
+    # Adoption is what puts it on the shelf and reads its page count, and it is the
+    # same path a hand-dropped file takes, so there is one way a PDF becomes a row.
+    adopt_pdfs(data_root)
+
+    wanted = target.name.lower()
+    for row in list_pdfs(data_root):
+        if row["file"].lower() == wanted:
+            return row
+    raise PaperError("That PDF was saved but could not be listed.")
 
 
 def adopt_pdfs(data_root: Path) -> int:
@@ -225,10 +610,10 @@ def adopt_pdfs(data_root: Path) -> int:
         return 0
 
     found: list[tuple[str, str]] = []
-    for path in sorted(root.glob("*.pdf"), key=lambda p: p.name.lower()):
+    for path in _pdf_files(root):
         found.append(("", path.name))
     for folder in sorted((p for p in root.iterdir() if p.is_dir()), key=lambda p: p.name.lower()):
-        for path in sorted(folder.glob("*.pdf"), key=lambda p: p.name.lower()):
+        for path in _pdf_files(folder):
             found.append((folder.name, path.name))
 
     with _LOCK:
@@ -236,8 +621,13 @@ def adopt_pdfs(data_root: Path) -> int:
         known = {(r["folder"].lower(), r["file"].lower()) for r in rows}
 
         added = 0
+        dropped_changed = False
         for folder, file_name in found:
-            if (folder.lower(), file_name.lower()) in known:
+            key = (folder.lower(), file_name.lower())
+            if key in _DROPPED_PDFS:
+                _DROPPED_PDFS.discard(key)
+                dropped_changed = True
+            if key in known:
                 continue
             if len(rows) >= _MAX_ITEMS:
                 log.warning("PDF shelf is full at %d rows", _MAX_ITEMS)
@@ -252,17 +642,36 @@ def adopt_pdfs(data_root: Path) -> int:
                     "folder": clean_name(folder, ""),
                 }
             )
-            known.add((folder.lower(), file_name.lower()))
+            known.add(key)
             added += 1
 
         if added:
             _write_index(data_root, PDFS_INDEX, rows)
             log.info("took %d new PDF(s) onto the shelf", added)
+        if dropped_changed:
+            _persist_dropped(data_root)
     return added
+
+
+def _pdf_files(folder: Path) -> list[Path]:
+    """PDFs sitting in one directory, ignoring temp names and non-files."""
+    if not folder.is_dir():
+        return []
+    return sorted(
+        (
+            path
+            for path in folder.iterdir()
+            if path.is_file()
+            and path.suffix.lower() == ".pdf"
+            and not path.name.startswith(".")
+        ),
+        key=lambda path: path.name.lower(),
+    )
 
 
 def list_pdf_folders(data_root: Path) -> list:
     """Every PDF group: the ones on disk and the empty ones the user made."""
+    pull_paper_indexes(data_root)
     root = paths.pdfs_dir(data_root)
     named: dict[str, str] = {}
 
@@ -368,8 +777,11 @@ def delete_pdf(data_root: Path, item_id) -> dict:
             trash.mkdir(parents=True, exist_ok=True)
             os.replace(source, _free_name(trash, row["file"]))
 
+        _DROPPED_PDFS.add(_pdf_drop_key(row))
         _write_index(data_root, PDFS_INDEX, rows)
+        _persist_dropped(data_root)
 
+    _drop_remote_pdf(row)
     log.info("took PDF off the shelf: %s", row["file"])
     return row
 
@@ -414,17 +826,19 @@ def _notebook_row(row: dict) -> dict | None:
     }
 
 
-def list_notebooks(data_root: Path) -> list:
+def list_notebooks(data_root: Path, refresh: bool = False, live: bool = False) -> list:
     """Every notebook, newest first.
 
-    A notebook whose folder has gone is kept and the folder remade. Unlike a PDF the
-    index is the notebook itself - the pages are a number and the ink is filed
-    elsewhere - so there is nothing lost to drop the row over.
+    Startup uses the catalog and cached indexes. Live / refresh also lists Storage.
+    A notebook whose folder has gone is kept and the folder remade.
     """
+    live = live or refresh
+    pull_paper_indexes(data_root, force=refresh)
+    _prune_ghost_paper(data_root)
     with _LOCK:
         rows = [r for r in (_notebook_row(raw) for raw in _rows(data_root, NOTEBOOKS_INDEX)) if r]
-        for row in rows:
-            _ensure_notebook_folder(data_root, row)
+    rows = _merge_notebook_rows(data_root, rows, live=live)
+    rows = _merge_notebook_rows_from_disk(data_root, rows)
     rows.sort(key=lambda r: (-r["createdAt"], r["name"].lower()))
     return rows
 
@@ -439,12 +853,14 @@ def _ensure_notebook_folder(data_root: Path, row: dict) -> Path:
     folder = notebook_dir(data_root, row)
     try:
         folder.mkdir(parents=True, exist_ok=True)
-        marker = folder / NOTEBOOK_MARKER
-        if not marker.is_file():
-            marker.write_text(
-                json.dumps({"id": row["id"], "name": row["name"], "ruled": row["ruled"]}, indent=2),
-                encoding="utf-8",
-            )
+        body = json.dumps(
+            {"id": row["id"], "name": row["name"], "ruled": row["ruled"], "pages": row["pages"]},
+            indent=2,
+        )
+        for name in NOTEBOOK_MARKERS:
+            marker = folder / name
+            if not marker.is_file():
+                marker.write_text(body, encoding="utf-8")
     except OSError:
         log.exception("could not make the folder for notebook %s", row["id"])
     return folder
@@ -468,7 +884,9 @@ def create_notebook(data_root: Path, name, ruled: bool = True) -> dict:
             "folder": _free_folder(data_root, clean, rows),
         }
         _ensure_notebook_folder(data_root, row)
+        _DROPPED_NOTEBOOKS.discard(_nb_drop_key(row))
         _write_index(data_root, NOTEBOOKS_INDEX, rows + [row])
+        _persist_dropped(data_root)
 
     log.info("started notebook: %s (%s)", clean, "ruled" if ruled else "blank")
     return row
@@ -562,8 +980,11 @@ def delete_notebook(data_root: Path, item_id) -> dict:
             except OSError:
                 log.exception("could not move notebook folder to the trash: %s", folder)
 
+        _DROPPED_NOTEBOOKS.add(_nb_drop_key(row))
         _write_index(data_root, NOTEBOOKS_INDEX, rows)
+        _persist_dropped(data_root)
 
+    _drop_remote_notebook(row)
     log.info("took notebook off the list: %s", row["name"])
     return row
 

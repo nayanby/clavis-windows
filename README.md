@@ -32,9 +32,12 @@ Clinical Notes Library\
     │   ├── Cardiology\Heart Failure.docx
     │   ├── My Notes\          generated: AI notes you saved from the reader
     │   └── AI Notes\          the earlier save destination, still writable
-    ├── study-data\            generated: flashcards, quiz results, activity logs,
-    │                          reading progress, reader settings
-    ├── Snapshots\             shared with the phone app: phone_snapshots.json
+    ├── Snapshots\             generated: saved snapshots, plus phone export input
+    ├── flashcards\            generated: flashcards and phone-compatible deck pack
+    ├── Qbank\                 generated: individual saved quizzes and quiz results
+    ├── performance\           generated: quiz attempts and performance history
+    ├── study-data\            generated: activity logs, reading progress,
+    │                          reader settings and other study state
     ├── exports\               generated: backup ZIPs, formatted DOCX, standalone HTML
     ├── trash\                 generated: notes and snapshot rows you deleted
     └── cnl-desktop.log        generated: diagnostics
@@ -48,16 +51,20 @@ Clinical Notes Library\
   renamed or deleted files.
 - **Exports:** the in-app export buttons (library backup ZIP, formatted DOCX)
   save into `data\exports` (Save dialog opens there with the filename prefilled).
-- **Snapshots:** `data\Snapshots\phone_snapshots.json` is the phone app's export —
-  you put it there by hand, through its share sheet. The desktop app reads it and
-  writes into the same file, so a summary you make or rename here becomes a row the
-  phone will find. Deleting one moves a copy of its row into `data\trash`, since
-  taking a row out of a several-megabyte file leaves nothing in Explorer to
-  recover from. **The one caveat:** replacing the file with a newer phone export
-  replaces it whole, and drops whatever the desktop had saved since. Rows whose
-  note is not in `data\files` are simply not listed.
+- **Snapshots:** new snapshots are stored one JSON file per note under
+  `data\Snapshots\<Subject>\`. The phone app's `phone_snapshots.json` export can
+  also be placed in `data\Snapshots`; its rows are imported into those per-note
+  files. The share endpoint exports snapshots in the phone-compatible format.
+  Deleting a snapshot copies its row into `data\trash` so it can be recovered.
+- **Flashcards and quizzes:** flashcard question/deck content is saved under
+  `data\flashcards`, while card review progress is saved separately in
+  `data\performance\flashcard-progress.json`. Saved quiz questions are under
+  `data\Qbank\saved` (one JSON file per saved quiz); quiz attempts are under
+  `data\performance`. Existing packs and per-note records under `data\study-data`
+  remain readable; phone-compatible import/export continues to exchange the same
+  deck and quiz formats.
 - **Reset everything:** delete `%LOCALAPPDATA%\ClinicalNotesDesktop\app-profile`
-  (loses saved AI keys, quiz settings and flashcard index — notes and study-data
+  (loses saved AI keys, quiz settings and flashcard index — notes and data files
   are untouched). The WebView2 profile lives there rather than in `data\` so that a
   `data\` folder inside OneDrive never syncs it: the profile holds whatever the app
   writes to `localStorage`, an AI key included, in plaintext, and OneDrive offers no
@@ -166,19 +173,19 @@ of studying. Directly under the three options sit **Create with AI**,
 - The first snapshot generated for a section saves itself. A regenerated one does
   not: the copy on disk stays until you press **Save**, so an accidental
   regeneration cannot replace a snapshot you liked.
-- Snapshots live in `data\Snapshots\phone_snapshots.json`, the one file the phone's
-  export drops in, rather than one file each under the note. Most of the rows there
-  were written on the phone and the desktop reads them where they are; a snapshot
-  the desktop saves, renames or deletes is written back into that same file, and a
-  delete also copies the row into `data\trash` so it can be pasted back in. Rows
-  are matched to a note on the file name and the heading's scope key, never on
+- Snapshots live in `data\Snapshots\<Subject>\<Note>.json`, one file per note.
+  A `phone_snapshots.json` file dropped into `data\Snapshots` is imported, and the
+  phone-compatible share endpoint still exports the same pack format. Rows are
+  matched to a note on the file name and the heading's scope key, never on
   `documentKey` — the two apps hash different extracts of the same DOCX and do not
-  agree. See the *Snapshots* bullet under **Run it** for what replacing that file
-  with a newer phone export costs you.
-- Flashcard decks, quiz results and activity logs are the other three things on
-  `POST /api/poster`, and they did not move: they stay in
-  `data\study-data\<subject>\<note>\*.poster.json` and are told apart by the scope
-  in their filename. None of the three is listed as a snapshot.
+  agree.
+- Flashcard question/deck content and its phone-compatible pack live in
+  `data\flashcards`; card review/scheduler progress lives separately in
+  `data\performance\flashcard-progress.json`. Saved quiz questions live in
+  `data\Qbank\saved` (one JSON file per saved quiz); quiz attempts and performance
+  history live in `data\performance`.
+  Existing records and packs under `data\study-data` are still read for backward
+  compatibility. Activity logs and reader settings remain under `study-data`.
 - The credit at the foot of the screen — a plum *NERD BEHIND THIS* caption over a
   navy signature, *Nerd behind this: Dr Nayan Yadav* — is supplied artwork,
   vendored at `/vendor/nerd-behind-this.svg` and served as an `<img>` rather than

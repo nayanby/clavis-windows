@@ -5,6 +5,7 @@ Run it from the repo root with `python tools/check_paper.py`.
 
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 import tempfile
@@ -98,11 +99,13 @@ def main() -> int:
         refused("an unknown id is refused", lambda: paper.rename_pdf(root, "nope", "x"))
 
         print("\na PDF deleted behind the app's back")
+        atlas = next(r for r in paper.list_pdfs(root) if r["name"] == "ECG Atlas")
         (pdfs / "Cardiology" / "ECG Atlas.pdf").unlink()
-        check("the row is dropped from the listing", len(paper.list_pdfs(root)), 1)
+        check("the index row stays, like the catalog", len(paper.list_pdfs(root)), 2)
 
         print("\ndeleting a PDF")
         paper.delete_pdf(root, harrison["id"])
+        paper.delete_pdf(root, atlas["id"])
         check("it leaves the shelf", paper.list_pdfs(root), [])
         check("the file leaves the folder", (pdfs / "Harrison.pdf").exists(), False)
         check("and lands in the trash", len(list(paths.trash_dir(root).glob("*Harrison.pdf"))), 1)
@@ -179,6 +182,39 @@ def main() -> int:
         (paths.paper_dir(root) / paper.NOTEBOOKS_INDEX).write_text("{ not json", encoding="utf-8")
         check("a corrupt notebook index reads as empty", paper.list_notebooks(root), [])
         check("and a new notebook can still be made", paper.create_notebook(root, "Fresh")["name"], "Fresh")
+
+        print("\nthe shared catalog lists paper Windows has not downloaded")
+        catalog = paths.study_dir(root) / "library_catalog.json"
+        catalog.parent.mkdir(parents=True, exist_ok=True)
+        catalog.write_text(json.dumps({
+            "notes": [],
+            "pdfs": [{
+                "id": "catalog-pdf",
+                "name": "Remote Atlas",
+                "file": "Remote Atlas.pdf",
+                "folder": "Cardiology",
+                "pages": 12,
+                "addedAt": 1,
+            }],
+            "notebooks": [{
+                "id": "catalog-nb",
+                "name": "Ward iPad",
+                "folder": "Ward iPad",
+                "pages": 4,
+                "ruled": True,
+                "createdAt": 1,
+            }],
+        }), encoding="utf-8")
+        check(
+            "the catalog PDF is listed",
+            any(row["file"] == "Remote Atlas.pdf" for row in paper.list_pdfs(root)),
+            True,
+        )
+        check(
+            "the catalog notebook is listed",
+            any(row["name"] == "Ward iPad" for row in paper.list_notebooks(root)),
+            True,
+        )
 
     finally:
         pdf_engine.close_all()

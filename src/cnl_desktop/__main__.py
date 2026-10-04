@@ -10,6 +10,8 @@ from __future__ import annotations
 import argparse
 import ctypes
 import logging
+import os
+import shutil
 import sys
 import threading
 import time
@@ -22,11 +24,10 @@ log = logging.getLogger("cnl_desktop")
 MUTEX_NAME = "ClinicalNotesDesktop.SingleInstance"
 ERROR_ALREADY_EXISTS = 183
 
-# The app's name, read by the window title, both dialog captions, the argparse
-# prog and the startup log line. MUTEX_NAME above keeps the old name on purpose:
-# it identifies a running process rather than naming the product, and renaming it
-# would let this build start alongside the one already open, with two servers
-# writing the same data directory.
+# The app's name, read by the window title, dialog captions, the argparse
+# prog and the startup log line. MUTEX_NAME identifies the first window so a
+# second launch can open beside it (its own server, its own WebView2 profile)
+# rather than being turned away. Both still read and write the same data folder.
 WINDOW_TITLE = "Cortex"
 WINDOW_BG = "#f2f4f7"
 
@@ -34,7 +35,10 @@ WINDOW_BG = "#f2f4f7"
 # monitor DPI scale itself. The window opens at this size only if it fits.
 WINDOW_WIDTH = 1440
 WINDOW_HEIGHT = 940
-WINDOW_MIN_SIZE = (940, 620)
+# Small enough that Windows Snap to half the screen still works on a 1080p
+# display at 150% scaling. 940x620 logical was 1410 physical wide, which is
+# larger than half of 1920, so the window would not shrink or dock to the side.
+WINDOW_MIN_SIZE = (560, 400)
 # Physical pixels of desktop to leave visible around the window when it is too
 # big for the work area. See window_geometry.
 WINDOW_MARGIN = 48
@@ -55,19 +59,6 @@ def _acquire_single_instance() -> ctypes.c_void_p | None:
         return None
     # Keep a reference: the mutex is released when the handle is closed.
     return ctypes.c_void_p(handle) if handle else None
-
-
-def _already_running_dialog() -> None:
-    try:
-        ctypes.WinDLL("user32", use_last_error=True).MessageBoxW(
-            None,
-            f"{WINDOW_TITLE} is already running.\n\n"
-            "Look for its window in the taskbar.",
-            WINDOW_TITLE,
-            0x40,  # MB_ICONINFORMATION
-        )
-    except OSError:
-        pass
 
 
 def _start_server(data_root: Path, port: int = 0):
@@ -161,7 +152,9 @@ def _dpi_scale() -> float:
     return dpi / 96 if dpi else 1.0
 
 
-def window_geometry(width: int, height: int, min_size: tuple[int, int]) -> dict:
+def window_geometry(
+    width: int, height: int, min_size: tuple[int, int], cascade: int = 0
+) -> dict:
     """Size and position that open the window centred and entirely on screen.
 
     Everything is decided in physical pixels, because that is the space the work
@@ -194,17 +187,24 @@ def window_geometry(width: int, height: int, min_size: tuple[int, int]) -> dict:
         room_h = avail_h
 
     # The minimum is clamped to the size as well as to the screen: a MinimumSize
-    # larger than Size makes WinForms grow the form back past the clamp.
+    # larger than Size makes WinForms grow the form back past the clamp. It is
+    # also capped at half the work area so Aero Snap to the side of the screen
+    # is never refused.
     phys_w = min(int(width * scale), room_w)
     phys_h = min(int(height * scale), room_h)
     phys_min = (
-        min(int(min_size[0] * scale), room_w, phys_w),
-        min(int(min_size[1] * scale), room_h, phys_h),
+        min(int(min_size[0] * scale), room_w, phys_w, max(1, avail_w // 2)),
+        min(int(min_size[1] * scale), room_h, phys_h, max(1, avail_h // 2)),
     )
     # Centred in the work area, not in the reserved room, so the two margins are
     # equal rather than the window sitting 48px in from one edge only.
     phys_x = left + (avail_w - phys_w) // 2
     phys_y = top + (avail_h - phys_h) // 2
+    # A second window is shifted so it does not land exactly on the first.
+    if cascade:
+        step = int(40 * scale) * int(cascade)
+        phys_x = min(max(left, phys_x + step), left + max(0, avail_w - phys_w))
+        phys_y = min(max(top, phys_y + step), top + max(0, avail_h - phys_h))
 
     log.info(
         "window: %dx%d physical at %d,%d in a %dx%d work area at %.2fx scale",
@@ -219,7 +219,7 @@ def window_geometry(width: int, height: int, min_size: tuple[int, int]) -> dict:
     )
 
 
-def run_window(server, data_root: Path) -> int:
+def run_window(server, data_root: Path, profile: Path, cascade: int = 0) -> int:
     import webview
 
     from .webview_patch import apply_patches
@@ -230,16 +230,18 @@ def run_window(server, data_root: Path) -> int:
 
     url = f"http://127.0.0.1:{server.port}/"
     icon = paths.resource_root() / "app.ico"
-    geometry = window_geometry(WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_MIN_SIZE)
+    geometry = window_geometry(
+        WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_MIN_SIZE, cascade=cascade
+    )
 
     webview.create_window(
         WINDOW_TITLE,
         url,
         **geometry,
         background_color=WINDOW_BG,
-        # A reading app: users must be able to select, copy and zoom notes.
+        # Page zoom is the app's: it scales the note or PDF, not the chrome.
         text_select=True,
-        zoomable=True,
+        zoomable=False,
         resizable=True,
     )
 
@@ -249,7 +251,7 @@ def run_window(server, data_root: Path) -> int:
         # private_mode=True wipes localStorage on exit, losing AI keys,
         # flashcard state and quiz settings.
         private_mode=False,
-        storage_path=str(paths.profile_dir()),
+        storage_path=str(profile),
     )
     if icon.is_file():
         kwargs["icon"] = str(icon)
@@ -290,55 +292,67 @@ def main(argv: list[str] | None = None) -> int:
     log.info("assets   : %s", paths.resource_root())
     log.info("log file : %s", log_path)
 
+    mutex = None
+    extra_profile = None
+    profile = paths.profile_dir()
+    cascade = 0
     if not args.server_only:
         mutex = _acquire_single_instance()
         if mutex is None:
-            log.info("another instance is already running; exiting")
-            _already_running_dialog()
-            return 0
-        # A previous hard kill can leave WebView2 children holding the profile
-        # lock; without this the window opens blank (init fails 0x800700AA).
-        from .orphans import reap_orphan_webview2
+            extra_profile = paths.extra_profile_dir(os.getpid())
+            profile = extra_profile
+            cascade = 1 + (os.getpid() % 6)
+            log.info("extra window pid=%d profile=%s", os.getpid(), profile)
+        else:
+            # A previous hard kill can leave WebView2 children holding the profile
+            # lock; without this the window opens blank (init fails 0x800700AA).
+            from .orphans import reap_orphan_webview2
 
-        reap_orphan_webview2(paths.profile_dir())
+            reap_orphan_webview2(profile)
+            log.info("primary window profile=%s", profile)
 
     server = None
     port_marker = paths.port_file(data_root)
     try:
-        server, _ = _start_server(data_root, args.port)
-    except Exception:
-        log.exception("could not start the local server")
-        ctypes.WinDLL("user32", use_last_error=True).MessageBoxW(
-            None,
-            f"{WINDOW_TITLE} could not start its local server.\n\n"
-            f"See the log for details:\n{log_path}",
-            WINDOW_TITLE,
-            0x10,
-        )
-        return 1
-
-    log.info("server listening on http://127.0.0.1:%d/", server.port)
-    try:
-        port_marker.write_text(str(server.port), encoding="utf-8")
-    except OSError:
-        log.warning("could not write %s", port_marker)
-
-    try:
-        if args.server_only:
-            return run_server_only(server)
-        return run_window(server, data_root)
-    except Exception:
-        log.exception("fatal error")
-        return 1
-    finally:
-        if server is not None:
-            server.shutdown()
-            server.server_close()
-            log.info("server stopped")
         try:
-            port_marker.unlink()
+            server, _ = _start_server(data_root, args.port)
+        except Exception:
+            log.exception("could not start the local server")
+            ctypes.WinDLL("user32", use_last_error=True).MessageBoxW(
+                None,
+                f"{WINDOW_TITLE} could not start its local server.\n\n"
+                f"See the log for details:\n{log_path}",
+                WINDOW_TITLE,
+                0x10,
+            )
+            return 1
+
+        log.info("server listening on http://127.0.0.1:%d/", server.port)
+        try:
+            port_marker.write_text(str(server.port), encoding="utf-8")
         except OSError:
-            pass
+            log.warning("could not write %s", port_marker)
+
+        try:
+            if args.server_only:
+                return run_server_only(server)
+            return run_window(server, data_root, profile, cascade=cascade)
+        except Exception:
+            log.exception("fatal error")
+            return 1
+        finally:
+            if server is not None:
+                server.shutdown()
+                server.server_close()
+                log.info("server stopped")
+            try:
+                if port_marker.read_text(encoding="utf-8").strip() == str(server.port):
+                    port_marker.unlink()
+            except OSError:
+                pass
+    finally:
+        if extra_profile is not None:
+            shutil.rmtree(extra_profile, ignore_errors=True)
 
 
 if __name__ == "__main__":

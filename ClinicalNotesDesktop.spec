@@ -54,6 +54,7 @@ hiddenimports = [
     'cnl_desktop.render',
     'cnl_desktop.webview_patch',
     'cnl_desktop.orphans',
+    'cnl_desktop.study_packs',
     'webview.platforms.edgechromium',
     'webview.platforms.winforms',
     'clr_loader',

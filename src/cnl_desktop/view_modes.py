@@ -421,7 +421,7 @@ body.cnl-reading-view #paper .doc-block.h4{
 
 body.cnl-reading-view #paper .doc-block.boldside1{
   padding-top:0.75em !important;
-  padding-bottom:0.55em !important;
+  padding-bottom:0.90em !important;
 }
 
 body.cnl-reading-view #paper .doc-block.boldside2{
@@ -502,13 +502,17 @@ body.cnl-reading-view #paper .doc-list[data-list-level="0"]{
   --list-indent:8px !important;
   --marker-col:10px !important;
   --marker-gap:5px !important;
+  padding-left:8px !important;
 }
 
-/* L2: marker 55 px, text 70 px */
+/* L2: marker 55 px, text 70 px. padding-left is restated because a copied
+   phone rule was setting it to 10px and ignoring --list-indent, which put
+   the hollow Level-2 ring on the same column as Level 1. */
 body.cnl-reading-view #paper .doc-list[data-list-level="1"]{
   --list-indent:25px !important;
   --marker-col:10px !important;
   --marker-gap:5px !important;
+  padding-left:25px !important;
 }
 
 /* L3: marker 72 px, text 85 px. Its marker-to-text step is 13 px where L1 and L2
@@ -521,6 +525,7 @@ body.cnl-reading-view #paper .doc-list[data-list-level="2"]{
   --list-indent:42px !important;
   --marker-col:8px !important;
   --marker-gap:5px !important;
+  padding-left:42px !important;
 }
 
 /* BULLET SPACING */
@@ -855,7 +860,7 @@ body.cnl-reading-view.cnl-view-relaxed #paper .doc-root table tr:last-of-type > 
 #
 # A class is therefore keyed to a predecessor's padding-bottom, not to one
 # particular pair, and levels that share a padding-bottom share a class: h1-h3 all
-# sit on 0.75em, and h4 shares boldside1's 0.55em. Only boldside3's 0.40em is used
+# sit on 0.75em, h4 sits on 0.55em, and boldside1 is 0.90em. Only boldside3's 0.40em is used
 # by the same-level pairs alone, so its rule was added when they were.
 #
 # The classes come from save_js.py rather than from an adjacent-sibling selector
@@ -886,9 +891,14 @@ body.cnl-reading-view.cnl-view-relaxed #paper .doc-block.cnl-tight-after-heading
   padding-top:calc(var(--cnl-tight-gap) - 0.75em * var(--cnl-para-scale,1)) !important;
 }
 
-/* after H4 / BoldSide 1, whose padding-bottom is 0.55em */
+/* after H4, whose padding-bottom is 0.55em */
 body.cnl-reading-view.cnl-view-relaxed #paper .doc-block.cnl-tight-after-bs1{
   padding-top:calc(var(--cnl-tight-gap) - 0.55em * var(--cnl-para-scale,1)) !important;
+}
+
+/* after BoldSide 1, whose padding-bottom is 0.90em */
+body.cnl-reading-view.cnl-view-relaxed #paper .doc-block.cnl-tight-after-bs1b{
+  padding-top:calc(var(--cnl-tight-gap) - 0.90em * var(--cnl-para-scale,1)) !important;
 }
 
 /* after BoldSide 2, whose padding-bottom is 0.50em */

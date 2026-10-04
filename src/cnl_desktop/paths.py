@@ -25,6 +25,9 @@ DATA_SUBDIRS = (
     "files",
     "study-data",
     "Snapshots",
+    "flashcards",
+    "Qbank",
+    "performance",
     "exports",
     "trash",
     "PDFs",
@@ -101,36 +104,47 @@ def _fallback_root() -> Path:
 
 
 def data_dir() -> Path:
-    """Where notes, study data, exports, trash and the log live.
-
-    Normally ``<app_root>/data``. If that is not writable (the folder was copied
-    into Program Files), fall back to %LOCALAPPDATA% and leave a breadcrumb next
-    to the .exe so the user can find their files.
+    """Library next to the exe — on the OneDrive Cortex Windows install, that
+    is ``OneDrive\\Cortex Windows\\data``.
     """
     primary = app_root() / "data"
     if _probe_writable(primary):
         return primary
-
-    fallback = _fallback_root()
-    _probe_writable(fallback)
-    try:
-        (app_root() / "data-location.txt").write_text(
-            f"{APP_NAME} could not write to {primary}.\n"
-            f"Your data folder is here instead:\n\n    {fallback}\n\n"
-            f"To use portable mode, move the app folder somewhere writable "
-            f"(e.g. Documents or Desktop).\n",
-            encoding="utf-8",
-        )
-    except OSError:
-        pass
-    return fallback
+    cache = _fallback_root()
+    if _probe_writable(cache):
+        return cache
+    primary.mkdir(parents=True, exist_ok=True)
+    return primary
 
 
 def ensure_data_tree(root: Path | None = None) -> Path:
     root = root or data_dir()
+    _adopt_legacy_qbank(root)
     for name in DATA_SUBDIRS:
         (root / name).mkdir(parents=True, exist_ok=True)
     return root
+
+
+def _adopt_legacy_qbank(root: Path) -> None:
+    old, new = root / "quiz", root / "Qbank"
+    if not old.is_dir():
+        return
+    try:
+        if not new.exists():
+            old.rename(new)
+            return
+        for item in sorted(old.rglob("*")):
+            if item.is_file():
+                target = new / item.relative_to(old)
+                if not target.exists():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    item.replace(target)
+        for item in sorted(old.rglob("*"), reverse=True):
+            if item.is_dir():
+                item.rmdir()
+        old.rmdir()
+    except OSError:
+        logging.getLogger(__name__).warning("could not move quiz folder to Qbank", exc_info=True)
 
 
 def files_dir(root: Path | None = None) -> Path:
@@ -139,6 +153,22 @@ def files_dir(root: Path | None = None) -> Path:
 
 def study_dir(root: Path | None = None) -> Path:
     return (root or data_dir()) / "study-data"
+
+
+def flashcards_dir(root: Path | None = None) -> Path:
+    return (root or data_dir()) / "flashcards"
+
+
+def flashcard_progress_dir(root: Path | None = None) -> Path:
+    return performance_dir(root)
+
+
+def quizzes_dir(root: Path | None = None) -> Path:
+    return (root or data_dir()) / "Qbank"
+
+
+def performance_dir(root: Path | None = None) -> Path:
+    return (root or data_dir()) / "performance"
 
 
 def exports_dir(root: Path | None = None) -> Path:
@@ -290,6 +320,18 @@ def profile_dir() -> Path:
     return path
 
 
+def extra_profile_dir(pid: int) -> Path:
+    """A throwaway WebView2 folder for a second window of the same library.
+
+    WebView2 locks ``app-profile`` exclusively, so another process cannot share it.
+    This sits beside that folder, not inside it, and is named for the process that
+    owns it so two extra windows cannot collide.
+    """
+    path = _local_root() / "app-profile-windows" / str(int(pid))
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def port_file(root: Path | None = None) -> Path:
     """Records the ephemeral port so the running app can be inspected."""
     return (root or data_dir()) / "runtime-port.txt"
@@ -315,7 +357,11 @@ def setup_logging(root: Path | None = None) -> Path:
     for handler in list(root_logger.handlers):
         root_logger.removeHandler(handler)
 
-    handler = logging.FileHandler(path, encoding="utf-8")
+    try:
+        handler = logging.FileHandler(path, encoding="utf-8")
+    except OSError:
+        path = path.with_name(f"cnl-desktop-{os.getpid()}.log")
+        handler = logging.FileHandler(path, encoding="utf-8")
     handler.setFormatter(
         logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     )

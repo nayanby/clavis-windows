@@ -89,6 +89,25 @@ def main() -> int:
         check("they list in heading order", [e["headingIndex"] for e in entries], [0, 1])
         check("the listing carries the name", entries[0]["title"], "Overview, revised")
 
+        print("\na slide deck saved against the same note")
+        # A deck is generated from a note and saved beside it through this same
+        # store, so the one thing that keeps it from turning up in Snapshots as a
+        # duplicate of the note is its scope prefix. Worth a check of its own,
+        # because the cost of the prefix being missed is a listing that looks
+        # right until the user opens the row and gets a player instead.
+        posters.write_poster(
+            study, DOC, KEY, "slides-h1-0-overview",
+            payload("Overview deck", "slides-h1-0-overview", "Overview", 0),
+        )
+        tree = posters.scan_posters(study, library_row())
+        listed = tree["subjects"][0]["documents"][0]["posters"]
+        check("the deck is not a snapshot row", len(listed), 2)
+        check("no row claims the deck's scope",
+              [e["scopeKey"] for e in listed if e["scopeKey"].startswith("slides-")], [])
+        check("the deck still reads back by its own key",
+              posters.read_poster(study, DOC, KEY, "slides-h1-0-overview")["data"]["title"],
+              "Overview deck")
+
         print("\ndeleting")
         posters.delete_poster(study, paths.trash_dir(root), DOC, KEY, "h1-0-overview")
         check("the deleted one is gone", posters.read_poster(study, DOC, KEY, "h1-0-overview"), None)

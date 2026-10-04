@@ -18,15 +18,13 @@ component at all. It exists because the server binds an ephemeral port, which
 makes every launch a fresh localStorage origin - without a file on disk no setting
 could survive a restart.
 
-A summary snapshot is the one record here that does not live in study-data as a
-file of its own. The phone app writes its snapshots into a single JSON pack and
-the user drops that pack into data/Snapshots by hand, so the pack is a shared
-store rather than a private one: this module reads the rows the phone wrote and
-appends its own to the same file. A row is matched on the note's file name plus
-its scope key and never on documentKey, because the two apps hash different
-extracts of the same DOCX and would otherwise each think the other's row was a
-stranger's. Flashcards, quiz results, activity logs, layout and preferences are
-unaffected and still one file each under study-data.
+A summary snapshot lives in Snapshots as one file per note. The phone app's
+single JSON pack can be imported there and is also the format returned by the
+share endpoint. A row is matched on the note's file name plus its scope key and
+never on documentKey, because the two apps hash different extracts of the same
+DOCX and would otherwise each think the other's row was a stranger's. Flashcards
+and quiz results live in their own folders; activity logs, layout and preferences
+remain under study-data.
 
 A missing record is not an error. The app treats HTTP 404 as "nothing saved yet"
 and anything else as a failure, so absence must stay distinguishable from a bug.
@@ -46,6 +44,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import paths
+from . import study_packs
 
 log = logging.getLogger("cnl_desktop.posters")
 
@@ -140,8 +139,6 @@ def _write_json(path: Path, payload) -> None:
         except OSError:
             pass
         raise
-
-
 # ---- the snapshot pack -------------------------------------------------------
 
 # Re-entrant because a write reads the rows it is about to replace, and both ends
@@ -190,8 +187,8 @@ def _is_snapshot_scope(scope: str) -> bool:
 
     The app posts four unrelated records to one route and tells them apart by
     scope alone, so the way in has to apply the same test the listing does: a
-    deck, a score sheet and an activity log stay files under study-data, and only
-    a summary is a row in the pack.
+    deck, a score sheet and an activity log stay records outside the snapshot
+    pack, and only a summary is a row in it.
     """
     scope = str(scope or "").strip()
     if not scope:
@@ -200,6 +197,7 @@ def _is_snapshot_scope(scope: str) -> bool:
         scope == ACTIVITY_SCOPE
         or scope == QUIZ_SCOPE
         or scope.startswith(FLASHCARD_SCOPE_PREFIX)
+        or scope.startswith(SLIDES_SCOPE_PREFIX)
     )
 
 
@@ -259,11 +257,22 @@ def _rows_of(path: Path, label: str, limit: int) -> list:
 
     payload = _read_json(path, label)
     stored = payload.get("posters") if isinstance(payload, dict) else None
-    rows = (
-        [r for r in stored if isinstance(r, dict) and isinstance(r.get("payload"), dict)]
-        if isinstance(stored, list)
-        else []
-    )
+    if isinstance(stored, list):
+        rows = [
+            r for r in stored if isinstance(r, dict) and isinstance(r.get("payload"), dict)
+        ]
+    elif isinstance(payload, dict) and isinstance(payload.get("payload"), dict):
+        rows = [payload]
+    elif isinstance(payload, dict) and isinstance(payload.get("data"), dict):
+        key = str(payload.get("key") or "").strip()
+        if not key:
+            document_key = str(payload.get("documentKey") or "").strip()
+            scope = str((payload.get("scope") or {}).get("scopeKey") or "").strip()
+            if document_key and scope:
+                key = f"{document_key}::{scope}"
+        rows = [{"key": key, "payload": payload}] if key else []
+    else:
+        rows = []
 
     with _PACK_LOCK:
         _PACK_CACHE[str(path)] = (stamp, rows)
@@ -350,7 +359,44 @@ def _write_pack(study_root: Path, doc: str, rows: list) -> Path:
     return path
 
 
-def import_legacy_pack(study_root: Path) -> int:
+def _library_index(files_root: Path | None) -> dict:
+    """Every note in the library by file name, for the names that name only one.
+
+    The phone files a note under one subject and stores that subject's name beside
+    the snapshot, but the desktop finds a note's snapshots from the note's own path,
+    whose folder is the directory the DOCX actually sits in. Those are the same
+    string for a note filed directly under its subject and different for one inside
+    a subfolder - "Respiratory system" on the phone against "Other" on disk - and a
+    snapshot written to the phone's answer is one the listing then never looks for.
+
+    A name appearing twice is left out rather than guessed at. Two notes called the
+    same thing in different subjects are two notes, and filing one's snapshots
+    against the other would be worse than leaving them where the phone said.
+    """
+    if not files_root:
+        return {}
+
+    root = Path(files_root)
+    if not root.is_dir():
+        return {}
+
+    found: dict[str, str | None] = {}
+    for path in root.rglob("*.docx"):
+        if path.name.startswith("~$") or not path.is_file():
+            continue
+        try:
+            doc = path.relative_to(root).as_posix()
+        except ValueError:
+            continue
+        key = path.name.casefold()
+        # None marks a name that turned out to be ambiguous, so a later sighting
+        # cannot quietly reinstate the first one.
+        found[key] = None if key in found else doc
+
+    return {k: v for k, v in found.items() if v}
+
+
+def import_legacy_pack(study_root: Path, files_root: Path | None = None) -> int:
     """Split the phone's one-file export into a file per note, and return how many moved.
 
     The phone used to hand its whole library over as a single pack and now writes a
@@ -358,15 +404,40 @@ def import_legacy_pack(study_root: Path) -> int:
     would otherwise stop finding. A row already on disk is left alone, so running
     this again on an unchanged pack adds nothing the second time.
 
+    Where the note can be found in the library, the note's own path decides where its
+    snapshots go and the folder the phone recorded is ignored. See _library_index for
+    why the two disagree. Without a library to check against, the phone's answer is
+    all there is and is used as before.
+
     The pack itself is left where it is rather than deleted or moved aside. It is
     the user's own file, dropped into the folder by hand, and a program that
     silently removes something a person put somewhere is a program they stop
     trusting with the rest of the folder.
+
+    Do not call this on every launch. Re-reading the pack after the user deleted
+    the per-note files writes those snapshots back into the data folder.
     """
     path = paths.snapshots_pack(_data_root(study_root))
+    if not path.is_file():
+        return 0
+    try:
+        info = path.stat()
+        token = f"{info.st_size}:{info.st_mtime_ns}"
+    except OSError:
+        return 0
+    stamp = path.with_name(".phone_snapshots.imported")
+    try:
+        if stamp.is_file() and stamp.read_text(encoding="utf-8").strip() == token:
+            return 0
+    except OSError:
+        pass
+
     rows = _rows_of(path, "snapshot pack", _MAX_LEGACY_PACK_BYTES)
     if not rows:
         return 0
+
+    known_notes = _library_index(files_root)
+    relocated = 0
 
     # Grouped before anything is written, so a pack holding twenty snapshots of one
     # note costs that note one rewrite rather than twenty.
@@ -382,7 +453,15 @@ def import_legacy_pack(study_root: Path) -> int:
         folder = str(source.get("folderName") or "").strip()
         if not name.lower().endswith(".docx"):
             name = f"{name}.docx"
-        grouped.setdefault(f"{folder}/{name}" if folder else name, []).append(row)
+
+        claimed = f"{folder}/{name}" if folder else name
+        doc = known_notes.get(name.casefold(), claimed)
+        if doc != claimed and _doc_parts(doc)[1] != folder:
+            relocated += 1
+        grouped.setdefault(doc, []).append(row)
+
+    if relocated:
+        log.info("filed %d snapshot(s) against where the note actually is", relocated)
 
     moved = 0
     for doc, incoming in grouped.items():
@@ -405,9 +484,72 @@ def import_legacy_pack(study_root: Path) -> int:
                 continue
             moved += len(added)
 
+    try:
+        stamp.write_text(token, encoding="utf-8")
+    except OSError:
+        pass
     if moved:
         log.info("imported %d snapshot(s) from %s into one file per note", moved, path.name)
     return moved
+
+
+def export_phone_pack(study_root: Path) -> dict:
+    """Every snapshot as the one JSON file Master shares from Storage.
+
+    Walks the per-note files under Snapshots, the leftover phone pack, and any
+    summary still sitting as a ``.poster.json`` in study-data. Decks, scores and
+    the activity log stay out: they are not snapshots.
+    """
+    posters_out: list[dict] = []
+    seen: set[str] = set()
+
+    def add(row) -> None:
+        if not isinstance(row, dict):
+            return
+        payload = row.get("payload")
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), dict):
+            return
+        scope = str((payload.get("scope") or {}).get("scopeKey") or "")
+        if scope and not _is_snapshot_scope(scope):
+            return
+        key = str(row.get("key") or "").strip()
+        if not key:
+            document_key = str(payload.get("documentKey") or "").strip()
+            if document_key and scope:
+                key = f"{document_key}::{scope}"
+        if not key or key in seen:
+            return
+        seen.add(key)
+        posters_out.append({"key": key, "payload": payload})
+
+    snap_root = paths.snapshots_dir(_data_root(study_root))
+    if snap_root.is_dir():
+        for path in sorted(snap_root.rglob("*.json")):
+            if not path.is_file():
+                continue
+            limit = (
+                _MAX_LEGACY_PACK_BYTES
+                if path.name.casefold() == paths.SNAPSHOTS_PACK_NAME.casefold()
+                else _MAX_PACK_BYTES
+            )
+            for row in _rows_of(path, "snapshot file", limit):
+                add(row)
+
+    root = Path(study_root).resolve()
+    if root.is_dir():
+        for path in sorted(root.rglob(f"*{POSTER_SUFFIX}")):
+            parts = _split_poster_name(path.name)
+            if parts is None:
+                continue
+            key, scope = parts
+            if not _is_snapshot_scope(scope):
+                continue
+            payload = _read_json(path, "snapshot")
+            if not isinstance(payload, dict):
+                continue
+            add({"key": f"{key}::{scope}", "payload": payload})
+
+    return {"posters": posters_out}
 
 
 def read_pack_poster(study_root: Path, doc: str, scope: str):
@@ -534,10 +676,24 @@ def delete_pack_poster(
 
 
 def poster_path(study_root: Path, doc: str, document_key: str, scope: str) -> Path | None:
-    """Map a (doc, documentKey, scope) triple onto a file inside study_root.
+    """Map a study record onto its type-specific folder.
 
-    Returns None when doc is missing or the result would escape study_root.
+    Old per-note records remain readable from study-data through
+    ``_legacy_poster_path``.
     """
+    key = _safe(document_key, "document")[:48]
+    filename = f"{key}__{_safe(scope, 'scope')}.poster.json"
+    root = Path(study_root)
+    if scope.startswith(FLASHCARD_SCOPE_PREFIX):
+        root = paths.flashcards_dir(_data_root(root))
+    elif scope == QUIZ_SCOPE:
+        root = paths.quizzes_dir(_data_root(root))
+    return _study_path(root, doc, filename)
+
+
+def _legacy_poster_path(
+    study_root: Path, doc: str, document_key: str, scope: str
+) -> Path | None:
     key = _safe(document_key, "document")[:48]
     filename = f"{key}__{_safe(scope, 'scope')}.poster.json"
     return _study_path(study_root, doc, filename)
@@ -566,15 +722,43 @@ def read_poster(study_root: Path, doc: str, document_key: str, scope: str):
             return packed
 
     path = poster_path(study_root, doc, document_key, scope)
-    if path is None:
-        return None
-    return _read_json(path, "study-data")
+    if path is not None:
+        packed = _read_json(path, "study record")
+        if packed is not None:
+            if scope.startswith(FLASHCARD_SCOPE_PREFIX) and isinstance(packed, dict):
+                packed = study_packs.apply_flash_progress(
+                    study_root, doc, document_key, scope, packed
+                )
+            return packed
+
+    legacy_path = _legacy_poster_path(study_root, doc, document_key, scope)
+    if legacy_path is not None and legacy_path != path:
+        packed = _read_json(legacy_path, "legacy study-data")
+        if packed is not None:
+            if scope.startswith(FLASHCARD_SCOPE_PREFIX) and isinstance(packed, dict):
+                packed = study_packs.apply_flash_progress(
+                    study_root, doc, document_key, scope, packed
+                )
+            return packed
+
+    if scope.startswith(FLASHCARD_SCOPE_PREFIX):
+        packed = study_packs.find_flash_payload(study_root, doc, document_key, scope)
+    elif scope == ACTIVITY_SCOPE:
+        packed = study_packs.find_activity(study_root, doc, document_key)
+    if packed is not None and path is not None:
+        stored = (
+            study_packs.strip_flash_progress(packed)
+            if scope.startswith(FLASHCARD_SCOPE_PREFIX) and isinstance(packed, dict)
+            else packed
+        )
+        _write_json(path, stored)
+    return packed
 
 
 def write_poster(study_root: Path, doc: str, document_key: str, scope: str, payload) -> Path | None:
     """Persist a payload atomically so a crash cannot leave a half-written file.
 
-    A snapshot goes into the shared pack and the other records into study-data,
+    A snapshot goes into Snapshots and the other records into type-specific folders,
     which means the returned path is not always inside study_root - the caller
     must not assume it is.
     """
@@ -584,6 +768,11 @@ def write_poster(study_root: Path, doc: str, document_key: str, scope: str, payl
     path = poster_path(study_root, doc, document_key, scope)
     if path is None:
         return None
+    if isinstance(payload, dict) and scope.startswith(FLASHCARD_SCOPE_PREFIX):
+        study_packs.upsert_flash_deck(study_root, doc, document_key, scope, payload)
+        payload = study_packs.strip_flash_progress(payload)
+    elif isinstance(payload, dict) and scope == ACTIVITY_SCOPE:
+        study_packs.upsert_activity(study_root, doc, document_key, payload)
     _write_json(path, payload)
     return path
 
@@ -612,7 +801,9 @@ def rename_poster(study_root: Path, doc: str, document_key: str, scope: str, tit
     if path is None:
         return None
 
-    payload = _read_json(path, "study-data")
+    legacy_path = _legacy_poster_path(study_root, doc, document_key, scope)
+    source = path if path.is_file() or legacy_path is None else legacy_path
+    payload = _read_json(source, "study record")
     if not isinstance(payload, dict):
         raise PosterError("That snapshot is no longer saved.")
 
@@ -623,6 +814,13 @@ def rename_poster(study_root: Path, doc: str, document_key: str, scope: str, tit
     data["title"] = clean
     payload["data"] = data
     _write_json(path, payload)
+    if scope.startswith(FLASHCARD_SCOPE_PREFIX):
+        study_packs.upsert_flash_deck(study_root, doc, document_key, scope, payload)
+    if source != path:
+        try:
+            source.unlink()
+        except OSError:
+            log.warning("could not remove migrated study record: %s", source, exc_info=True)
 
     log.info("renamed snapshot: %s", path.name)
     return path
@@ -658,6 +856,9 @@ def delete_poster(
     path = poster_path(study_root, doc, document_key, scope)
     if path is None:
         return None
+    legacy_path = _legacy_poster_path(study_root, doc, document_key, scope)
+    if not path.is_file() and legacy_path is not None:
+        path = legacy_path
     if not path.is_file():
         raise PosterError("That snapshot is no longer saved.")
 
@@ -665,8 +866,12 @@ def delete_poster(
     trash_root.mkdir(parents=True, exist_ok=True)
     dest = _trash_path(trash_root, path.name)
 
-    # Same volume as study-data, so os.replace is an atomic move, not a copy.
+    # Same volume as the data root, so os.replace is an atomic move, not a copy.
     os.replace(path, dest)
+    if scope.startswith(FLASHCARD_SCOPE_PREFIX):
+        study_packs.drop_flash_deck(study_root, document_key, scope)
+    elif scope == ACTIVITY_SCOPE:
+        study_packs.drop_activity(study_root, doc, document_key)
     log.info("moved snapshot to trash: %s -> %s", path.name, dest.name)
     return dest
 
@@ -725,6 +930,9 @@ def record_quiz_result(study_root: Path, doc: str, document_key: str, attempt) -
         entry["headingIndex"] = heading
 
     payload = _read_json(path, "quiz-results")
+    legacy_path = _legacy_poster_path(study_root, doc, document_key, QUIZ_SCOPE)
+    if not isinstance(payload, dict) and legacy_path is not None:
+        payload = _read_json(legacy_path, "legacy quiz-results")
     stored = payload.get("data") if isinstance(payload, dict) else None
     attempts = stored.get("attempts") if isinstance(stored, dict) else None
     attempts = [a for a in attempts if isinstance(a, dict)] if isinstance(attempts, list) else []
@@ -749,6 +957,19 @@ def record_quiz_result(study_root: Path, doc: str, document_key: str, attempt) -
             "savedAt": _saved_now(),
         },
     )
+    if legacy_path is not None and legacy_path != path:
+        try:
+            legacy_path.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            log.warning("could not remove migrated quiz result: %s", legacy_path, exc_info=True)
+
+    label = str(entry.get("scopeLabel") or "").strip()
+    if not label:
+        _, name = _doc_parts(doc)
+        label = name
+    study_packs.append_run(study_root, entry["at"], score, total, label)
 
     log.info("recorded quiz result: %s (%d/%d)", path.name, score, total)
     return path
@@ -802,6 +1023,12 @@ POSTER_SUFFIX = ".poster.json"
 ACTIVITY_SCOPE = "heading-activity-log"
 FLASHCARD_SCOPE_PREFIX = "flashcards-"
 
+# A slide deck is generated from a note the same way a snapshot is, and saved
+# beside it, but it is not a snapshot: it has its own player and would otherwise
+# appear in the Snapshots list as a second copy of the note the deck was made
+# from. The prefix is what keeps it out, the way a deck's already does.
+SLIDES_SCOPE_PREFIX = "slides-"
+
 # One quiz record per note, holding every attempt at it. Attempts accumulate in a
 # single file rather than one file each because the Performance view reads them as
 # a series and a note quizzed daily would otherwise grow a file a day forever.
@@ -846,17 +1073,8 @@ def _happened_today(history, today: str) -> bool:
     )
 
 
-def _activity_today(path: Path | None, today: str) -> tuple[int, int]:
-    """Count the headings read and reviewed today in one document's activity log.
-
-    The log is recorded per heading, so these are heading counts and not document
-    counts - the same granularity the app's own activity panels use. A heading
-    reviewed by two methods still counts once.
-    """
-    if path is None:
-        return 0, 0
-
-    payload = _read_json(path, "heading-activity-log")
+def _activity_counts(payload, today: str) -> tuple[int, int]:
+    """Count the headings read and reviewed today in one activity payload."""
     headings = payload.get("headings") if isinstance(payload, dict) else None
     if not isinstance(headings, dict):
         return 0, 0
@@ -874,6 +1092,14 @@ def _activity_today(path: Path | None, today: str) -> tuple[int, int]:
     return read, reviewed
 
 
+def _activity_today(path: Path | None, today: str, study_root: Path | None = None, doc: str = "") -> tuple[int, int]:
+    """Count today's activity from the note's file, or from the shared pack."""
+    payload = _read_json(path, "heading-activity-log") if path is not None else None
+    if not isinstance(payload, dict) and study_root is not None and doc:
+        payload = study_packs.find_activity(study_root, doc, "")
+    return _activity_counts(payload, today)
+
+
 def _entry_from_payload(payload: dict, doc: str, key: str, scope: str) -> dict:
     """Describe one saved snapshot for the listing, from its record.
 
@@ -883,8 +1109,8 @@ def _entry_from_payload(payload: dict, doc: str, key: str, scope: str) -> dict:
     from the open document.
 
     Takes a payload rather than a path because the two stores hold the same
-    record in different shapes - a file each under study-data, one row among many
-    in the pack - and the listing must not be able to tell them apart.
+    record in different shapes - a file each under Snapshots, one row among many
+    in the phone pack - and the listing must not be able to tell them apart.
     """
 
     def part(name: str) -> dict:
@@ -975,9 +1201,13 @@ def scan_posters(study_root: Path, documents: list) -> dict:
                 key, scope = parts
                 if scope == ACTIVITY_SCOPE:
                     activity = path
-                elif scope.startswith(FLASHCARD_SCOPE_PREFIX) or scope == QUIZ_SCOPE:
-                    # A deck and a score sheet are study records rather than summaries,
-                    # so neither is anything the Snapshots list could open.
+                elif (
+                    scope.startswith(FLASHCARD_SCOPE_PREFIX)
+                    or scope.startswith(SLIDES_SCOPE_PREFIX)
+                    or scope == QUIZ_SCOPE
+                ):
+                    # A deck, a slide deck and a score sheet are study records rather
+                    # than summaries, so none is anything the Snapshots list could open.
                     continue
                 else:
                     entry = _poster_entry(path, doc, key, scope)
@@ -993,14 +1223,11 @@ def scan_posters(study_root: Path, documents: list) -> dict:
                 payload, doc, str(payload.get("documentKey") or ""), scope
             )
 
-        read_now, reviewed_now = _activity_today(activity, today)
+        read_now, reviewed_now = _activity_today(activity, today, study_root, doc)
         read_today += read_now
         reviewed_today += reviewed_now
 
         entries = list(by_scope.values())
-        if not entries:
-            continue
-
         entries.sort(
             key=lambda e: (-1 if e["headingIndex"] is None else e["headingIndex"], e["scopeKey"])
         )
@@ -1014,6 +1241,53 @@ def scan_posters(study_root: Path, documents: list) -> dict:
                 "posters": entries,
             }
         )
+
+    seen = {
+        (str(chapter.get("doc") or "").casefold(), str(entry.get("scopeKey") or ""))
+        for chapters in subjects.values()
+        for chapter in chapters
+        for entry in chapter.get("posters") or []
+    }
+    snap_root = paths.snapshots_dir(_data_root(root))
+    if snap_root.is_dir():
+        for path in sorted(snap_root.rglob("*.json")):
+            if path.name.casefold() == paths.SNAPSHOTS_PACK_NAME.casefold():
+                continue
+            for row in _rows_of(path, "snapshot file", _MAX_PACK_BYTES):
+                payload = row.get("payload")
+                if not isinstance(payload, dict):
+                    continue
+                scope = str((payload.get("scope") or {}).get("scopeKey") or "")
+                if not scope or not _is_snapshot_scope(scope):
+                    continue
+                source = payload.get("source") if isinstance(payload.get("source"), dict) else {}
+                file_name = str(source.get("fileName") or path.stem)
+                folder = str(source.get("folderName") or path.parent.name or "Unfiled")
+                doc = str((payload.get("source") or {}).get("path") or f"{folder}/{file_name}")
+                if (doc.casefold(), scope) in seen:
+                    continue
+                seen.add((doc.casefold(), scope))
+                entry = _entry_from_payload(
+                    payload, doc, str(payload.get("documentKey") or ""), scope
+                )
+                if entry is None:
+                    continue
+                chapters = subjects.setdefault(folder or "Unfiled", [])
+                chapter = next(
+                    (item for item in chapters if str(item.get("doc") or "").casefold() == doc.casefold()),
+                    None,
+                )
+                if chapter is None:
+                    chapter = {
+                        "doc": doc,
+                        "displayName": file_name.replace(".docx", "").replace(".DOCX", ""),
+                        "fileName": file_name,
+                        "readToday": 0,
+                        "reviewedToday": 0,
+                        "posters": [],
+                    }
+                    chapters.append(chapter)
+                chapter["posters"].append(entry)
 
     return {
         "today": {"read": read_today, "reviewed": reviewed_today},
@@ -1161,78 +1435,150 @@ def scan_performance(study_root: Path, documents: list) -> dict:
 
     attempts: list[dict] = []
     decks: list[dict] = []
+    seen_runs: set[str] = set()
+    seen_flash: set[str] = set()
 
     for record in documents:
         doc = str((record or {}).get("path") or "")
-        resolved = _study_dirs(root, doc)
-        if resolved is None:
-            continue
-
-        base, dirs = resolved
-        folder = base.joinpath(*dirs)
-        if not folder.is_relative_to(root) or not folder.is_dir():
-            continue
-
         where = {
             "doc": doc,
             "subject": str(record.get("subject") or "Unfiled"),
             "displayName": str(record.get("displayName") or record.get("fileName") or doc),
         }
 
-        for path in sorted(folder.glob(f"*{POSTER_SUFFIX}"), key=lambda p: p.name.lower()):
-            parts = _split_poster_name(path.name)
-            if parts is None:
+        for store_root in (
+            root,
+            paths.flashcards_dir(_data_root(root)),
+            paths.quizzes_dir(_data_root(root)),
+        ):
+            resolved = _study_dirs(store_root, doc)
+            if resolved is None:
                 continue
-            scope = parts[1]
+            base, dirs = resolved
+            folder = base.joinpath(*dirs)
+            if not folder.is_relative_to(base) or not folder.is_dir():
+                continue
 
-            if scope == QUIZ_SCOPE:
-                payload = _read_json(path, "quiz-results")
-                data = payload.get("data") if isinstance(payload, dict) else None
-                stored = data.get("attempts") if isinstance(data, dict) else None
-                if not isinstance(stored, list):
+            for path in sorted(folder.glob(f"*{POSTER_SUFFIX}"), key=lambda p: p.name.lower()):
+                parts = _split_poster_name(path.name)
+                if parts is None:
                     continue
+                scope = parts[1]
 
-                for entry in stored:
-                    if not isinstance(entry, dict):
+                if scope == QUIZ_SCOPE:
+                    payload = _read_json(path, "quiz-results")
+                    data = payload.get("data") if isinstance(payload, dict) else None
+                    stored = data.get("attempts") if isinstance(data, dict) else None
+                    if not isinstance(stored, list):
                         continue
-                    total = _as_int(entry.get("total"))
-                    score = _as_int(entry.get("score"))
-                    # Re-checked on the way out as well as on the way in: the record
-                    # is a file on disk, and one corrupt attempt should cost its own
-                    # row rather than the whole summary.
-                    if total < 1 or total > _MAX_QUIZ_TOTAL or score < 0 or score > total:
+
+                    for entry in stored:
+                        if not isinstance(entry, dict):
+                            continue
+                        total = _as_int(entry.get("total"))
+                        score = _as_int(entry.get("score"))
+                        # Re-checked on the way out as well as on the way in: the record
+                        # is a file on disk, and one corrupt attempt should cost its own
+                        # row rather than the whole summary.
+                        if total < 1 or total > _MAX_QUIZ_TOTAL or score < 0 or score > total:
+                            continue
+                        at = _as_int(entry.get("at"))
+                        label = str(entry.get("scopeLabel") or "")
+                        seen_runs.add(f"{at}|{score}|{total}|{label}")
+                        attempts.append(
+                            {
+                                **where,
+                                "at": at,
+                                "day": str(entry.get("day") or "") or _day_of_ms(at),
+                                "score": score,
+                                "total": total,
+                                "scopeLabel": label,
+                                "accuracy": _ratio(score, total),
+                            }
+                        )
+
+                elif scope.startswith(FLASHCARD_SCOPE_PREFIX):
+                    # A deck is the one record here that can be large, and the home
+                    # screen waits on this route, so it gets the poster scan's size gate.
+                    try:
+                        if path.stat().st_size > _MAX_SCAN_BYTES:
+                            log.warning("skipping oversized flashcard file: %s", path)
+                            continue
+                    except OSError:
                         continue
-                    at = _as_int(entry.get("at"))
-                    attempts.append(
-                        {
-                            **where,
-                            "at": at,
-                            "day": str(entry.get("day") or "") or _day_of_ms(at),
-                            "score": score,
-                            "total": total,
-                            "scopeLabel": str(entry.get("scopeLabel") or ""),
-                            "accuracy": _ratio(score, total),
-                        }
+
+                    payload = _read_json(path, "flashcards")
+                    if not isinstance(payload, dict):
+                        continue
+                    payload = study_packs.apply_flash_progress(
+                        root, doc, parts[0], scope, payload
                     )
-
-            elif scope.startswith(FLASHCARD_SCOPE_PREFIX):
-                # A deck is the one record here that can be large, and the home
-                # screen waits on this route, so it gets the poster scan's size gate.
-                try:
-                    if path.stat().st_size > _MAX_SCAN_BYTES:
-                        log.warning("skipping oversized study-data file: %s", path)
+                    counts = _deck_counts(payload, now_ms, today)
+                    if counts is None:
                         continue
-                except OSError:
-                    continue
 
-                payload = _read_json(path, "flashcards")
-                counts = _deck_counts(payload, now_ms, today)
-                if counts is None:
-                    continue
+                    stored = payload.get("scope")
+                    label = stored.get("scopeLabel") if isinstance(stored, dict) else None
+                    key = str(payload.get("documentKey") or parts[0])
+                    seen_flash.add(study_packs.flash_key(key, scope))
+                    decks.append({**where, **counts, "scopeLabel": str(label or scope)})
 
-                stored = payload.get("scope") if isinstance(payload, dict) else None
-                label = stored.get("scopeLabel") if isinstance(stored, dict) else None
-                decks.append({**where, **counts, "scopeLabel": str(label or scope)})
+    by_doc = {
+        str((record or {}).get("path") or ""): {
+            "doc": str((record or {}).get("path") or ""),
+            "subject": str((record or {}).get("subject") or "Unfiled"),
+            "displayName": str(
+                (record or {}).get("displayName") or (record or {}).get("fileName") or ""
+            ),
+        }
+        for record in documents
+    }
+
+    for run in study_packs.read_runs(study_root):
+        ident = f"{run['ranAt']}|{run['correct']}|{run['total']}|{run['label']}"
+        if ident in seen_runs:
+            continue
+        seen_runs.add(ident)
+        attempts.append(
+            {
+                "doc": "",
+                "subject": "",
+                "displayName": run["label"] or "Quiz",
+                "at": run["ranAt"],
+                "day": _day_of_ms(run["ranAt"]),
+                "score": run["correct"],
+                "total": run["total"],
+                "scopeLabel": run["label"],
+                "accuracy": _ratio(run["correct"], run["total"]),
+            }
+        )
+
+    for deck in study_packs.read_flash_decks(study_root):
+        key = str(deck.get("key") or "")
+        if key and key in seen_flash:
+            continue
+        payload = {
+            "kind": "flashcards",
+            "data": deck.get("data") if isinstance(deck.get("data"), dict) else {},
+        }
+        counts = _deck_counts(payload, now_ms, today)
+        if counts is None:
+            continue
+        if key:
+            seen_flash.add(key)
+        doc = str(deck.get("doc") or "")
+        where = by_doc.get(doc) or {
+            "doc": doc,
+            "subject": str(deck.get("folderName") or "Unfiled"),
+            "displayName": str(deck.get("documentName") or deck.get("scopeLabel") or "Deck"),
+        }
+        decks.append(
+            {
+                **where,
+                **counts,
+                "scopeLabel": str(deck.get("scopeLabel") or ""),
+            }
+        )
 
     attempts.sort(key=lambda a: (-a["at"], a["displayName"].lower()))
 

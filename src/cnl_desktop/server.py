@@ -15,6 +15,7 @@ import json
 import logging
 import math
 import mimetypes
+import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -30,6 +31,7 @@ from . import (
     pdf_engine,
     posters,
     render,
+    study_packs,
 )
 
 log = logging.getLogger("cnl_desktop.server")
@@ -58,6 +60,24 @@ _MAX_LAYOUT_MOVES = 500
 _MIN_COLUMN_PX = 20
 _MAX_COLUMN_PX = 4000
 _MAX_LAYOUT_INDEX = 100000
+_SNAP_PULLING = False
+
+
+def _pull_snapshots_later() -> None:
+    """Fill in missing snapshot files after the first catalog paint."""
+    global _SNAP_PULLING
+    if _SNAP_PULLING:
+        return
+
+    def run() -> None:
+        global _SNAP_PULLING
+        _SNAP_PULLING = True
+        try:
+            log.info("snapshots stay in the local data folder")
+        finally:
+            _SNAP_PULLING = False
+
+    threading.Thread(target=run, daemon=True, name="cnl-snap-pull").start()
 
 
 def _layout_index(value) -> int | None:
@@ -249,13 +269,23 @@ class AppServer(ThreadingHTTPServer):
         self._html_cache: str | None = None
 
         paths.ensure_data_tree(self.data_root)
+        try:
+            migrated = study_packs.migrate_saved_quizzes(self.study_root)
+            if migrated:
+                log.info("split %d saved quizzes into individual files", migrated)
+        except Exception:
+            log.exception("could not split saved quizzes into individual files")
+        try:
+            paper.adopt_pdfs(self.data_root)
+        except Exception:
+            log.exception("could not take new PDFs onto the shelf")
 
         # Once at startup rather than on the route that lists snapshots: the home
         # screen waits on that route, and a pack holding a whole library would make
         # the first paint wait on a migration. Never fatal - a library whose pack
         # cannot be read still opens, it just opens without the rows inside it.
         try:
-            posters.import_legacy_pack(self.study_root)
+            posters.import_legacy_pack(self.study_root, self.files_root)
         except Exception:
             log.exception("could not import the snapshot pack")
 
@@ -331,12 +361,20 @@ class Handler(BaseHTTPRequestHandler):
                 self._serve_library()
             elif route == "/api/posters":
                 self._serve_posters()
+            elif route == "/api/h1-coverage":
+                self._serve_h1_coverage()
+            elif route == "/api/refresh":
+                self._serve_refresh()
             elif route == "/api/performance":
                 self._serve_performance()
             elif route.startswith("/files/"):
                 self._serve_docx(route[len("/files/") :])
             elif route == "/api/poster":
                 self._serve_poster_get(query)
+            elif route == "/api/saved-quiz":
+                self._serve_saved_quiz_get(query)
+            elif route == "/api/study-pack":
+                self._serve_study_pack_get(query)
             elif route == "/api/layout":
                 self._serve_layout_get(query)
             elif route == "/api/ink":
@@ -381,6 +419,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if parsed.path == "/api/poster":
                 self._serve_poster_post()
+            elif parsed.path == "/api/saved-quiz":
+                self._serve_saved_quiz_post()
+            elif parsed.path == "/api/study-pack":
+                self._serve_study_pack_post()
             elif parsed.path == "/api/layout":
                 self._serve_layout_post()
             elif parsed.path == "/api/ink":
@@ -389,6 +431,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._serve_paper_post()
             elif parsed.path == "/api/listen":
                 self._serve_listen_post()
+            elif parsed.path == "/api/pdf/import":
+                self._serve_pdf_import()
             elif parsed.path == "/api/prefs":
                 self._serve_prefs_post()
             elif parsed.path == "/api/ai-note":
@@ -420,7 +464,49 @@ class Handler(BaseHTTPRequestHandler):
 
     def _serve_library(self) -> None:
         payload = library.scan_library(self.app.files_root, MASTER_NAME)
-        log.info("library scan: %d document(s)", len(payload["documents"]))
+        log.info("library scan: %d document(s) from local data", len(payload["documents"]))
+        self._send_json(200, payload)
+
+    def _serve_refresh(self) -> None:
+        """Force-pull the shared catalog the way Master's pull-to-refresh does."""
+        paper.refresh_from_master(self.app.data_root)
+        notes = library.scan_library(self.app.files_root, MASTER_NAME)["documents"]
+        pdfs = paper.list_pdfs(self.app.data_root, refresh=True)
+        notebooks = paper.list_notebooks(self.app.data_root, refresh=True)
+        log.info(
+            "local refresh: %d note(s), %d PDF(s), %d notebook(s)",
+            len(notes),
+            len(pdfs),
+            len(notebooks),
+        )
+        self._send_json(
+            200,
+            {
+                "pulled": [],
+                "notes": len(notes),
+                "pdfs": len(pdfs),
+                "notebooks": len(notebooks),
+            },
+        )
+
+    def _serve_h1_coverage(self) -> None:
+        """How many Heading 1s already have flashcards, quizzes and snapshots."""
+        payload = library.scan_h1_coverage(self.app.files_root, self.app.study_root)
+        log.info(
+            "coverage H1/H2 flash %d/%d + %d/%d quiz %d/%d + %d/%d snapshot %d/%d + %d/%d",
+            payload.get("flashH1", payload.get("flash", 0)),
+            payload.get("h1", payload.get("total", 0)),
+            payload.get("flashH2", 0),
+            payload.get("h2", 0),
+            payload.get("quizH1", payload.get("quiz", 0)),
+            payload.get("h1", payload.get("total", 0)),
+            payload.get("quizH2", 0),
+            payload.get("h2", 0),
+            payload.get("snapshotH1", payload.get("snapshot", 0)),
+            payload.get("h1", payload.get("total", 0)),
+            payload.get("snapshotH2", 0),
+            payload.get("h2", 0),
+        )
         self._send_json(200, payload)
 
     def _serve_posters(self) -> None:
@@ -431,8 +517,13 @@ class Handler(BaseHTTPRequestHandler):
         reopened with it. The home screen waits on this, so it is served fresh
         but never caches: a poster saved a moment ago has to show up.
         """
+        try:
+            posters.import_legacy_pack(self.app.study_root, self.app.files_root)
+        except Exception:
+            log.exception("could not import the phone snapshot pack")
         documents = library.scan_library(self.app.files_root, MASTER_NAME)["documents"]
         payload = posters.scan_posters(self.app.study_root, documents)
+        _pull_snapshots_later()
         log.info(
             "poster scan: %d subject(s), %d read and %d reviewed today",
             len(payload["subjects"]),
@@ -646,6 +737,30 @@ class Handler(BaseHTTPRequestHandler):
 
         self._send_json(400, {"error": "Nothing to do: send a script, a clip, or clear."})
 
+    def _serve_pdf_import(self) -> None:
+        """Take a PDF the user picked in the file dialog onto the shelf.
+
+        A route of its own rather than another action on /api/paper, because that
+        route's body cap is sized for index edits of a few kilobytes and a textbook
+        is three orders of magnitude past it.
+        """
+        # A PDF arrives base64'd inside the JSON, so the gate has to clear the
+        # module's own 512MB ceiling plus a third for the encoding.
+        body = self._read_json(700 * 1024 * 1024)
+        if body is None:
+            return
+
+        try:
+            blob = base64.b64decode(str(body.get("base64") or ""), validate=True)
+        except (ValueError, TypeError):
+            self._send_json(400, {"error": "That file could not be read."})
+            return
+
+        row = paper.import_pdf(
+            self.app.data_root, body.get("name"), blob, body.get("folder")
+        )
+        self._send_json(200, {"pdf": row})
+
     def _serve_pdf_list(self) -> None:
         found = pdf_engine.list_pdfs(self.app.data_root)
         log.info("PDF scan: %d file(s)", len(found))
@@ -659,6 +774,7 @@ class Handler(BaseHTTPRequestHandler):
         chances for the screen to paint half of itself.
         """
         root = self.app.data_root
+        paper.pull_paper_indexes(root)
         paper.adopt_pdfs(root)
         self._send_json(
             200,
@@ -888,8 +1004,83 @@ class Handler(BaseHTTPRequestHandler):
 
         self._send_json(
             200,
-            {"recorded": True, "path": saved.relative_to(self.app.study_root).as_posix()},
+            {"recorded": True, "path": saved.relative_to(self.app.data_root).as_posix()},
         )
+
+    def _serve_saved_quiz_get(self, query: dict) -> None:
+        """The ready-made quiz the phone wrote for one heading, if there is one."""
+        params = {k: v[0] if v else "" for k, v in query.items()}
+        row = study_packs.find_saved_quiz(
+            self.app.study_root,
+            str(params.get("folder") or ""),
+            str(params.get("document") or ""),
+            str(params.get("heading") or params.get("headingText") or ""),
+        )
+        if row is None:
+            self._send_json(404, {"error": "Not found."})
+            return
+        self._send_json(200, row)
+
+    def _serve_saved_quiz_post(self) -> None:
+        """Keep one generated quiz in the shared pack so the tablet can take it."""
+        body = self._read_json(4 * 1024 * 1024)
+        if body is None:
+            return
+        saved = study_packs.upsert_saved_quiz(self.app.study_root, body)
+        if saved is None:
+            self._send_json(400, {"error": "A saved quiz needs a heading and questions."})
+            return
+        self._send_json(200, {"saved": True, "quiz": saved})
+
+    def _study_pack_payload(self, kind: str, incoming_decks=None):
+        """The JSON Master imports from Storage, or None when that pack is empty."""
+        name = str(kind or "").strip().lower()
+        if name in ("flashcards", "flash"):
+            if incoming_decks:
+                study_packs.merge_flash_decks(self.app.study_root, incoming_decks)
+            decks = study_packs.read_flash_decks(self.app.study_root)
+            if not decks:
+                return None
+            return {"version": 1, "decks": decks}
+        if name in ("quizzes", "quiz"):
+            quizzes = study_packs.read_quizzes(self.app.study_root)
+            if not quizzes:
+                return None
+            return {"version": 1, "quizzes": quizzes}
+        if name in ("snapshots", "posters"):
+            pack = posters.export_phone_pack(self.app.study_root)
+            if not pack.get("posters"):
+                return None
+            return pack
+        return False
+
+    def _serve_study_pack_get(self, query: dict) -> None:
+        """Download one of the three packs Master can import from Storage."""
+        params = {k: v[0] if v else "" for k, v in query.items()}
+        payload = self._study_pack_payload(str(params.get("kind") or ""))
+        if payload is False:
+            self._send_json(400, {"error": "kind must be flashcards, quizzes or snapshots."})
+            return
+        if payload is None:
+            self._send_json(404, {"error": "Not found."})
+            return
+        self._send_json(200, payload)
+
+    def _serve_study_pack_post(self) -> None:
+        """Build a share pack, folding in any decks the page still holds."""
+        body = self._read_json(32 * 1024 * 1024)
+        if body is None:
+            return
+        kind = str(body.get("kind") or "")
+        incoming = body.get("decks") if isinstance(body.get("decks"), list) else None
+        payload = self._study_pack_payload(kind, incoming)
+        if payload is False:
+            self._send_json(400, {"error": "kind must be flashcards, quizzes or snapshots."})
+            return
+        if payload is None:
+            self._send_json(404, {"error": "Not found."})
+            return
+        self._send_json(200, payload)
 
     def _serve_layout_get(self, query: dict) -> None:
         params = {k: v[0] if v else "" for k, v in query.items()}
@@ -1049,7 +1240,7 @@ class Handler(BaseHTTPRequestHandler):
         want = str(body.get("format") or "").strip().lower()
 
         if want == "pdf":
-            self._send(200, render.to_pdf(html), "application/pdf")
+            self._send(200, render.to_pdf(html, body.get("outline")), "application/pdf")
         elif want == "png":
             png = render.to_png(
                 html, body.get("width"), body.get("height"), body.get("scale") or 2

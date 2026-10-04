@@ -65,11 +65,16 @@ def routes() -> None:
     page = body.decode("utf-8", "replace")
     check("the reader was injected", "cnlInstallPdfShelf" in page)
     check("the notebook was injected", "cnlNbRender" in page)
+    check("Master refresh is in the page", "cnlRefreshLibrary" in page)
+    check("live data follows the catalog", "cnlLoadLiveData" in page)
     check("the styles were injected", ".cnl-nb-sheet" in page)
+    check("snapshot Pen is in the page", "cnlPosterPenBtn" in page)
+    check("PDF Pen is in the page", "cnlPdfPenBtn" in page)
 
     print("\nevery route the features depend on")
     for path, label in (
         ("/api/library", "the library scan"),
+        ("/api/refresh", "the Master refresh"),
         ("/api/posters", "the snapshot listing"),
         ("/api/performance", "the performance report"),
         ("/api/pdfs", "the PDF folder"),
