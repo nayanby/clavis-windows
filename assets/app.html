@@ -2022,6 +2022,13 @@ body{
   background:#E7E1E4;
   color:#5C3A52;
   font:700 19px/1 "Averia Serif Libre",serif;
+  overflow:hidden;
+}
+.subject-icon img{
+  width:100%;height:100%;
+  object-fit:contain;
+  padding:5px;
+  box-sizing:border-box;
 }
 .subject-name{
   margin-top:20px;
@@ -6645,6 +6652,40 @@ function subjectInitial(name){
   return s ? s[0].toUpperCase() : '•';
 }
 
+// Maps a subject/folder name to a bundled icon (served from /icons/<file>).
+// Matching is keyword-based and case-insensitive so renamed or new subjects
+// still pick up a sensible icon; subjects with no match fall back to the
+// initial-letter badge rendered by subjectInitial().
+const SUBJECT_ICON_RULES=[
+  [/cardio|heart/i,'heart.png'],
+  [/haemat|hemat|blood/i,'blood-cells.png'],
+  [/clinical exam/i,'clinical-checkup.png'],
+  [/ai notes?/i,'notebook-pen.png'],
+  [/resp|pulmon|lung/i,'lungs.png'],
+  [/renal|kidney|nephro|urolog/i,'kidneys-red.png'],
+  [/neuro|brain|nervous/i,'brain-sagittal.png'],
+  [/hepat|liver/i,'liver.png'],
+  [/gastro|pancrea|stomach/i,'pancreas-stomach.png'],
+  [/endocrin|thyroid/i,'thyroid.png'],
+  [/ortho|joint|musculoskelet|rheumat/i,'knee-joint.png'],
+  [/immun|infect|microbiol/i,'immunity-shield.png'],
+  [/trash|archive|deleted/i,'trash.png'],
+];
+
+function subjectIconFile(name){
+  const s=String(name||'');
+  for(const [pattern,file] of SUBJECT_ICON_RULES){
+    if(pattern.test(s)) return file;
+  }
+  return null;
+}
+
+function subjectIconHtml(name){
+  const file=subjectIconFile(name);
+  if(file) return `<img src="/icons/${file}" alt="" draggable="false">`;
+  return subjectInitial(name);
+}
+
 function renderHomeScreen(){
   const grid=$('#subjectGrid');
   grid.innerHTML='';
@@ -6667,7 +6708,7 @@ function renderHomeScreen(){
         <button class="card-action danger subject-delete" type="button" title="Delete subject">×</button>
       </div>
       <div>
-        <div class="subject-icon">${subjectInitial(subject)}</div>
+        <div class="subject-icon">${subjectIconHtml(subject)}</div>
         <div class="subject-name"></div>
         <div class="subject-count">${docs.length} chapter${docs.length===1?'':'s'}</div>
       </div>

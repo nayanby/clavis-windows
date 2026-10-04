@@ -20,6 +20,7 @@ datas = [
     ('assets/app.html', 'assets'),
     ('assets/app.ico', 'assets'),
     ('assets/vendor', 'assets/vendor'),
+    ('assets/icons', 'assets/icons'),
 ]
 
 # --- native / managed runtime pieces the .NET interop chain needs -------------

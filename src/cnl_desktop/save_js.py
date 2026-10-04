@@ -4395,7 +4395,7 @@ function cnlEnsureLibraryWait() {
     if (typeof pendingDocuments !== 'undefined' && pendingDocuments.length) return;
   } catch (_) {}
   if (cnlLibraryWait) return;
-  cnlLibraryWait = cnlWaitDialog('Opening library', 'Reading the catalog from Master.');
+  cnlLibraryWait = cnlWaitDialog('Opening library', 'Reading your notes.');
 }
 
 function cnlCloseLibraryWait() {
@@ -7911,7 +7911,7 @@ async function cnlRefreshHomePosters(force) {
   if (onRapid) cnlRapidRender();
   const haveSubjects = (cnlHomePosters.subjects || []).length > 0;
   const wait = force && onRapid && !haveSubjects
-    ? cnlWaitDialog('Loading snapshots', 'Reading the catalog from Master.')
+    ? cnlWaitDialog('Loading snapshots', 'Reading your notes.')
     : null;
 
   let data = null;

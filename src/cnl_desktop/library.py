@@ -136,8 +136,6 @@ def scan_library(files_root: Path, master_name: str = "Clinical Notes") -> dict:
     files_root = Path(files_root)
     files_root.mkdir(parents=True, exist_ok=True)
 
-    catalog = read_library_catalog()
-    by_path = {str(row.get("path") or "").replace("\\", "/").lower(): row for row in catalog}
     documents = []
     seen: set[str] = set()
     for dirpath, dirnames, filenames in os.walk(files_root):
@@ -157,29 +155,16 @@ def scan_library(files_root: Path, master_name: str = "Clinical Notes") -> dict:
             if fold in seen:
                 continue
             seen.add(fold)
-            row = by_path.get(fold) or {}
             documents.append(
                 {
-                    "subject": row.get("subject") or (parts[0] if len(parts) >= 2 else "Unfiled"),
+                    "subject": parts[0] if len(parts) >= 2 else "Unfiled",
                     "fileName": name,
-                    "displayName": row.get("displayName") or natural_name(name),
+                    "displayName": natural_name(name),
                     "path": rel,
                     "url": _docx_url(parts),
-                    "headings": row.get("headings") or [],
+                    "headings": docx_headings(full, {1, 2}),
                 }
             )
-    if not documents:
-        documents = [
-            {
-                "subject": row["subject"],
-                "fileName": row["fileName"],
-                "displayName": row["displayName"],
-                "path": row["path"],
-                "url": row["url"],
-                "headings": row.get("headings") or [],
-            }
-            for row in catalog
-        ]
     documents.sort(key=lambda row: str(row["path"]).lower())
     log.info("library from local data: %d note(s)", len(documents))
     return {"masterName": master_name, "documents": documents}
@@ -210,7 +195,7 @@ def resolve_docx(files_root: Path, relative: str) -> Path | None:
 # can paint without unzipping every note on every visit.
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _STYLE_FOLD = re.compile(r"[^a-z0-9]+")
-_H1_CACHE: dict[str, tuple[tuple[int, int], list[str]]] = {}
+_H1_CACHE: dict[str, tuple[tuple[int, int], list[dict]]] = {}
 
 
 def fold_heading(value: str) -> str:
@@ -277,8 +262,13 @@ def _style_names(zip_file: zipfile.ZipFile) -> dict[str, str]:
     return names
 
 
-def docx_h1_texts(path: Path) -> list[str]:
-    """Heading 1 paragraph texts of one note, in document order."""
+def docx_headings(path: Path, levels: set[int] | None = None) -> list[dict]:
+    """Heading paragraphs of one note read straight from its XML, in document order.
+
+    Each row is ``{"level": n, "text": ...}``. Results are cached per file by
+    (mtime, size) so re-scanning the same unchanged file is cheap.
+    """
+    want = levels or {1, 2}
     try:
         info = path.stat()
         stamp = (info.st_mtime_ns, info.st_size)
@@ -287,9 +277,9 @@ def docx_h1_texts(path: Path) -> list[str]:
     key = str(path.resolve())
     cached = _H1_CACHE.get(key)
     if cached is not None and cached[0] == stamp:
-        return cached[1]
+        return [row for row in cached[1] if row["level"] in want]
 
-    texts: list[str] = []
+    rows: list[dict] = []
     try:
         with zipfile.ZipFile(path) as archive:
             names = _style_names(archive)
@@ -303,21 +293,69 @@ def docx_h1_texts(path: Path) -> list[str]:
                 props = paragraph.find(f"{_W}pPr")
                 style = props.find(f"{_W}pStyle") if props is not None else None
                 style_id = _w_attr(style, "val") if style is not None else ""
-                if _style_heading_level(style_id, names) != 1:
+                level = _style_heading_level(style_id, names)
+                if level not in (1, 2):
                     continue
                 text = _para_text(paragraph)
                 if text:
-                    texts.append(text)
+                    rows.append({"level": level, "text": text})
     except (OSError, zipfile.BadZipFile, ET.ParseError) as err:
-        log.warning("could not read H1s from %s: %s", path, err)
-        texts = []
+        log.warning("could not read headings from %s: %s", path, err)
+        rows = []
 
-    _H1_CACHE[key] = (stamp, texts)
-    return texts
+    _H1_CACHE[key] = (stamp, rows)
+    return [row for row in rows if row["level"] in want]
+
+
+def docx_h1_texts(path: Path) -> list[str]:
+    """Heading 1 paragraph texts of one note, in document order."""
+    return [row["text"] for row in docx_headings(path, {1})]
+
+
+def _headings_from_disk(files_root: Path, levels: set[int] | None = None) -> list[dict]:
+    """One row per matching heading level, parsed straight from the .docx files."""
+    want = levels or {1}
+    files_root = Path(files_root)
+    rows: list[dict] = []
+    seen: set[str] = set()
+    for dirpath, dirnames, filenames in os.walk(files_root):
+        dirnames[:] = [name for name in dirnames if not _is_skipped_dir(name)]
+        for name in sorted(filenames):
+            if name.startswith(LOCK_FILE_PREFIX) or not name.lower().endswith(DOCX_SUFFIX):
+                continue
+            full = Path(dirpath) / name
+            try:
+                rel = full.relative_to(files_root).as_posix()
+            except ValueError:
+                continue
+            parts = tuple(p for p in rel.split("/") if p)
+            if not parts or any(_is_skipped_dir(part) for part in parts[:-1]):
+                continue
+            folder = parts[0] if len(parts) >= 2 else "Unfiled"
+            for heading in docx_headings(full, want):
+                text = heading["text"]
+                keys = heading_match_keys(folder, name, text)
+                ident = next(iter(sorted(k for k in keys if k.count("|") == 2)), "")
+                if not ident or ident in seen:
+                    continue
+                seen.add(ident)
+                rows.append(
+                    {
+                        "folder": folder,
+                        "document": name,
+                        "headingText": text,
+                        "keys": keys,
+                        "level": heading["level"],
+                    }
+                )
+    return rows
 
 
 def library_h1_headings(files_root: Path) -> list[dict]:
-    """One row per Heading 1 in the library, for coverage matching."""
+    """One row per Heading 1 in the library, parsed directly from the .docx files."""
+    rows = _headings_from_disk(files_root, {1})
+    if rows:
+        return rows
     rows = _h1s_from_catalog()
     if rows:
         return rows
@@ -515,9 +553,8 @@ def scan_h1_coverage(files_root: Path, study_root: Path) -> dict:
     from . import posters
     from . import study_packs
 
-    catalog_counts = read_catalog_coverage()
-    headings = library_h1_headings(files_root) or _read_h1_index(files_root)
-    h2s = _headings_from_catalog(levels={2})
+    headings = library_h1_headings(files_root)
+    h2s = _headings_from_disk(files_root, {2}) or _headings_from_catalog(levels={2})
     total = len(headings)
 
     flash_keys: set[str] = set()
@@ -585,12 +622,5 @@ def scan_h1_coverage(files_root: Path, study_root: Path) -> dict:
         "snapshotH1": snap_h1,
         "snapshotH2": snap_h2,
     }
-    if catalog_counts is not None:
-        if packs["snapshot"]:
-            catalog_counts = dict(catalog_counts)
-            catalog_counts["snapshot"] = packs["snapshot"]
-            catalog_counts["snapshotH1"] = packs["snapshotH1"]
-            catalog_counts["snapshotH2"] = packs["snapshotH2"]
-        log.info("H1 coverage catalog + snapshot files: %s", catalog_counts)
-        return catalog_counts
+    log.info("H1 coverage from disk + snapshot files: %s", packs)
     return packs

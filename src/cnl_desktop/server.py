@@ -47,6 +47,11 @@ VENDOR_MIME = {
     ".svg": "image/svg+xml; charset=utf-8",
 }
 
+ICON_MIME = {
+    ".png": "image/png",
+    ".svg": "image/svg+xml; charset=utf-8",
+}
+
 # Kept as documentation; every response sets Content-Type explicitly so the
 # Windows registry cannot influence it.
 mimetypes.add_type(DOCX_MIME, ".docx")
@@ -399,6 +404,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._serve_icon()
             elif route.startswith("/vendor/"):
                 self._serve_vendor(route)
+            elif route.startswith("/icons/"):
+                self._serve_icon_asset(route)
             else:
                 self._send_json(404, {"error": f"No such endpoint: {route}"})
         except html_transform.TransformError as err:
@@ -1277,6 +1284,18 @@ class Handler(BaseHTTPRequestHandler):
 
         self._send_file(target, content_type)
 
+    def _serve_icon_asset(self, route: str) -> None:
+        relative = urllib.parse.unquote(route[len("/icons/") :])
+        icons_root = (self.app.resource_root / "icons").resolve()
+        target = (icons_root / relative).resolve()
+
+        if not target.is_relative_to(icons_root) or not target.is_file():
+            self._send_json(404, {"error": "No such icon."})
+            return
+
+        suffix = target.suffix.lower()
+        content_type = ICON_MIME.get(suffix, "application/octet-stream")
+        self._send_file(target, content_type)
 
 def start_server(data_root: Path | None = None, port: int = 0) -> AppServer:
     """Bind a loopback port and return the unstarted server.
