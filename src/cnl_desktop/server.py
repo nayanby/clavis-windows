@@ -274,6 +274,10 @@ class AppServer(ThreadingHTTPServer):
         self._html_cache: str | None = None
 
         paths.ensure_data_tree(self.data_root)
+        self._catalog_lock = threading.Lock()
+        self._library_catalog = library.read_saved_catalog(self.data_root)
+        if self._library_catalog is None:
+            self._library_catalog = library.scan_library(self.files_root, MASTER_NAME, headings=False)
         try:
             migrated = study_packs.migrate_saved_quizzes(self.study_root)
             if migrated:
@@ -295,6 +299,21 @@ class AppServer(ThreadingHTTPServer):
             log.exception("could not import the snapshot pack")
 
         super().__init__((host, port), Handler)
+        threading.Thread(target=self._refresh_catalog_background, daemon=True,
+                         name="cnl-catalog-refresh").start()
+
+    def refresh_catalog(self) -> dict:
+        with self._catalog_lock:
+            payload = library.scan_library(self.files_root, MASTER_NAME)
+            library.save_catalog(self.data_root, payload)
+            self._library_catalog = payload
+            return payload
+
+    def _refresh_catalog_background(self) -> None:
+        try:
+            self.refresh_catalog()
+        except Exception:
+            log.exception("could not refresh saved library catalog; keeping previous catalog")
 
     @property
     def port(self) -> int:
@@ -470,14 +489,14 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
 
     def _serve_library(self) -> None:
-        payload = library.scan_library(self.app.files_root, MASTER_NAME)
-        log.info("library scan: %d document(s) from local data", len(payload["documents"]))
+        payload = self.app._library_catalog
+        log.info("library catalog: %d document(s)", len(payload["documents"]))
         self._send_json(200, payload)
 
     def _serve_refresh(self) -> None:
         """Force-pull the shared catalog the way Master's pull-to-refresh does."""
+        notes = self.app.refresh_catalog()["documents"]
         paper.refresh_from_master(self.app.data_root)
-        notes = library.scan_library(self.app.files_root, MASTER_NAME)["documents"]
         pdfs = paper.list_pdfs(self.app.data_root, refresh=True)
         notebooks = paper.list_notebooks(self.app.data_root, refresh=True)
         log.info(

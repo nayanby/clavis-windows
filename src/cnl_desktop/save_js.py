@@ -4395,7 +4395,7 @@ function cnlEnsureLibraryWait() {
     if (typeof pendingDocuments !== 'undefined' && pendingDocuments.length) return;
   } catch (_) {}
   if (cnlLibraryWait) return;
-  cnlLibraryWait = cnlWaitDialog('Opening library', 'Reading your notes.');
+  cnlLibraryWait = cnlWaitDialog('Opening library', 'Loading your saved library.');
 }
 
 function cnlCloseLibraryWait() {
@@ -4414,7 +4414,7 @@ function cnlInstallNoteWait() {
       } catch (_) {}
       const wait = cnlWaitDialog(
         'Opening note',
-        name ? 'Loading \u201c' + name + '\u201d from Master.' : 'Loading the note from Master.'
+        name ? 'Opening \u201c' + name + '\u201d.' : 'Opening your note.'
       );
       try {
         return await origPending.apply(this, arguments);
@@ -6098,7 +6098,7 @@ function cnlInstallNotebookShelf() {
   refresh.id = 'cnlNbRefresh';
   refresh.className = 'icon-btn';
   refresh.textContent = '\u27f3';
-  refresh.title = 'Refresh from Master';
+  refresh.title = 'Refresh library';
   refresh.addEventListener('click', () => cnlRefreshLibrary());
 
   const prev = document.createElement('button');
@@ -7589,7 +7589,6 @@ function cnlInstallHome() {
 
   cnlSetHomeMode(CNL_HOME_LANDING);
   cnlInstallNoteWait();
-  cnlEnsureLibraryWait();
   cnlRefreshHomePosters(true);
   try { cnlPaintH1Coverage(true); } catch (_) {}
 }
@@ -7601,8 +7600,8 @@ function cnlInstallLibraryRefresh() {
   btn.type = 'button';
   btn.className = 'icon-btn';
   btn.textContent = '\u27f3';
-  btn.title = 'Refresh from Master';
-  btn.setAttribute('aria-label', 'Refresh from Master');
+  btn.title = 'Refresh library';
+  btn.setAttribute('aria-label', 'Refresh library');
   btn.addEventListener('click', () => cnlRefreshLibrary());
   const actions = cnl$('.reader-header-actions');
   if (actions) actions.appendChild(btn);
@@ -7621,7 +7620,7 @@ async function cnlRefreshLibrary() {
   const mode = home && home.dataset.cnlHome;
   try {
     const res = await fetch('/api/refresh', { cache: 'no-store' });
-    if (!res.ok) throw new Error('Could not refresh from Master.');
+    if (!res.ok) throw new Error('Could not refresh the library.');
     const data = await res.json().catch(() => ({}));
     if (typeof loadServerLibrary === 'function') {
       await loadServerLibrary();
@@ -7636,7 +7635,7 @@ async function cnlRefreshLibrary() {
     cnlToast('Updated \u00b7 ' + notes + ' notes \u00b7 ' + pdfs + ' PDFs \u00b7 '
       + notebooks + ' notebooks');
   } catch (err) {
-    cnlToast((err && err.message) || 'Could not refresh from Master.');
+    cnlToast((err && err.message) || 'Could not refresh the library.');
   } finally {
     window.cnlLibraryRefreshing = false;
     buttons.forEach(btn => {
@@ -7678,7 +7677,7 @@ function cnlRapidRenderSubjects(body) {
     body.appendChild(cnlEmptyPanel(
       cnlRapidLoading ? 'Loading snapshots…' : 'No saved snapshots yet.',
       cnlRapidLoading
-        ? 'Reading snapshot files from FIREBASE MASTER.'
+        ? 'Loading saved snapshots.'
         : 'Create a snapshot in any note and its subject folder appears here.'
     ));
     return;
@@ -7911,7 +7910,7 @@ async function cnlRefreshHomePosters(force) {
   if (onRapid) cnlRapidRender();
   const haveSubjects = (cnlHomePosters.subjects || []).length > 0;
   const wait = force && onRapid && !haveSubjects
-    ? cnlWaitDialog('Loading snapshots', 'Reading your notes.')
+    ? cnlWaitDialog('Loading snapshots', 'Loading your saved library.')
     : null;
 
   let data = null;
@@ -7960,7 +7959,7 @@ function cnlWatchHomeScreen() {
     cnlRefreshHomePosters(false);
     try { cnlPaintH1Coverage(false); } catch (_) {}
     try {
-      if (pendingDocuments.length) cnlCloseLibraryWait();
+      cnlCloseLibraryWait();
     } catch (_) {}
     return result;
   };

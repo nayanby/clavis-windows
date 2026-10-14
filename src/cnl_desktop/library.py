@@ -132,7 +132,7 @@ def _h1s_from_catalog(documents: list[dict] | None = None) -> list[dict]:
     return _headings_from_catalog(documents, {1})
 
 
-def scan_library(files_root: Path, master_name: str = "Clinical Notes") -> dict:
+def scan_library(files_root: Path, master_name: str = "Clinical Notes", *, headings: bool = True) -> dict:
     files_root = Path(files_root)
     files_root.mkdir(parents=True, exist_ok=True)
 
@@ -162,7 +162,7 @@ def scan_library(files_root: Path, master_name: str = "Clinical Notes") -> dict:
                     "displayName": natural_name(name),
                     "path": rel,
                     "url": _docx_url(parts),
-                    "headings": docx_headings(full, {1, 2}),
+                    "headings": docx_headings(full, {1, 2}) if headings else [],
                 }
             )
     documents.sort(key=lambda row: str(row["path"]).lower())
@@ -624,3 +624,34 @@ def scan_h1_coverage(files_root: Path, study_root: Path) -> dict:
     }
     log.info("H1 coverage from disk + snapshot files: %s", packs)
     return packs
+
+
+def read_saved_catalog(data_root: Path) -> dict | None:
+    """Read the last completed local scan without touching DOCX contents."""
+    dest = Path(data_root) / "study-data" / "desktop_library_catalog.json"
+    try:
+        payload = json.loads(dest.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict) or not isinstance(payload.get("documents"), list):
+            return None
+        if any(not isinstance(row, dict) or not row.get("path") for row in payload["documents"]):
+            return None
+        return payload
+    except (OSError, ValueError):
+        return None
+
+
+def save_catalog(data_root: Path, payload: dict) -> None:
+    """Replace only the desktop catalog after a successful scan."""
+    import tempfile
+    dest = Path(data_root) / "study-data" / "desktop_library_catalog.json"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=dest.parent,
+                                         suffix=".tmp", delete=False) as output:
+            temporary = Path(output.name)
+            json.dump(payload, output, ensure_ascii=False)
+        temporary.replace(dest)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
