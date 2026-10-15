@@ -14,7 +14,12 @@ from __future__ import annotations
 import re
 
 from .save_js import APP_SCOPE_ANCHORS, SAVE_JS
+from .study_navigation import STUDY_BRIDGE_JS, STUDY_NAV_JS
+
+SAVE_JS = SAVE_JS.replace("cnlInstallHome();\ncnlInstallTopbarHoverReveal();",
+                          STUDY_NAV_JS + "\ncnlInstallHome();\ncnlInstallTopbarHoverReveal();", 1)
 from .view_modes import VIEW_MODES_CSS
+from . import paths
 
 # Both vendored stylesheets are verbatim Google Fonts CSS, so each still points at
 # fonts.gstatic.com. The directory differs per family (averiaseriflibre/v19,
@@ -962,12 +967,7 @@ body.view-reader .app-header{padding-right:8px!important}
 
 /* Snapshot type follows the same face as the notes. Averia is pinned on
    .ai-poster-page in the app sheet; these beat it so Inter is actually reachable. */
-body.cnl-font-inter #aiPosterBackdrop .ai-poster-page{
-  font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif !important;
-}
-body.cnl-font-averia #aiPosterBackdrop .ai-poster-page{
-  font-family:"Averia Serif Libre",serif !important;
-}
+#aiPosterBackdrop .ai-poster-page{font-family:"Averia Serif Libre",serif!important}
 #cnlPosterTypeMenu{max-height:calc(100vh - 52px);overflow-y:auto;z-index:5}
 
 /* The image export lost its label, so it no longer gets a width from 9px of padding
@@ -1820,7 +1820,7 @@ body:not(.view-reader) #cnlNoteZoom{display:none!important}
 /* Page zoom grows the sheet. Clip would hide the extra width; pan instead. */
 body.cnl-page-zoomed .reader-main,
 body.cnl-page-zoomed .reader-main .stage,
-body.cnl-page-zoomed #aiPosterBackdrop .ai-poster-scroll{
+body.cnl-snapshot-zoomed #aiPosterBackdrop .ai-poster-scroll{
   overflow-x:auto!important;
 }
 
@@ -2799,6 +2799,7 @@ _SAVE_SPLICE = (
     "    await aiGenerate('quiz');\n"
     "  });\n"
     "\n"
+    + STUDY_BRIDGE_JS + "\n"
     "})();\n"
     "\n" + SAVE_JS + "\n"
     "})();\n"
@@ -2851,7 +2852,14 @@ def transform_html(html: str) -> str:
     # earlier in the same block.
     html = _sub(
         _HEAD_CLOSE,
-        DESKTOP_UI_CSS + VIEW_MODES_CSS + "</head>",
+        DESKTOP_UI_CSS + VIEW_MODES_CSS
+        + '<style id="cnlConsumerViewer">'
+        + (paths.resource_root() / "vendor" / "consumer-viewer.css").read_text(encoding="utf-8")
+        + "</style><style id=\"cnlBodyFonts\">"
+        + (paths.resource_root() / "vendor" / "body-fonts.css").read_text(encoding="utf-8")
+        + "</style><style id=\"cnlConsumerType\">"
+        + (paths.resource_root() / "vendor" / "consumer-type.css").read_text(encoding="utf-8")
+        + "</style></head>",
         html,
         1,
         "closing head tag",
@@ -2975,6 +2983,8 @@ def transform_html(html: str) -> str:
     )
 
     _assert_offline(html)
+    before, after = html.rsplit("</body>", 1)
+    html = before + "<script>" + (paths.resource_root() / "vendor" / "consumer-viewer.js").read_text(encoding="utf-8") + "</script></body>" + after
     return html
 
 

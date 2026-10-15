@@ -508,10 +508,13 @@ def _read_quiz_records(study_root: Path) -> list[dict]:
 
 
 def read_quizzes(study_root: Path) -> list[dict]:
+    bundled = _read_json(paths.resource_root() / "ini_ss_neurology_quizzes.json")
+    built_in = bundled.get("quizzes", []) if isinstance(bundled, dict) else []
     legacy = _legacy_load(study_root, QUIZ_FILE).get("quizzes")
     current = _load(study_root, QUIZ_FILE).get("quizzes")
     return _merge_rows(
         [
+            *built_in,
             *(legacy if isinstance(legacy, list) else []),
             *(current if isinstance(current, list) else []),
         ],

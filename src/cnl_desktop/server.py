@@ -15,6 +15,7 @@ import json
 import logging
 import math
 import mimetypes
+import time
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -43,6 +44,7 @@ VENDOR_MIME = {
     ".js": "application/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".woff2": "font/woff2",
+    ".ttf": "font/ttf",
     ".ico": "image/x-icon",
     ".svg": "image/svg+xml; charset=utf-8",
 }
@@ -147,7 +149,7 @@ def _clean_layout(payload) -> dict:
 # the reader keeps three scales, which are controls again; the poster's own three are
 # still baked into the client at the values the app was being read at, so nothing
 # offers them and nothing posts them.
-_VIEW_FONTS = ("averia", "inter")
+_VIEW_FONTS = ("averia", "inter", "averia-serif", "averia-sans", "noto-serif", "lato", "open-sans", "aptos")
 
 # What a record saved while those three were controls still carries. Dropping them on
 # the way through a save is what stops them being merged forward forever, which is the
@@ -162,15 +164,11 @@ _RETIRED_SCALE_KEYS = (
 # either side of the value each was baked at, 5% a step for text size and 10% for the
 # two spacings. Built from the default and the step rather than written out, so the
 # server's ends cannot drift away from the client's middle.
-_READER_SCALE_DEFAULTS = {"textScale": 102, "lineScale": 95, "paraScale": 70}
-_READER_SCALE_STEPS = {"textScale": 5, "lineScale": 10, "paraScale": 10}
-_READER_SCALE_RUNGS = 2
+# Consumer TypeSettings ladders: millipoints, sixteenths, and paragraph permille.
 _READER_SCALES = {
-    key: tuple(
-        centre + offset * _READER_SCALE_STEPS[key]
-        for offset in range(-_READER_SCALE_RUNGS, _READER_SCALE_RUNGS + 1)
-    )
-    for key, centre in _READER_SCALE_DEFAULTS.items()
+    "textScale": tuple(range(-1500,1501,250)),
+    "lineScale": tuple(range(16,33)),
+    "paraScale": (1000,1300,1600,1900,2200),
 }
 
 # The scheduler's five live settings, as the same five menus the client offers. They
@@ -226,12 +224,22 @@ def _clean_prefs(payload) -> dict:
     if not isinstance(payload, dict):
         return {}
     cleaned: dict = {}
+    if payload.get("typeLadderVersion") == 2:
+        cleaned["typeLadderVersion"] = 2
+    if payload.get("consumerViewerVersion") == 1:
+        cleaned["consumerViewerVersion"] = 1
 
     font = _prefs_choice(payload.get("font"), _VIEW_FONTS)
     if font:
         cleaned["font"] = font
 
-    for key, ladder in _READER_SCALES.items():
+    snapshot_font = _prefs_choice(payload.get("snapshotFont"), _VIEW_FONTS)
+    if snapshot_font:
+        cleaned["snapshotFont"] = snapshot_font
+    scales = dict(_READER_SCALES)
+    scales.update({"snapshot" + key[0].upper() + key[1:]: ladder
+                   for key, ladder in _READER_SCALES.items()})
+    for key, ladder in scales.items():
         number = _prefs_choice_number(payload.get(key), ladder)
         if number is not None:
             cleaned[key] = number
@@ -421,6 +429,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._serve_prefs_get()
             elif route == "/app.ico":
                 self._serve_icon()
+            elif route.startswith("/local-fonts/"):
+                self._serve_local_font(route)
             elif route.startswith("/vendor/"):
                 self._serve_vendor(route)
             elif route.startswith("/icons/"):
@@ -447,6 +457,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._serve_poster_post()
             elif parsed.path == "/api/saved-quiz":
                 self._serve_saved_quiz_post()
+            elif parsed.path == "/api/study-attempt":
+                self._serve_study_attempt()
             elif parsed.path == "/api/study-pack":
                 self._serve_study_pack_post()
             elif parsed.path == "/api/layout":
@@ -1092,6 +1104,19 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._send_json(200, payload)
 
+    def _serve_study_attempt(self) -> None:
+        body = self._read_json(16384)
+        if body is None:
+            return
+        correct, total = body.get("correct"), body.get("total")
+        if (type(correct) is not int or type(total) is not int
+                or total < 1 or total > 10000 or not 0 <= correct <= total):
+            self._send_json(400, {"error": "Invalid quiz result."})
+            return
+        study_packs.append_run(self.app.study_root, int(time.time() * 1000),
+                               correct, total, str(body.get("label") or "Qbank"))
+        self._send_json(200, {"saved": True})
+
     def _serve_study_pack_post(self) -> None:
         """Build a share pack, folding in any decks the page still holds."""
         body = self._read_json(32 * 1024 * 1024)
@@ -1281,6 +1306,17 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": "Icon not bundled."})
             return
         self._send_file(icon, "image/x-icon")
+
+    def _serve_local_font(self, route: str) -> None:
+        from .local_fonts import aptos_font
+        names = {"/local-fonts/aptos-" + style + ".ttf": style
+                 for style in ("regular", "bold", "italic", "bold-italic")}
+        style = names.get(route)
+        target = aptos_font(style) if style else None
+        if target is None:
+            self._send_json(404, {"error": "Local font unavailable."})
+            return
+        self._send(200, target.read_bytes(), "font/ttf")
 
     def _serve_vendor(self, route: str) -> None:
         relative = urllib.parse.unquote(route[len("/vendor/") :])

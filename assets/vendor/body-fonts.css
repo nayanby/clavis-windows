@@ -1,0 +1,35 @@
+@font-face{font-family:"Averia Sans Libre";src:url("/vendor/fonts/body/AveriaSansLibre-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Averia Sans Libre";src:url("/vendor/fonts/body/AveriaSansLibre-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Averia Sans Libre";src:url("/vendor/fonts/body/AveriaSansLibre-Italic.ttf") format("truetype");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Averia Sans Libre";src:url("/vendor/fonts/body/AveriaSansLibre-BoldItalic.ttf") format("truetype");font-weight:700;font-style:italic;font-display:swap}
+@font-face{font-family:"Noto Serif";src:url("/vendor/fonts/body/NotoSerif-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Noto Serif";src:url("/vendor/fonts/body/NotoSerif-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Noto Serif";src:url("/vendor/fonts/body/NotoSerif-Italic.ttf") format("truetype");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Noto Serif";src:url("/vendor/fonts/body/NotoSerif-BoldItalic.ttf") format("truetype");font-weight:700;font-style:italic;font-display:swap}
+@font-face{font-family:"Lato";src:url("/vendor/fonts/body/lato_regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Lato";src:url("/vendor/fonts/body/lato_bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Lato";src:url("/vendor/fonts/body/lato_italic.ttf") format("truetype");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Lato";src:url("/vendor/fonts/body/lato_bolditalic.ttf") format("truetype");font-weight:700;font-style:italic;font-display:swap}
+@font-face{font-family:"Open Sans";src:url("/vendor/fonts/body/opensans_variablefont_wdth,wght.ttf") format("truetype");font-weight:300 800;font-style:normal;font-display:swap}
+@font-face{font-family:"Open Sans";src:url("/vendor/fonts/body/opensans_italic_variablefont_wdth,wght.ttf") format("truetype");font-weight:300 800;font-style:italic;font-display:swap}
+@font-face{font-family:"Aptos";src:local("Aptos"),url("/local-fonts/aptos-regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Aptos";src:local("Aptos Bold"),url("/local-fonts/aptos-bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Aptos";src:local("Aptos Italic"),url("/local-fonts/aptos-italic.ttf") format("truetype");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Aptos";src:local("Aptos Bold Italic"),url("/local-fonts/aptos-bold-italic.ttf") format("truetype");font-weight:700;font-style:italic;font-display:swap}
+
+/* Change body text only. The consumer heading and title faces stay fixed. */
+body.view-reader #paper#paper#paper#paper#paper .doc-root .doc-p:not(.h1):not(.h2):not(.h3):not(.h4):not(.boldside1):not(.boldside2):not(.boldside3),
+body.view-reader #paper#paper#paper#paper#paper .doc-root .doc-p:not(.h1):not(.h2):not(.h3):not(.h4):not(.boldside1):not(.boldside2):not(.boldside3) :is(span,strong,b,em,i):not(.doc-formula):not(.doc-formula *):not(.cnl-glyph-calibri),
+body.view-reader #paper#paper#paper#paper#paper .doc-root td:not(:has(.h1,.h2,.h3,.h4,.boldside1,.boldside2,.boldside3)){font-family:var(--cnl-note-body-font,"Source Sans Pro"),sans-serif!important}
+/* Paragraph-based and list-based snapshot renderers both use this body token. */
+#aiPosterPage#aiPosterPage .ai-poster-section-body :is(p,li,td),
+#aiPosterPage#aiPosterPage .ai-poster-section-body :is(p,li,td) :is(span,strong,b,em,i),
+#aiPosterPage#aiPosterPage .ai-poster-tldr p,
+#aiPosterPage#aiPosterPage .body,
+#aiPosterPage#aiPosterPage .body :is(p,li,td,span,strong,b,em,i){font-family:var(--cnl-snapshot-body-font,"Averia Serif Libre"),serif!important}
+
+#paper,#aiPosterPage,#cnlNbSheet{touch-action:pan-x pan-y pinch-zoom;}
+/* Keep snapshot headings fixed while body text uses its selected family. */
+#aiPosterPage#aiPosterPage :is(.ai-poster-title,.ai-poster-section-head,.ai-poster-subsection,.ai-poster-table-title,.section-head,.group-h){font-family:"Averia Serif Libre",serif!important}
+#aiPosterPage#aiPosterPage .ai-poster-section-body{font-family:var(--cnl-snapshot-body-font,"Averia Serif Libre"),serif!important}
+#aiPosterPage#aiPosterPage .ai-poster-section-body .doc-p:not(.h1):not(.h2):not(.h3):not(.h4):not(.boldside1):not(.boldside2):not(.boldside3){font-family:var(--cnl-snapshot-body-font,"Averia Serif Libre"),serif!important}

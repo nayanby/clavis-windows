@@ -21,6 +21,7 @@ datas = [
     ('assets/app.ico', 'assets'),
     ('assets/vendor', 'assets/vendor'),
     ('assets/icons', 'assets/icons'),
+    ('assets/ini_ss_neurology_quizzes.json', 'assets'),
 ]
 
 # --- native / managed runtime pieces the .NET interop chain needs -------------

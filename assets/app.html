@@ -4756,6 +4756,7 @@ body.view-reader .app-header{
             <option value="basic">Basic — definitions &amp; recall</option>
             <option value="standard" selected>Standard — clinical application</option>
             <option value="advanced">Advanced — board-level, tricky distractors</option>
+            <option value="ini_ss">INI-SS — superspecialty clinical reasoning</option>
           </select>
         </div>
       </div>
@@ -11564,6 +11565,7 @@ let localMasterName='Master Folder';
   }
 
   const QUIZ_DEPTH_TEXT={
+    ini_ss:'Write original INI-SS level superspecialty clinical reasoning MCQs. Integrate localisation, investigation interpretation and management decisions with plausible distractors. Do not claim generated questions are actual past exam questions.',
     basic:'Keep questions at a basic recall level — definitions, classic associations, and straightforward facts. Distractors should be clearly wrong to someone who studied the material.',
     standard:'Write questions at a standard clinical-application level — short vignette or scenario style where possible, testing understanding rather than rote recall.',
     advanced:'Write board/exam-level questions with realistic clinical vignettes, tricky but plausible distractors, and integration across concepts (e.g. mechanism + presentation + management) the way a specialty board exam would.'
@@ -12641,6 +12643,7 @@ Requirements:
   function aiRenderQuiz(data){
     const questions=Array.isArray(data.questions)?data.questions:[];
     const quizActivityDescriptor=(()=>{
+      if(data.studyLabel) return null;
       try{
         const range=aiCurrentStudyRange();
         if(range!=='current') return null;
@@ -12659,6 +12662,8 @@ Requirements:
       resultArea.innerHTML='<div class="ai-error">No questions were generated. Try again.</div>';
       return;
     }
+    const isGradable=q=>!q.answerReviewRequired&&Number.isInteger(q.correctIndex)&&q.correctIndex>=0&&q.correctIndex<(q.options||[]).length;
+    const gradedTotal=questions.filter(isGradable).length;
     let idx=0,score=0;
     // One attempt is one result, so finishing the quiz files it once and restarting
     // clears the flag with the score. Without it a second call into renderFinal would
@@ -12675,10 +12680,10 @@ Requirements:
         b.classList.remove('correct','incorrect');
         if(i===q.correctIndex) b.classList.add('correct');
         else if(i===chosenI) b.classList.add('incorrect');
-        b.disabled=chosenI!=null;
+        b.disabled=!isGradable(q)||chosenI!=null;
       });
       const ex=wrap.querySelector('.ai-quiz-explain');
-      if(ex) ex.textContent=q.explanation||'';
+      if(ex) ex.textContent=isGradable(q) ? (q.explanation||'') : [q.answerText,q.reviewNote,q.explanation].filter(Boolean).join('\n\n');
     }
 
     function renderQ(){
@@ -12702,6 +12707,7 @@ Requirements:
         b.className='ai-quiz-opt';
         b.textContent=opt;
         b.dataset.i=String(i);
+        b.disabled=!isGradable(q);
         opts.appendChild(b);
       });
 
@@ -12719,7 +12725,16 @@ Requirements:
       nextBtn.disabled=chosen==null;
       nav.append(prevBtn,nextBtn);
 
-      wrap.append(progress,qEl,opts,explain,nav);
+      const source=document.createElement('small');
+      source.className='cnl-question-source';
+      source.textContent=[q.exam,q.session,q.chapter||q.topic].filter(Boolean).join(' · ');
+      wrap.append(progress,source,qEl,opts,explain,nav);
+      if(!isGradable(q)&&chosen==null){
+        const reveal=document.createElement('button');reveal.type='button';reveal.className='folder-btn';
+        reveal.textContent=q.answerReviewRequired?'Show source answer and review note':'Show recall answer';
+        reveal.addEventListener('click',()=>{answered[idx]=-1;applyAnswerState(q);nextBtn.disabled=false;reveal.remove();});
+        wrap.insertBefore(reveal,explain);
+      }
 
       if(chosen!=null) applyAnswerState(q);
 
@@ -12750,9 +12765,9 @@ Requirements:
       box.className='ai-quiz-final';
       const scoreEl=document.createElement('div');
       scoreEl.className='ai-quiz-final-score';
-      scoreEl.textContent=`${score} / ${questions.length}`;
+      scoreEl.textContent=gradedTotal ? `${score} / ${gradedTotal}` : 'Review complete';
       const label=document.createElement('div');
-      label.textContent='correct';
+      label.textContent=gradedTotal ? 'correct' : `${questions.length} recall items reviewed`;
       const restart=document.createElement('button');
       restart.type='button';restart.className='folder-btn primary';
       restart.style.marginTop='12px';
@@ -12770,9 +12785,11 @@ Requirements:
       // already on screen and this is a background record, so an unreachable server
       // should cost the Performance tab one attempt rather than a dialog over the
       // result the user is reading.
-      if(!resultRecorded){
+      if(!resultRecorded&&gradedTotal>0){
         resultRecorded=true;
-        cnlRecordQuizAttempt(score,questions.length,quizActivityDescriptor)
+        (data.studyLabel
+          ? fetch('/api/study-attempt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({correct:score,total:gradedTotal,label:data.studyLabel})}).then(res=>{if(!res.ok) throw new Error('Could not save quiz attempt.');})
+          : cnlRecordQuizAttempt(score,gradedTotal,quizActivityDescriptor))
           .catch(err=>console.warn('Quiz result not recorded',err));
       }
 

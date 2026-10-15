@@ -1144,3 +1144,65 @@ python -m PyInstaller ClinicalNotesDesktop.spec --noconfirm ^
 - `hookspath` in the .spec must stay empty: pywebview ships its own PyInstaller
   hook, and a custom hookspath shadows it and breaks the bundle.
 - Dev server without a window: `python -m cnl_desktop --server-only`.
+
+## Consumer Cortex study navigation
+
+Flashcards reviews due cards from all subjects or a selected subject using the existing
+spaced repetition settings. Create cards from the notes reader. Mixed review saves each
+card's schedule back into its original deck and shared progress file.
+
+Qbank opens with Solve and Create. Solve filters saved questions by exam, session,
+subjects and topics; topic labels include INI-SS and other question counts. Choose all
+matching questions or 5, 8, 12 or 20 for a mixed run. Completed runs append to Performance.
+The supplied consumer INI-SS Neurology bank contains 213 questions, retains source
+metadata, and merges with user quizzes without replacing them. Generated practice
+questions are separate from supplied past-exam recall questions.
+
+Create offers notes or topic/keyword, question count, and Basic, Standard, Advanced or
+INI-SS depth. Notes creation covers missing quizzes in selected notes. Topic creation
+saves its resulting quiz under AI Practice. Generation uses the existing configured
+quiz provider and starts only when Create quiz is clicked.
+
+Run `python tools/test_study_navigation.py` for bank, migration and progress checks.
+`build.bat` invokes `build.ps1`, which deploys the executable and runtime to
+`C:\Users\nayan\OneDrive\Cortex Windows` and does not copy or remove `data`.
+
+The desktop note viewer now uses the consumer Cortex reader style: locally bundled
+Source Sans Pro body text (16px / 1.5), Averia heading bars (23px / 20px),
+Noto Serif bold-side headings (18px / 16px), 14px tables, plum section accents,
+and matching bullet geometry. Sections flow without surrounding boxes. Rules are scoped to the note page so the desktop
+outline, study panels, annotations and snapshot styling retain their controls.
+The first run adopts the consumer typography baseline; subsequent Aa font and
+spacing choices are saved under the viewer version marker. FSRS settings remain intact.
+
+Notes and snapshots now keep separate Aa preferences: each has its own font,
+text size, line spacing and paragraph spacing. Existing shared choices seed the
+snapshot preferences once; later changes remain independent and survive restarts.
+Snapshot exports carry the selected snapshot face rather than the notes face.
+
+The body-font pickers also offer Averia Sans Libre, Lato, Open Sans and Aptos;
+Noto Serif is available in both viewers. Supplied Averia Sans Libre and Noto Serif
+files are bundled with their licenses. Lato and Open Sans are bundled locally.
+Aptos uses the existing Windows/Office font installation or Office font cache.
+Font selection changes body text only; heading fonts remain fixed.
+
+Notes and snapshots accept two-finger touchscreen pinch and touchpad pinch
+(Ctrl+wheel events) with smooth zoom from 50% to 300%, independent zoom values,
+and the existing +/- and Ctrl+0 controls. Custom page zoom scales the page while
+menus and tools retain their size. Native WebView2 pinch is also enabled for
+hardware gestures that bypass DOM wheel/touch handlers. Run `node tools/test-view-zoom.cjs` for gesture regression checks.
+
+Averia Serif Libre is also selectable for note body text, independently of snapshots.
+
+Consumer typography ladders now match TypeSettings.kt exactly. Size changes are
+additive quarter-points from -1.5pt to +1.5pt (13 rungs). Line values run from
+16/16 through 32/16; notes default to 23/16 and snapshots to 22/16. Paragraph
+values are 1000, 1300, 1600, 1900 and 2200, defaulting to 1600. Default body text
+is 16px, with notes leading of 23px and snapshot leading of 22px. At default
+paragraph spacing, paragraphs have 14px after and bullets 6px after.
+Steppers use the consumer's point labels for size and signed rung positions for
+spacing, 46px rows, 52px buttons, 9px corners and 35% opacity at ladder limits.
+The first run migrates old percent-based spacing to these defaults while retaining
+independent body font selections and scheduler settings.
+Run `node tools/test-consumer-type.cjs` and `python tools/test_webview_pinch.py`
+for the typography and native-pinch regression checks.

@@ -86,9 +86,12 @@ def apply_patches(exports_dir: Path) -> None:
             # handled in the app so only the note or PDF grows.
             settings.IsZoomControlEnabled = False
             try:
-                settings.IsPinchZoomEnabled = False
+                # Native touchpad gestures can bypass DOM wheel/touch handlers.
+                # Keep native page-scale pinch available as a hardware fallback.
+                settings.IsPinchZoomEnabled = True
+                log.info("native WebView2 pinch zoom enabled")
             except Exception:
-                pass
+                log.warning("native pinch setting unavailable; using page gesture handlers", exc_info=True)
         except Exception:
             log.exception("could not re-enable accelerator keys")
 

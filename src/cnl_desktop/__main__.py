@@ -241,7 +241,9 @@ def run_window(server, data_root: Path, profile: Path, cascade: int = 0) -> int:
         background_color=WINDOW_BG,
         # Page zoom is the app's: it scales the note or PDF, not the chrome.
         text_select=True,
-        zoomable=False,
+        # Do not let pywebview inject its two-finger touchstart blocker.
+        # WebView2 native pinch and the page gesture handlers stay available.
+        zoomable=True,
         resizable=True,
     )
 

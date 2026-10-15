@@ -208,7 +208,8 @@ function cnlSafeName(text, fallback) {
 /* ---------- standalone page for the headless renderer ---------- */
 
 function cnlPageStyles() {
-  return cnl$$('style').map(s => s.textContent).join('\n');
+  return cnl$$('style').map(s => s.textContent).join('\n')
+    .replace(/url\((['"]?)\/(vendor|local-fonts)\//g,(_match,quote,folder)=>'url('+quote+location.origin+'/'+folder+'/');
 }
 
 function cnlStandaloneHtml(innerHtml, extraCss) {
@@ -225,7 +226,7 @@ function cnlStandaloneHtml(innerHtml, extraCss) {
   // every rule in it is keyed off these body classes - without them the stylesheet
   // matches nothing and the export falls back to the app's own unstyled rendering.
   const bodyClass = 'cnl-reading-view cnl-view-relaxed cnl-font-'
-    + (cnlPrefs.font || 'averia');
+    + (cnlPrefs.font || 'inter') + ' cnl-snapshot-font-' + (cnlPrefs.snapshotFont || 'averia');
 
   return '<!doctype html><html><head><meta charset="utf-8">'
     + fonts
@@ -881,20 +882,25 @@ function cnlPosterInkWatch() {
 function cnlApplyPosterType() {
   const page = cnl$('#aiPosterPage');
   if (!page) return;
+  const face = CNL_SNAPSHOT_FONTS[cnlPrefs.snapshotFont] || 'Averia Serif Libre';
+  page.style.removeProperty('font-family');
+  page.style.setProperty('--cnl-snapshot-body-font', '"'+face+'"');
 
-  /* A snapshot is a note drawn as sections, so it takes the reader's type rather
-     than a second ladder of its own. The three numbers below are the notes'
+  /* Snapshot typography has its own preference keys and does not follow the notes. The three numbers below are the notes'
      10pt / 1.55 / para-scale, scaled by the same Aa the reader uses. The old
      poster tokens are pinned at 1 so any leftover calc() that still multiplies
      by them leaves the designed size alone instead of shrinking it a second
      time. */
-  const text = cnlTypeFactor(cnlPrefs.textScale);
-  const line = cnlTypeFactor(cnlPrefs.lineScale);
-  const para = cnlTypeFactor(cnlPrefs.paraScale);
-  const bodyLh = 1.55 * line;
-  const bodySize = (10 * text) + 'pt';
-  const paraAir = (bodyLh * para) + 'em';
-  const tableSize = (9.5 * text) + 'pt';
+  const delta=cnlPrefs.snapshotTextScale/1000;
+  const line=cnlPrefs.snapshotLineScale/16;
+  const para=cnlPrefs.snapshotParaScale/1600;
+  const bodyLh=line;
+  const bodySize=(12+delta)+'pt';
+  const paraAir=(0.1*cnlPrefs.snapshotParaScale/1000)+'em';
+  const tableSize='10.5pt';
+  page.style.setProperty('--cnl-snapshot-font-delta',String(delta*4/3)+'px');
+  page.style.setProperty('--cnl-snapshot-heading-lh',String(1.125*line/1.375));
+  page.style.setProperty('--cnl-snapshot-paragraph-gap',String(para));
   if (page.style.getPropertyValue('--body-size') === bodySize
       && page.style.getPropertyValue('--body-lh') === String(bodyLh)
       && page.style.getPropertyValue('--para-air') === paraAir
@@ -2307,8 +2313,10 @@ function cnlDropEmptySubjects() {
 /* ---------- settings: reading view, reader type, poster type ---------- */
 
 const CNL_PREFS_KEY = 'cnlPrefsV1';
-const CNL_VIEW_FONTS = { averia: 'Averia Serif Libre', inter: 'Inter' };
-const CNL_VIEW_FONT_ORDER = ['averia', 'inter'];
+const CNL_VIEW_FONTS = { inter:'Source Sans Pro',averia:'Noto Serif','averia-serif':'Averia Serif Libre','averia-sans':'Averia Sans Libre',lato:'Lato','open-sans':'Open Sans',aptos:'Aptos' };
+const CNL_SNAPSHOT_FONTS = {inter:'Inter',averia:'Averia Serif Libre','noto-serif':'Noto Serif','averia-sans':'Averia Sans Libre',lato:'Lato','open-sans':'Open Sans',aptos:'Aptos'};
+const CNL_VIEW_FONT_ORDER = Object.keys(CNL_VIEW_FONTS);
+const CNL_SNAPSHOT_FONT_ORDER = Object.keys(CNL_SNAPSHOT_FONTS);
 
 /* ---------- flashcard scheduler ---------- */
 
@@ -2347,7 +2355,13 @@ const CNL_FSRS_STORAGE = 'cnlFlashcardFsrsSettings';
 // loopback port, so localStorage - and anything stored in it - starts empty every
 // time, which is exactly why the durable copy lives in a file instead.
 const CNL_PREFS_DEFAULT = {
-  font: 'averia',
+  font: 'inter',
+  consumerViewerVersion: 1,
+  typeLadderVersion: 2,
+  snapshotFont: 'averia',
+  snapshotTextScale: 0,
+  snapshotLineScale: 22,
+  snapshotParaScale: 1600,
   // The reader's three are what its "Aa" menu opens at, and the middle rung of each
   // of its three ladders. The poster's three are not controls: each is frozen at the
   // value the app was being read at when that menu came out, so taking the menu away
@@ -2358,9 +2372,9 @@ const CNL_PREFS_DEFAULT = {
   // every token they feed is a ratio in which 1 is that design. Folding them in would
   // mean restating a hundred-odd declared sizes as new numbers, and the result would
   // be the same pixels reached by a longer route.
-  textScale: 102,
-  lineScale: 95,
-  paraScale: 70,
+  textScale: 0,
+  lineScale: 23,
+  paraScale: 1600,
   posterText: 103,
   posterSpace: 90,
   posterLine: 120,
@@ -2381,34 +2395,26 @@ const CNL_PREFS_DEFAULT = {
    The ladders are built from the default and the step rather than written out, so the
    ends cannot drift away from the middle when either of those changes. The server
    validates a posted scale against the same five numbers. */
-const CNL_SCALE_STEP = { textScale: 5, lineScale: 10, paraScale: 10 };
-const CNL_SCALE_RUNGS = 2;
-
-/* What a row shows is the rung it sits on counted from the default, not the
-   percentage underneath it. The three scales step by different amounts, so a bare
-   number would mean something different on each row, while "+1" means one click up
-   on all of them. The absolute percentages are still reachable: the Aa button's own
-   tooltip recites them. */
-function cnlScaleStepLabel(key) {
-  const rung = Math.round(
-    (cnlPrefs[key] - CNL_PREFS_DEFAULT[key]) / CNL_SCALE_STEP[key]);
-  if (!rung) return '0';
-  return (rung > 0 ? '+' : '\u2212') + Math.abs(rung);
-}
-
-function cnlScaleLadder(key) {
-  const rungs = [];
-  for (let i = -CNL_SCALE_RUNGS; i <= CNL_SCALE_RUNGS; i++) {
-    rungs.push(CNL_PREFS_DEFAULT[key] + i * CNL_SCALE_STEP[key]);
-  }
-  return rungs;
-}
-
+// Consumer TypeSettings: size is millipoints, line is sixteenths, paragraph is permille.
+const CNL_SCALE_STEP = {textScale:250,lineScale:1,paraScale:300,
+  snapshotTextScale:250,snapshotLineScale:1,snapshotParaScale:300};
 const CNL_SCALE_LADDERS = {
-  textScale: cnlScaleLadder('textScale'),
-  lineScale: cnlScaleLadder('lineScale'),
-  paraScale: cnlScaleLadder('paraScale')
+  textScale:Array.from({length:13},(_,i)=>(i-6)*250),
+  lineScale:Array.from({length:17},(_,i)=>16+i),
+  paraScale:[1000,1300,1600,1900,2200],
+  snapshotTextScale:Array.from({length:13},(_,i)=>(i-6)*250),
+  snapshotLineScale:Array.from({length:17},(_,i)=>16+i),
+  snapshotParaScale:[1000,1300,1600,1900,2200]
 };
+function cnlScaleStepLabel(key){
+  const value=Number(cnlPrefs[key]);
+  if(key==='textScale'||key==='snapshotTextScale'){
+    return value===0?'0':(value>0?'+':'\u2212')+String(Math.abs(value)/1000);
+  }
+  const values=CNL_SCALE_LADDERS[key];
+  const offset=values.indexOf(value)-values.indexOf(CNL_PREFS_DEFAULT[key]);
+  return offset===0?'0':(offset>0?'+':'\u2212')+Math.abs(offset);
+}
 
 // One preference key, one ladder, one step. The value is the rung the pair is sitting
 // on, so the menu reads it back rather than counting clicks. What the row shows is the
@@ -2416,7 +2422,7 @@ const CNL_SCALE_LADDERS = {
 function cnlScaleGroup(label, key) {
   return {
     kind: key, label: label, values: CNL_SCALE_LADDERS[key],
-    step: CNL_SCALE_STEP[key],
+    step: CNL_SCALE_STEP[key] || (key==='snapshotTextScale'?5:10),
     read: () => cnlPrefs[key],
     write: value => { cnlPrefs[key] = Number(value); },
     display: () => cnlScaleStepLabel(key)
@@ -2427,7 +2433,8 @@ function cnlNormaliseFsrs(raw) {
   const src = (raw && typeof raw === 'object') ? raw : {};
   const out = {};
   Object.keys(CNL_FSRS_CHOICES).forEach(key => {
-    const wanted = Number(src[key]);
+    const readerKey = key.startsWith('snapshot') ? key.charAt(8).toLowerCase()+key.slice(9) : key;
+    const wanted = Number(src[key] ?? src[readerKey]);
     const known = CNL_FSRS_CHOICES[key];
     out[key] = known.indexOf(wanted) >= 0 ? wanted : CNL_FSRS_DEFAULT[key];
   });
@@ -2448,14 +2455,16 @@ function cnlNormalisePrefs(raw) {
   const src = (raw && typeof raw === 'object') ? raw : {};
   const out = {
     ...CNL_PREFS_DEFAULT,
-    font: CNL_VIEW_FONTS[src.font] ? src.font : CNL_PREFS_DEFAULT.font,
+    font: src.consumerViewerVersion===1 && CNL_VIEW_FONTS[src.font] ? src.font : CNL_PREFS_DEFAULT.font,
+    snapshotFont: CNL_SNAPSHOT_FONTS[src.snapshotFont] ? src.snapshotFont : (CNL_SNAPSHOT_FONTS[src.font] ? src.font : CNL_PREFS_DEFAULT.snapshotFont),
     // Built fresh, so the spread's shared fsrs object is replaced rather than handed
     // out to a caller free to edit it in place.
     fsrs: cnlNormaliseFsrs(src.fsrs)
   };
   Object.keys(CNL_SCALE_LADDERS).forEach(key => {
-    const wanted = Number(src[key]);
-    if (CNL_SCALE_LADDERS[key].indexOf(wanted) >= 0) out[key] = wanted;
+    const readerKey = key.startsWith('snapshot') ? key.charAt(8).toLowerCase()+key.slice(9) : key;
+    const wanted = Number(src[key] ?? src[readerKey]);
+    if (src.typeLadderVersion===2 && CNL_SCALE_LADDERS[key].indexOf(wanted) >= 0) out[key] = wanted;
   });
   return out;
 }
@@ -2595,9 +2604,12 @@ function cnlApplyViewClasses() {
   // never finishes parsing.
   body.classList.toggle('cnl-view-relaxed', true);
 
-  const font = cnlPrefs.font || 'averia';
+  const font = cnlPrefs.font || 'inter';
+  cnl$('#paper')?.style.setProperty('--cnl-note-body-font','"'+(CNL_VIEW_FONTS[font]||'Source Sans Pro')+'"');
   body.classList.toggle('cnl-font-inter', font === 'inter');
   body.classList.toggle('cnl-font-averia', font === 'averia');
+  body.classList.toggle('cnl-snapshot-font-inter', cnlPrefs.snapshotFont === 'inter');
+  body.classList.toggle('cnl-snapshot-font-averia', cnlPrefs.snapshotFont === 'averia');
 }
 
 // The paragraph spacing. Every gap between blocks in the view stylesheet is written
@@ -2614,7 +2626,7 @@ function cnlApplyViewClasses() {
 function cnlApplyParaScale() {
   const paper = cnl$('#paper');
   if (!paper) return;
-  paper.style.setProperty('--cnl-para-scale', String(cnlTypeFactor(cnlPrefs.paraScale)));
+  paper.style.setProperty('--cnl-para-scale', String(cnlPrefs.paraScale/1600));
 }
 
 function cnlWatchViewClasses() {
@@ -3688,31 +3700,72 @@ function cnlTypeMeasure(el) {
   return base;
 }
 
-function cnlTypeWrite(el, base, text, line) {
-  if (text === 1) {
-    // Back to the authored value, priority included. Writing the measured px
-    // instead would freeze it: the app sizes H1 in pt per document, and a frozen
-    // copy would survive a change of face and defeat the other one's spec.
-    if (base.fsInline) el.style.setProperty('font-size', base.fsInline, base.fsPriority);
-    else el.style.removeProperty('font-size');
-  } else if (base.fs) {
-    el.style.setProperty('font-size', (Math.round(base.fs * text * 100) / 100) + 'px', 'important');
+function cnlTypeWrite(el,base,fontDeltaPt,lineTimes,restore=false){
+  if(restore){
+    if(base.fsInline)el.style.setProperty('font-size',base.fsInline,base.fsPriority);else el.style.removeProperty('font-size');
+    if(base.lhInline)el.style.setProperty('line-height',base.lhInline,base.lhPriority);else el.style.removeProperty('line-height');
+    return;
   }
+  if(!base.fs)return;
+  const size=base.fs+fontDeltaPt*4/3;
+  const heading=el.closest('.h1,.h2,.h3,.h4,.boldside1,.boldside2,.boldside3,.word-h1,.word-h2,.word-h3,.word-h4,.word-boldside1,.word-boldside2,.word-boldside3');
+  const leading=size*(heading?1.125:1.5)*(lineTimes/1.5);
+  el.style.setProperty('font-size',size+'px','important');
+  el.style.setProperty('line-height',leading+'px','important');
+  if(el.classList.contains('doc-list'))el.style.setProperty('--cnl-list-first-line-height',leading+'px');
+}
 
-  if (line === 1) {
-    if (base.lhInline) el.style.setProperty('line-height', base.lhInline, base.lhPriority);
-    else el.style.removeProperty('line-height');
-  } else if (base.lh) {
-    // Unitless, so it stays a ratio: a px line-height would stop tracking the
-    // scaled font size of any descendant that inherits it.
-    el.style.setProperty('line-height', String(Math.round(base.lh * line * 1000) / 1000), 'important');
-  }
+// The consumer bridge adds paragraph air as pixels, rather than scaling Word gaps.
+function cnlConsumerParagraphs(root){
+  const gap=cnlPrefs.paraScale/1600;
+  const headings='.h1,.h2,.h3,.h4,.boldside1,.boldside2,.boldside3';
+  root.querySelectorAll('.doc-block').forEach(block=>{
+    if(block.closest('table')||block.matches(headings))return;
+    const list=block.querySelector(':scope > .doc-list');
+    const size=parseFloat(getComputedStyle(block).fontSize)||16;
+    block.style.setProperty('margin-top','0','important');block.style.setProperty('margin-bottom','0','important');
+    block.style.setProperty('padding-top',(list?0:0.05*size)+'px','important');
+    block.style.setProperty('padding-bottom',(list?6:14)*gap+'px','important');
+  });
+  root.querySelectorAll('.doc-p').forEach(paragraph=>{
+    if(paragraph.closest('table')||paragraph.closest(headings))return;
+    const inBlock=paragraph.parentElement?.classList.contains('doc-block');
+    const size=parseFloat(getComputedStyle(paragraph).fontSize)||16;
+    paragraph.style.setProperty('margin-top',(inBlock?0:size*(cnlTypeBase.get(paragraph)?.lh||1.5)*0.1*cnlPrefs.paraScale/1000)+'px','important');
+    paragraph.style.setProperty('margin-bottom',(inBlock?0:14*gap)+'px','important');
+  });
+  let previousHeading=false,previous=null;
+  root.querySelectorAll('.doc-block,table').forEach(block=>{
+    if(block.tagName!=='TABLE'&&block.closest('table'))return;
+    if(!block.matches(headings)){previousHeading=false;previous=block;return;}
+    const side=block.matches('.boldside2,.boldside3');
+    if(side&&previous){
+      previous.style.setProperty('margin-bottom','0','important');previous.style.setProperty('padding-bottom','0','important');
+      previous.querySelector(':scope > .doc-p')?.style.setProperty('margin-bottom','0','important');
+      const box=previous.parentElement;
+      if(box&&previous===box.lastElementChild&&box.matches('.cnl-bs-section,.cnl-table-box,.cnl-section-table-box')&&!box.contains(block)){
+        box.style.setProperty('margin-bottom','0','important');
+        if(box.classList.contains('cnl-bs-section'))box.style.setProperty('padding-bottom','0','important');
+      }
+    }
+    block.style.setProperty('margin-top',(side||previousHeading?0:10*gap)+'px','important');
+    block.style.setProperty('margin-bottom',8*gap+'px','important');
+    block.style.setProperty('padding-top',(side?14:0)+'px','important');block.style.setProperty('padding-bottom','0','important');
+    const title=block.querySelector(':scope > .doc-p');
+    if(title){title.style.setProperty('margin-top','0','important');title.style.setProperty('margin-bottom','0','important');}
+    previousHeading=true;previous=block;
+  });
+  root.querySelectorAll('.cnl-bs-section').forEach(section=>{
+    section.style.setProperty('padding-bottom','0','important');
+    if(section.lastElementChild?.matches(headings))section.style.setProperty('margin-bottom','0','important');
+  });
+  window.cnlIndentHeadingPrefixes?.(root);window.cnlAlignBulletMarkers?.(root);
 }
 
 function cnlTypeUnwind(nodes) {
   nodes.forEach(el => {
     const base = cnlTypeBase.get(el);
-    if (base) cnlTypeWrite(el, base, 1, 1);
+    if (base) cnlTypeWrite(el, base, 0, 1.5, true);
   });
   cnlTypeBase = new WeakMap();
 }
@@ -3729,9 +3782,9 @@ function cnlApplyReaderType(root) {
   if (!target) return;
 
   const spec = cnlTypeSpec();
-  const text = cnlTypeFactor(cnlPrefs.textScale);
-  const line = cnlTypeFactor(cnlPrefs.lineScale);
-  const idle = spec + '|' + text + '|' + line;
+  const text = cnlPrefs.textScale/1000;
+  const line = cnlPrefs.lineScale/16;
+  const idle = spec + '|' + text + '|' + line + '|' + cnlPrefs.paraScale;
 
   // A render must still walk: the nodes are new. A later prefs apply with the
   // same spec and the same scales must not. Clearing idle on render was what
@@ -3772,7 +3825,7 @@ function cnlApplyReaderType(root) {
      written before any later run of this pass is simply gone, which is what had
      the heads coming out in Word's colour with no rule under them. Being the last
      thing it does makes the band as durable as the type it is sized from. */
-  try { cnlStyleSections(cnl$('#paper')); } catch (_) {}
+  try { cnlStyleSections(cnl$('#paper'));cnlConsumerParagraphs(target); } catch (_) {}
 }
 
 // Every picker stops propagation on its own button, so the document-level handler
@@ -3816,7 +3869,14 @@ function cnlPickMenuBefore(cfg, host) {
   return node.parentNode === host ? node : null;
 }
 
-function cnlTypeMenuGroups() {
+function cnlTypeMenuGroups(snapshot = false) {
+  if(snapshot) return [
+    {kind:'font',label:'Font',values:CNL_SNAPSHOT_FONT_ORDER,labels:CNL_SNAPSHOT_FONTS,
+      read:()=>cnlPrefs.snapshotFont,write:value=>{cnlPrefs.snapshotFont=value;}},
+    cnlScaleGroup('Text size','snapshotTextScale'),
+    cnlScaleGroup('Line spacing','snapshotLineScale'),
+    cnlScaleGroup('Paragraph spacing','snapshotParaScale')
+  ];
   return [
     { kind: 'font', label: 'Font', values: CNL_VIEW_FONT_ORDER, labels: CNL_VIEW_FONTS,
       read: () => cnlPrefs.font,
@@ -3827,9 +3887,11 @@ function cnlTypeMenuGroups() {
   ];
 }
 
-function cnlTypeMenuDescribe() {
-  return CNL_VIEW_FONTS[cnlPrefs.font] + ' \u00b7 text ' + cnlPrefs.textScale
-    + '%, lines ' + cnlPrefs.lineScale + '%, paragraphs ' + cnlPrefs.paraScale + '%';
+function cnlSnapshotTypeMenuDescribe(){
+  return CNL_SNAPSHOT_FONTS[cnlPrefs.snapshotFont]+' · size '+cnlScaleStepLabel('snapshotTextScale')+'pt · lines '+cnlScaleStepLabel('snapshotLineScale')+' · paragraphs '+cnlScaleStepLabel('snapshotParaScale');
+}
+function cnlTypeMenuDescribe(){
+  return CNL_VIEW_FONTS[cnlPrefs.font]+' · size '+cnlScaleStepLabel('textScale')+'pt · lines '+cnlScaleStepLabel('lineScale')+' · paragraphs '+cnlScaleStepLabel('paraScale');
 }
 
 function cnlTypeMenuChanged() {
@@ -4033,8 +4095,8 @@ function cnlInstallPosterTypeMenu() {
     menuId: 'cnlPosterTypeMenu',
     btnClass: 'ai-poster-tool-btn',
     ariaLabel: 'Snapshot settings: ',
-    describe: cnlTypeMenuDescribe,
-    groups: cnlTypeMenuGroups(),
+    describe: cnlSnapshotTypeMenuDescribe,
+    groups: cnlTypeMenuGroups(true),
     onChange: cnlTypeMenuChanged
   });
 }
@@ -4713,7 +4775,7 @@ function cnlH1KindSpec(kind) {
   };
 }
 
-async function cnlRunLibraryH1(kind) {
+async function cnlRunLibraryH1(kind, selection = null, quizOptions = null) {
   if (cnlH1Job.running) return;
   cnlH1Job = { running: true, cancel: false };
   window.cnlH1JobRunning = true;
@@ -4728,7 +4790,7 @@ async function cnlRunLibraryH1(kind) {
   let work = 0;
 
   try {
-    const records = cnlH1LibraryRecords();
+    const records = cnlH1LibraryRecords().filter(record => !selection || selection(record));
     for (let r = 0; r < records.length && !cnlH1Job.cancel && !fatal; r++) {
       const record = records[r];
       try {
@@ -4773,6 +4835,10 @@ async function cnlRunLibraryH1(kind) {
         }
 
         try {
+          if(kind==='quiz'&&quizOptions){
+            const count=cnl$('#aiQuizCount'),depth=cnl$('#aiQuizDepth');
+            if(count)count.value=quizOptions.count;if(depth)depth.value=quizOptions.depth;
+          }
           await window.aiGenerate?.(kind);
         } catch (err) {
           const text = String((err && err.message) || err || '');
@@ -6832,138 +6898,137 @@ function cnlPdfPaintZoom() {
 
 /* Window zoom used to scale the header, menus and the pen nib with the page.
    These rungs live on the sheet instead, so the chrome stays 100%. */
-const CNL_NOTE_ZOOMS = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+const CNL_NOTE_ZOOMS = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 const CNL_NOTE_ZOOM_KEY = 'cnlNoteZoomV1';
-let cnlNoteZoomAt = CNL_NOTE_ZOOMS.indexOf(1);
-if (cnlNoteZoomAt < 0) cnlNoteZoomAt = 2;
-
-function cnlNoteZoomValue() {
-  return CNL_NOTE_ZOOMS[cnlNoteZoomAt] || 1;
-}
-
-function cnlNoteZoomLoad() {
-  try {
-    const saved = Number(localStorage.getItem(CNL_NOTE_ZOOM_KEY));
-    const at = CNL_NOTE_ZOOMS.indexOf(saved);
-    if (at >= 0) cnlNoteZoomAt = at;
-  } catch (_) {}
-}
-
-function cnlNoteZoomApply() {
-  const z = String(cnlNoteZoomValue());
-  const paper = cnl$('#paper');
-  const sheet = cnl$('#cnlNbSheet');
-  const poster = cnl$('#aiPosterPage');
-  if (paper) paper.style.zoom = z;
-  if (sheet) sheet.style.zoom = z;
-  if (poster) poster.style.zoom = z;
-  document.body.classList.toggle('cnl-page-zoomed', cnlNoteZoomValue() !== 1);
-  cnlSheetZoomPaint();
-  try { cnlInkSyncCursor(); } catch (_) {}
-}
-
-function cnlSheetZoomPaint() {
-  const label = Math.round(cnlNoteZoomValue() * 100) + '%';
-  cnl$$('.cnl-sheet-zoom .cnl-pdf-zoom-level').forEach(el => { el.textContent = label; });
-}
-
-function cnlPageZoomControl(id, btnClass) {
-  const existing = cnl$('#' + id);
-  if (existing) return existing;
-  const wrap = document.createElement('div');
-  wrap.id = id;
-  wrap.className = 'cnl-pdf-zoom cnl-sheet-zoom';
-  wrap.title = 'Zoom the page. Menus and the pen stay the same size.';
-  [['\u2212', -1], ['+', 1]].forEach(pair => {
-    const step = document.createElement('button');
-    step.type = 'button';
-    step.className = btnClass;
-    step.textContent = pair[0];
-    step.title = pair[1] < 0 ? 'Zoom out' : 'Zoom in';
-    step.addEventListener('click', event => {
-      event.stopPropagation();
-      cnlPageZoomBy(pair[1]);
-    });
-    wrap.appendChild(step);
-  });
-  const level = document.createElement('span');
-  level.className = 'cnl-pdf-zoom-level';
-  wrap.insertBefore(level, wrap.children[1] || null);
-  cnlSheetZoomPaint();
-  return wrap;
-}
+const CNL_SNAPSHOT_ZOOM_KEY = 'cnlSnapshotZoomV1';
+let cnlNoteZoom = 1, cnlSnapshotZoom = 1;
+let cnlPinchGesture = null;
 
 function cnlPageZoomKind() {
-  const backdrop = cnl$('#aiPosterBackdrop');
-  if (backdrop && backdrop.classList.contains('show')) return 'sheet';
-  if (cnlPdfState && cnlPdfState.doc) return 'pdf';
-  if (cnl$('#cnlNbSheet')) return 'note';
-  if (document.body && document.body.classList.contains('view-reader')) return 'note';
+  if(cnl$('#aiPosterBackdrop')?.classList.contains('show'))return 'snapshot';
+  if(cnlPdfState&&cnlPdfState.doc)return 'pdf';
+  if(cnl$('#cnlNbSheet')||document.body?.classList.contains('view-reader'))return 'note';
   return '';
 }
-
-function cnlPageZoomTyping(el) {
-  if (!el) return false;
-  const tag = (el.tagName || '').toLowerCase();
-  if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
-  return !!el.isContentEditable;
-}
-
-function cnlPageZoomBy(direction) {
-  if (cnlPageZoomKind() === 'pdf') {
-    cnlPdfStepZoom(direction);
-    return;
+function cnlNoteZoomValue(kind = cnlPageZoomKind()) {return kind==='snapshot'?cnlSnapshotZoom:cnlNoteZoom;}
+function cnlNoteZoomLoad() {
+  for(const [key,kind] of [[CNL_NOTE_ZOOM_KEY,'note'],[CNL_SNAPSHOT_ZOOM_KEY,'snapshot']]){
+    try{const value=Number(localStorage.getItem(key));if(value>=0.5&&value<=3){if(kind==='snapshot')cnlSnapshotZoom=value;else cnlNoteZoom=value;}}catch(_){}
   }
-  const next = cnlNoteZoomAt + direction;
-  if (next < 0 || next >= CNL_NOTE_ZOOMS.length) return;
-  cnlNoteZoomAt = next;
-  try { localStorage.setItem(CNL_NOTE_ZOOM_KEY, String(cnlNoteZoomValue())); } catch (_) {}
-  cnlNoteZoomApply();
 }
-
+function cnlNoteZoomApply() {
+  const paper=cnl$('#paper'),sheet=cnl$('#cnlNbSheet'),poster=cnl$('#aiPosterPage');
+  if(paper)paper.style.zoom=String(cnlNoteZoom);
+  if(sheet)sheet.style.zoom=String(cnlNoteZoom);
+  if(poster)poster.style.zoom=String(cnlSnapshotZoom);
+  document.body.classList.toggle('cnl-page-zoomed',cnlNoteZoom!==1);
+  document.body.classList.toggle('cnl-snapshot-zoomed',cnlSnapshotZoom!==1);
+  cnlSheetZoomPaint();
+  try{cnlInkSyncCursor();}catch(_){}
+}
+function cnlSheetZoomPaint() {
+  cnl$$('.cnl-sheet-zoom').forEach(control=>{
+    const kind=control.id==='cnlPosterZoom'?'snapshot':'note';
+    const label=control.querySelector('.cnl-pdf-zoom-level');
+    if(label)label.textContent=Math.round(cnlNoteZoomValue(kind)*100)+'%';
+  });
+}
+function cnlPageZoomControl(id,btnClass) {
+  const existing=cnl$('#'+id);if(existing)return existing;
+  const kind=id==='cnlPosterZoom'?'snapshot':'note';
+  const wrap=document.createElement('div');wrap.id=id;wrap.className='cnl-pdf-zoom cnl-sheet-zoom';
+  wrap.title='Zoom the page with these buttons or a pinch gesture.';
+  for(const [label,direction] of [['\u2212',-1],['+',1]]){
+    const button=document.createElement('button');button.type='button';button.className=btnClass;
+    button.textContent=label;button.title=direction<0?'Zoom out':'Zoom in';
+    button.addEventListener('click',event=>{event.stopPropagation();cnlPageZoomBy(direction,kind);});wrap.appendChild(button);
+  }
+  const level=document.createElement('span');level.className='cnl-pdf-zoom-level';
+  level.textContent=Math.round(cnlNoteZoomValue(kind)*100)+'%';wrap.insertBefore(level,wrap.children[1]);return wrap;
+}
+function cnlPageZoomTyping(el) {return !!el&&(el.isContentEditable||/^(input|textarea|select)$/i.test(el.tagName||''));}
+function cnlZoomScrollHost(element) {
+  for(let parent=element?.parentElement;parent;parent=parent.parentElement){
+    const style=getComputedStyle(parent);
+    if(/auto|scroll/.test(style.overflowY+' '+style.overflowX)&&
+       (parent.scrollHeight>parent.clientHeight||parent.scrollWidth>parent.clientWidth))return parent;
+  }
+  return document.scrollingElement;
+}
+function cnlSetViewZoom(value,kind=cnlPageZoomKind(),point=null) {
+  if(kind!=='note'&&kind!=='snapshot')return;
+  value=Math.round(Math.max(0.5,Math.min(3,value))*1000)/1000;
+  const old=cnlNoteZoomValue(kind);if(old===value)return;
+  const element=kind==='snapshot'?cnl$('#aiPosterPage'):(cnl$('#cnlNbSheet')||cnl$('#paper'));
+  const before=point&&element?element.getBoundingClientRect():null;
+  const scroll=before?cnlZoomScrollHost(element):null;
+  if(kind==='snapshot')cnlSnapshotZoom=value;else cnlNoteZoom=value;
+  try{localStorage.setItem(kind==='snapshot'?CNL_SNAPSHOT_ZOOM_KEY:CNL_NOTE_ZOOM_KEY,String(value));}catch(_){}
+  cnlNoteZoomApply();
+  if(before&&scroll){
+    const after=element.getBoundingClientRect();
+    scroll.scrollLeft+=after.left+(point.x-before.left)*value/old-point.x;
+    scroll.scrollTop+=after.top+(point.y-before.top)*value/old-point.y;
+  }
+}
+function cnlPageZoomBy(direction,kind=cnlPageZoomKind()) {
+  if(kind==='pdf'){cnlPdfStepZoom(direction);return;}
+  const current=cnlNoteZoomValue(kind);
+  const next=direction>0?CNL_NOTE_ZOOMS.find(value=>value>current+0.001):CNL_NOTE_ZOOMS.slice().reverse().find(value=>value<current-0.001);
+  if(next!==undefined)cnlSetViewZoom(next,kind);
+}
 function cnlPageZoomReset() {
-  if (cnlPageZoomKind() === 'pdf') {
-    if (cnlPdfState.zoom === CNL_PDF_ZOOM_FIT) return;
-    const column = cnl$('#cnlPdfColumn');
-    const anchor = cnlPdfVisiblePage();
-    cnlPdfState.zoom = CNL_PDF_ZOOM_FIT;
-    cnlPdfPaintPages();
-    if (column && anchor > 0) {
-      const slot = cnlPdfState.slots[anchor];
-      if (slot) column.scrollTop = cnlPdfSlotTop(column, slot);
-    }
-    return;
+  if(cnlPageZoomKind()==='pdf'){
+    if(cnlPdfState.zoom===CNL_PDF_ZOOM_FIT)return;
+    const column=cnl$('#cnlPdfColumn'),anchor=cnlPdfVisiblePage();cnlPdfState.zoom=CNL_PDF_ZOOM_FIT;cnlPdfPaintPages();
+    if(column&&anchor>0){const slot=cnlPdfState.slots[anchor];if(slot)column.scrollTop=cnlPdfSlotTop(column,slot);}return;
   }
-  const at = CNL_NOTE_ZOOMS.indexOf(1);
-  cnlNoteZoomAt = at >= 0 ? at : 2;
-  try { localStorage.setItem(CNL_NOTE_ZOOM_KEY, '1'); } catch (_) {}
-  cnlNoteZoomApply();
+  cnlSetViewZoom(1);
 }
-
 function cnlPageZoomWheel(event) {
-  if (!event.ctrlKey && !event.metaKey) return;
+  if((!event.ctrlKey&&!event.metaKey)||cnlPageZoomTyping(event.target))return;
+  const kind=cnlPageZoomKind();if(!kind)return;
   event.preventDefault();
-  if (cnlPageZoomTyping(event.target)) return;
-  if (!cnlPageZoomKind()) return;
-  const delta = event.deltaY || event.deltaX;
-  if (!delta) return;
-  cnlPageZoomBy(delta < 0 ? 1 : -1);
+  const delta=event.deltaY||event.deltaX;if(!delta)return;
+  if(kind==='pdf'){cnlPdfStepZoom(delta<0?1:-1);return;}
+  const pixels=delta*(event.deltaMode===1?16:event.deltaMode===2?100:1);
+  cnlSetViewZoom(cnlNoteZoomValue(kind)*Math.exp(-pixels*0.005),kind,{x:event.clientX,y:event.clientY});
 }
-
 function cnlPageZoomKeys(event) {
-  if (!event.ctrlKey && !event.metaKey) return;
-  const key = event.key;
-  const plus = key === '+' || key === '=' || key === 'Add';
-  const minus = key === '-' || key === '_' || key === 'Subtract';
-  const zero = key === '0';
-  if (!plus && !minus && !zero) return;
-  event.preventDefault();
-  if (cnlPageZoomTyping(event.target)) return;
-  if (!cnlPageZoomKind()) return;
-  if (plus) cnlPageZoomBy(1);
-  else if (minus) cnlPageZoomBy(-1);
-  else cnlPageZoomReset();
+  if((!event.ctrlKey&&!event.metaKey)||cnlPageZoomTyping(event.target)||!cnlPageZoomKind())return;
+  const plus=['+','=','Add'].includes(event.key),minus=['-','_','Subtract'].includes(event.key);
+  if(!plus&&!minus&&event.key!=='0')return;event.preventDefault();
+  if(plus)cnlPageZoomBy(1);else if(minus)cnlPageZoomBy(-1);else cnlPageZoomReset();
 }
+function cnlPinchPoint(touches) {
+  const [a,b]=touches;return {distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2};
+}
+function cnlPinchStart(event) {
+  if(event.touches.length!==2)return;
+  const kind=cnlPageZoomKind();if(kind!=='note'&&kind!=='snapshot')return;
+  const selector=kind==='snapshot'?'#aiPosterPage':'#paper,#cnlNbSheet';
+  if(!Array.from(event.touches).every(touch=>touch.target?.closest?.(selector)))return;
+  const point=cnlPinchPoint(event.touches);if(point.distance<1)return;
+  event.preventDefault();event.stopPropagation();
+  cnlPinchGesture={kind,distance:point.distance,zoom:cnlNoteZoomValue(kind)};
+  // Two fingers are a gesture, not a pen stroke. Discard only an unfinished mark.
+  try{cnlInkState.live=null;cnlInkState.ptr=null;cnlInkArmWindow(false);cnlInkFlushPaint();}catch(_){}
+}
+function cnlPinchMove(event) {
+  if(!cnlPinchGesture||event.touches.length!==2)return;
+  event.preventDefault();event.stopPropagation();
+  const point=cnlPinchPoint(event.touches);
+  cnlSetViewZoom(cnlPinchGesture.zoom*point.distance/cnlPinchGesture.distance,cnlPinchGesture.kind,point);
+}
+function cnlPinchEnd(event) {
+  if(!cnlPinchGesture)return;
+  if(event.cancelable)event.preventDefault();event.stopPropagation();
+  if(event.touches.length<2)cnlPinchGesture=null;
+}
+window.addEventListener('touchstart',cnlPinchStart,{passive:false,capture:true});
+window.addEventListener('touchmove',cnlPinchMove,{passive:false,capture:true});
+window.addEventListener('touchend',cnlPinchEnd,{passive:false,capture:true});
+window.addEventListener('touchcancel',cnlPinchEnd,{passive:false,capture:true});
 
 async function cnlPdfLoadOutline() {
   const row = cnlPdfState.doc;
@@ -7205,7 +7270,7 @@ function cnlInstallChrome() {
     ['home', '\u2302', 'Home'],
     ['create', '\u2728', 'Create with AI'],
     ['flash', '\u2605', 'Flashcards'],
-    ['quiz', '\u2753', 'Quiz']
+    ['quiz', '\u2753', 'Qbank']
   ].forEach(item => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -7252,12 +7317,12 @@ function cnlInstallChrome() {
   page(
     'cnlFlashPage',
     'Flashcards',
-    'Pick a subject, then solve a saved deck or create new cards. A deck is one heading — they are not opened together.'
+    'Review due cards from all subjects or one subject. Create cards from the notes reader.'
   );
   page(
     'cnlQuizPage',
-    'Quiz',
-    'Pick a subject, then take a saved quiz or create new ones. Taking a saved quiz spends no key.'
+    'Qbank',
+    'Solve saved questions or create a new quiz from your notes.'
   );
 
   document.addEventListener('keydown', event => {
@@ -7298,7 +7363,7 @@ function cnlMountStudyResult(host) {
 function cnlRestoreStudyResult() {
   const area = cnl$('#aiResultArea');
   if (!area || !cnlStudyResultHome || !cnlStudyResultHome.parent) return;
-  if (cnlStudyResultHome.next) {
+  if (cnlStudyResultHome.next?.parentNode === cnlStudyResultHome.parent) {
     cnlStudyResultHome.parent.insertBefore(area, cnlStudyResultHome.next);
   } else {
     cnlStudyResultHome.parent.appendChild(area);
@@ -9247,10 +9312,10 @@ function cnlStyleSections(paper) {
 
        Written inline and important for the same reason the palette pass is, and
        after it, so this is the one that stands. */
-    const tint = section.getAttribute('data-tone') === '1' ? '#6F3D5D' : '#28467C';
+    const tint = '#6F3D5D';
     const title = head.firstElementChild;
     if (!title) return;
-    title.style.setProperty('border-bottom', '2px solid ' + tint, 'important');
+    title.style.setProperty('border-bottom', '0', 'important');
     [title, ...cnl$$('*', title)].forEach(node => {
       node.style.setProperty('color', tint, 'important');
       node.style.setProperty('background', 'transparent', 'important');
@@ -9941,6 +10006,7 @@ function cnlInkPoint(event) {
 }
 
 function cnlInkDraws(event) {
+  if(event.pointerType==='touch'&&(cnlPinchGesture||event.isPrimary===false))return false;
   if (!cnlInkState.tool) return false;
   // A resting palm is left to scroll. A stylus is sometimes reported as touch
   // in WebView2, so a contact with pressure still draws.
@@ -10579,7 +10645,8 @@ function cnlInstallPenMenu() {
   if (!cnl$('#cnlNoteZoom')) {
     const zoom = cnlPageZoomControl('cnlNoteZoom', 'icon-btn reader-only');
     zoom.classList.add('reader-only');
-    bar.insertBefore(zoom, cnl$('#cnlPenBtn') || anchor);
+    const before=cnl$('#cnlPenBtn');
+    bar.insertBefore(zoom,before?.parentNode===bar ? before : null);
   }
   cnlInkPaintMenu();
 }
