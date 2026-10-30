@@ -6858,6 +6858,7 @@ const CNL_NOTE_ZOOM_KEY = 'cnlNoteZoomV1';
 const CNL_SNAPSHOT_ZOOM_KEY = 'cnlSnapshotZoomV1';
 let cnlNoteZoom = 1, cnlSnapshotZoom = 1;
 let cnlPinchGesture = null;
+let cnlWheelZoomCarry = 0;
 
 function cnlPageZoomKind() {
   if(cnl$('#aiPosterBackdrop')?.classList.contains('show'))return 'snapshot';
@@ -6940,6 +6941,17 @@ function cnlPageZoomReset() {
   }
   cnlSetViewZoom(1);
 }
+// One wheel notch is 5% of the page. A notch is taken to be 100 px of wheel,
+// which is what a mouse reports; a trackpad sends many smaller deltas, and each
+// one is finer than the three decimals the stored zoom keeps, so the leftover is
+// carried into the next event rather than rounded away.
+function cnlWheelZoom(pixels,kind,point) {
+  cnlWheelZoomCarry-=pixels/100;
+  const steps=Math.trunc(cnlWheelZoomCarry);
+  if(!steps)return;
+  cnlWheelZoomCarry-=steps;
+  cnlSetViewZoom(cnlNoteZoomValue(kind)+steps*0.05,kind,point);
+}
 function cnlPageZoomWheel(event) {
   if((!event.ctrlKey&&!event.metaKey)||cnlPageZoomTyping(event.target))return;
   const kind=cnlPageZoomKind();if(!kind)return;
@@ -6947,7 +6959,7 @@ function cnlPageZoomWheel(event) {
   const delta=event.deltaY||event.deltaX;if(!delta)return;
   if(kind==='pdf'){cnlPdfStepZoom(delta<0?1:-1);return;}
   const pixels=delta*(event.deltaMode===1?16:event.deltaMode===2?100:1);
-  cnlSetViewZoom(cnlNoteZoomValue(kind)*Math.exp(-pixels*0.005),kind,{x:event.clientX,y:event.clientY});
+  cnlWheelZoom(pixels,kind,{x:event.clientX,y:event.clientY});
 }
 function cnlPageZoomKeys(event) {
   if((!event.ctrlKey&&!event.metaKey)||cnlPageZoomTyping(event.target)||!cnlPageZoomKind())return;
