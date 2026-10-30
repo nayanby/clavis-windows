@@ -350,6 +350,39 @@ at the full 12 px while everything around them closed up. They are the commonest
 spacing in the library — boldside runs outnumber repeated headings by hundreds to
 single digits — so a scale that skipped them would barely have moved anything.
 
+## Listen: read a note aloud
+
+A **♪ Listen** pill sits at the foot of the reader page. It opens a player dock and
+reads the note that page is showing, sentence by sentence, in an offline neural
+voice — no account, no API key, no network once the voice is installed. The first
+Listen ever pressed offers **Download offline voice · 44 MB**; the archive comes from
+the sherpa-onnx release page, is checked against its published SHA-256, and is
+written to `%LOCALAPPDATA%\ClinicalNotesDesktop\speech\voice\kitten-micro-en-v0_8`.
+Nothing else is fetched, ever.
+
+| | |
+|---|---|
+| **Sentence model** | Built on the client from `#paper .doc-root`'s `.doc-p` blocks, so it follows whatever the reader is showing. Splitting guards decimals and abbreviations (`Dr.`, `e.g.`, `Fig.`) and caps a sentence at 320 characters. |
+| **Highlight** | The sentence being spoken is marked with the CSS Custom Highlight API (`::highlight(cnl-read-aloud)`), not by rewriting text, so every run's own formatting stays underneath, untouched. |
+| **Controls** | Play/pause, −30 and +30 words (mapped onto sentence boundaries), speed 0.8×–1.8×, three voices (Original voice, Hugo · male, Deep male — Clavis's speaker ids), and ✕. Escape closes the player, Space toggles play while it is focused outside a form field. |
+| **Following** | The page scrolls to keep the spoken sentence in view, and stops doing so for eight seconds after you scroll yourself, so reading ahead does not fight you. |
+| **Remembering** | Each note's sentence is saved in `localStorage` under `cnlListenPositions`, keyed by breadcrumb and filename and matched by text, so a re-rendered note still finds its place. Speed and voice persist in `cnlListenPrefs`. |
+| **Leaving** | Opening another note, changing section from the outline, or leaving the reader stops the narration instead of talking over a different page. |
+
+Synthesis is per sentence, cached as a 16-bit mono WAV named by
+`SHA-1(voice|speaker|speed|spoken text)` under
+`%LOCALAPPDATA%\ClinicalNotesDesktop\speech\audio`, pruned oldest-first past 512 MB.
+The next three sentences are asked for while the current one plays, which is what
+hides the first-sentence cost: this machine synthesises at roughly a quarter to a
+half of realtime on four threads, so a fresh sentence takes a second or two before
+the first one is heard. A repeat of the same sentence at the same settings is served
+from disk. Both the voice and the clips live beside the WebView2 profile rather than
+in `data\`, for the same reason: they are machine-local and must not sync.
+
+`reader-listen.js` / `reader-listen.css` are injected by `html_transform.py` at
+runtime, not written into `assets\app.html`, so a standalone HTML export — which
+reuses that file — never shows a Listen button whose server is not there.
+
 ## Type and spacing
 
 The reader has three controls and the poster has none. **Text size**, **Line
@@ -914,6 +947,13 @@ python -m PyInstaller ClinicalNotesDesktop.spec --noconfirm ^
   come later in the sheet to win on source order. Substitutions (offline
   JSZip/fonts, icon) assert exact match counts, so an incompatible export fails the
   build loudly instead of silently reverting to CDNs.
+- **`sherpa-onnx` must stay pinned at 1.13.8.** 2.x resolves the Kitten model
+  through a separate `--kitten-lexicon` file, and the `kitten-micro-en-v0_8` archive
+  does not contain one: synthesis returns zero samples and Listen fails with "the
+  offline voice returned no audio". 1.13.8 is also what Clavis ships. The spec
+  collects the whole package with `collect_all('sherpa_onnx')` because its
+  `onnxruntime.dll` and `sherpa-onnx-c-api.dll` sit beside the extension and static
+  analysis does not follow them into the bundle.
 - Everything else that is desktop-only lives in three places, none of which edits
   the HTML on disk: `html_transform.py` (CSS policy, injected before `</head>`),
   `view_modes.py` (the reading-view spec, its table fixes and the font rules) and
@@ -1206,3 +1246,28 @@ The first run migrates old percent-based spacing to these defaults while retaini
 independent body font selections and scheduler settings.
 Run `node tools/test-consumer-type.cjs` and `python tools/test_webview_pinch.py`
 for the typography and native-pinch regression checks.
+
+
+The notes and snapshot viewers now follow the current local Cortex Consumer 2
+textbook presentation (native-overrides.css, TypeSettings.kt and PosterHtml.kt).
+New preferences default to Lato in both viewers; existing font and Aa choices
+remain saved. Notes use 12.25pt body text, Noto Serif side headings, flowing
+unboxed sections and scrollable table boxes. Snapshot section boxes remain. Snapshots use a 12.25pt body,
+23px Averia title, 20px Lato section headings, alternating blue/plum sections,
+and tables one point smaller than body text. Snapshot leading is 1.5 at its
+default Aa rung, and body/table sizes change together in quarter-point steps.
+Desktop navigation, annotation and export controls remain available.
+
+Desktop navigation, study tools, drawing controls, menus, home cards and bottom
+tabs now share the original Consumer PNG artwork in assets/icons/consumer.
+Icon controls use 36px hit areas, 24px artwork, 10px corners and 6px toolbar
+gaps, with matching hover/focus/active states. Dynamic controls keep the same
+artwork after reopening and preserve their labels, tooltips and disabled state.
+
+Qbank explanations support an optional explanationDetail version-1 object with
+notes-style headings, paragraphs, bullets, real comparison tables, alternative
+option reasoning, takeaways and reference links. The renderer creates DOM text
+nodes rather than accepting raw HTML. Old explanations still render normally.
+Content rewrites retain originalExplanation and the unchanged question/options/
+answer key. Authored batch progress is tracked separately from app code; original
+Qbank JSON files are archived under data/backups before each applied batch.

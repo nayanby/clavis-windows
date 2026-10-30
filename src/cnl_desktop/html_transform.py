@@ -2859,6 +2859,14 @@ def transform_html(html: str) -> str:
         + (paths.resource_root() / "vendor" / "body-fonts.css").read_text(encoding="utf-8")
         + "</style><style id=\"cnlConsumerType\">"
         + (paths.resource_root() / "vendor" / "consumer-type.css").read_text(encoding="utf-8")
+        + "</style><style id=\"cnlConsumerUi\">"
+        + (paths.resource_root() / "vendor" / "consumer-ui.css").read_text(encoding="utf-8")
+        + "</style><style id=\"cnlQbankExplanations\">"
+        + (paths.resource_root() / "vendor" / "qbank-explanations.css").read_text(encoding="utf-8")
+        # Not "cnlReaderListen": an element id becomes a window property, and
+        # that name is the script's own re-entry guard.
+        + "</style><style id=\"cnlListenStyles\">"
+        + (paths.resource_root() / "vendor" / "reader-listen.css").read_text(encoding="utf-8")
         + "</style></head>",
         html,
         1,
@@ -2904,7 +2912,29 @@ def transform_html(html: str) -> str:
         '  <div id="cnlOutlinePill">'
         '<button id="cnlOutlineBtn" type="button" title="Show or hide the outline"'
         ' aria-label="Outline"></button>'
-        '</div>\n',
+        '</div>\n'
+        '  <button type="button" id="cnlListenPill" title="Read this note aloud"'
+        ' aria-label="Read this note aloud">♪ Listen</button>\n'
+        '  <div id="cnlListenDock" role="group" aria-label="Read this note aloud" hidden>\n'
+        '    <div class="cnl-listen-head">'
+        '<span id="cnlListenSection"></span><span id="cnlListenCount"></span>'
+        '</div>\n'
+        '    <div class="cnl-listen-row">\n'
+        '      <button type="button" id="cnlListenBack" title="Back 30 words" aria-label="Back 30 words">−30</button>\n'
+        '      <button type="button" id="cnlListenPlay" aria-label="Play narration">▶</button>\n'
+        '      <button type="button" id="cnlListenFwd" title="Forward 30 words" aria-label="Forward 30 words">+30</button>\n'
+        '      <select id="cnlListenRate" aria-label="Reading speed">'
+        '<option value="0.8">0.8×</option><option value="1" selected>1×</option>'
+        '<option value="1.2">1.2×</option><option value="1.5">1.5×</option>'
+        '<option value="1.8">1.8×</option></select>\n'
+        '      <select id="cnlListenVoice" aria-label="Voice"></select>\n'
+        '      <button type="button" id="cnlListenClose" title="Stop listening" aria-label="Stop listening">✕</button>\n'
+        '    </div>\n'
+        '    <div id="cnlListenStatus" hidden></div>\n'
+        '    <button type="button" id="cnlListenDownload" hidden>Download offline voice · 44 MB</button>\n'
+        '    <div id="cnlListenBar"><span id="cnlListenBarFill"></span></div>\n'
+        '    <audio id="cnlListenAudio" preload="auto" hidden></audio>\n'
+        '  </div>\n',
         html,
         1,
         "Outline button as a direct child of body",
@@ -2982,9 +3012,22 @@ def transform_html(html: str) -> str:
         "top-bar auto-hide respects pointer in the header region",
     )
 
+    html = _splice(
+        "if(ex) ex.textContent=isGradable(q) ? (q.explanation||'') : [q.answerText,q.reviewNote,q.explanation].filter(Boolean).join('\\n\\n');",
+        "if(ex) window.cnlRenderQbankExplanation(ex,q,isGradable(q));",
+        html, 1, "structured Qbank explanation rendering",
+    )
     _assert_offline(html)
     before, after = html.rsplit("</body>", 1)
-    html = before + "<script>" + (paths.resource_root() / "vendor" / "consumer-viewer.js").read_text(encoding="utf-8") + "</script></body>" + after
+    html = (before + "<script>"
+            + (paths.resource_root() / "vendor" / "consumer-viewer.js").read_text(encoding="utf-8")
+            + "</script><script>"
+            + (paths.resource_root() / "vendor" / "consumer-ui.js").read_text(encoding="utf-8")
+            + "</script><script>"
+            + (paths.resource_root() / "vendor" / "qbank-explanations.js").read_text(encoding="utf-8")
+            + "</script><script>"
+            + (paths.resource_root() / "vendor" / "reader-listen.js").read_text(encoding="utf-8")
+            + "</script></body>" + after)
     return html
 
 

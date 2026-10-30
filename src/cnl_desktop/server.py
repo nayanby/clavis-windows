@@ -32,6 +32,7 @@ from . import (
     pdf_engine,
     posters,
     render,
+    speech,
     study_packs,
 )
 
@@ -415,6 +416,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._serve_listen_get(query)
             elif route == "/api/listen/clip":
                 self._serve_listen_clip(query)
+            elif route == "/api/speech/status":
+                self._send_json(200, speech.status())
+            elif route == "/api/speech/clip":
+                self._serve_speech_clip(query)
             elif route == "/api/pdfs":
                 self._serve_pdf_list()
             elif route == "/api/paper":
@@ -440,7 +445,7 @@ class Handler(BaseHTTPRequestHandler):
         except html_transform.TransformError as err:
             log.error("HTML rewrite failed: %s", err)
             self._send_json(500, {"error": str(err)})
-        except (listen.ListenError, paper.PaperError, pdf_engine.PdfError) as err:
+        except (listen.ListenError, paper.PaperError, pdf_engine.PdfError, speech.SpeechError) as err:
             # Wording written for the user, same as the POST routes treat theirs.
             self._send_json(400, {"error": str(err)})
         except Exception:  # keep one bad request from killing the thread
@@ -469,6 +474,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._serve_paper_post()
             elif parsed.path == "/api/listen":
                 self._serve_listen_post()
+            elif parsed.path == "/api/speech":
+                self._serve_speech_post()
             elif parsed.path == "/api/pdf/import":
                 self._serve_pdf_import()
             elif parsed.path == "/api/prefs":
@@ -487,6 +494,7 @@ class Handler(BaseHTTPRequestHandler):
             pdf_engine.PdfError,
             posters.PosterError,
             render.RenderError,
+            speech.SpeechError,
         ) as err:
             # These carry wording written for the user, not a stack trace.
             self._send_json(400, {"error": str(err)})
@@ -774,6 +782,35 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         self._send_json(400, {"error": "Nothing to do: send a script, a clip, or clear."})
+
+    def _serve_speech_clip(self, query: dict) -> None:
+        """One synthesised sentence, played straight from the clip cache."""
+        params = {k: v[0] if v else "" for k, v in query.items()}
+        path = speech.clip_path(params.get("name"))
+        self._send_file(path, "audio/wav")
+
+    def _serve_speech_post(self) -> None:
+        """Start the voice download, or speak one sentence.
+
+        Synthesis runs here rather than in the page: the voice is a local model,
+        not a web service, so the page neither holds a key nor sees the samples.
+        """
+        body = self._read_json(64 * 1024)
+        if body is None:
+            return
+
+        op = str(body.get("op") or "speak")
+        if op == "download":
+            self._send_json(200, speech.download())
+            return
+
+        if op != "speak":
+            self._send_json(400, {"error": f"Unknown speech operation: {op}"})
+            return
+
+        clip = speech.speak(body.get("text"), body.get("rate"), body.get("speaker"))
+        clip["url"] = "/api/speech/clip?name=" + urllib.parse.quote(clip["name"])
+        self._send_json(200, clip)
 
     def _serve_pdf_import(self) -> None:
         """Take a PDF the user picked in the file dialog onto the shelf.

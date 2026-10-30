@@ -18,9 +18,10 @@ from pathlib import Path
 APP_NAME = "Clinical Notes Library"
 BUNDLE_ID = "ClinicalNotesDesktop"
 
-# Created inside the data tree on startup. Two names are deliberately absent:
+# Created inside the data tree on startup. Three names are deliberately absent:
 # "app-profile", because the WebView2 profile lives outside the data tree entirely
-# - see _local_root() - and "listen", for the same reason - see listen_dir().
+# - see _local_root() - and "listen" and "speech", for the same reason - see
+# listen_dir() and speech_dir().
 DATA_SUBDIRS = (
     "files",
     "study-data",
@@ -292,6 +293,17 @@ def listen_dir() -> Path:
     is never listened to never grows the folder.
     """
     path = _local_root() / "listen"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def speech_dir() -> Path:
+    """The offline voice and the WAVs it has spoken, likewise machine-local.
+
+    The voice is a 44 MB model that can be fetched again, and the clips beside it
+    are regenerated from the notes, so neither belongs in the synced data tree.
+    """
+    path = _local_root() / "speech"
     path.mkdir(parents=True, exist_ok=True)
     return path
 

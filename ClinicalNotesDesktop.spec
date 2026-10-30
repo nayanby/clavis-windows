@@ -10,7 +10,7 @@ would SHADOW it and the bundle would crash at import with
 "Cannot find Microsoft.Web.WebView2.Core.dll".
 """
 
-from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
+from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_dynamic_libs
 
 block_cipher = None
 
@@ -24,13 +24,23 @@ datas = [
     ('assets/ini_ss_neurology_quizzes.json', 'assets'),
 ]
 
+# --- the offline voice --------------------------------------------------------
+# sherpa-onnx loads onnxruntime and its own C API through DLLs sitting beside the
+# extension, which static analysis does not follow. collect_all takes the whole
+# package, DLLs included. The voice model itself is not bundled: it is fetched
+# once on first Listen and checked against its published SHA-256 (see speech.py).
+sherpa_datas, sherpa_binaries, sherpa_hidden = collect_all('sherpa_onnx')
+datas += sherpa_datas
+binaries = list(sherpa_binaries)
+hiddenimports = list(sherpa_hidden)
+
 # --- native / managed runtime pieces the .NET interop chain needs -------------
 # pythonnet resolves Python.Runtime.dll relative to its package dir; clr_loader
 # resolves ClrLoader.dll from clr_loader/ffi/dlls/amd64. Neither is found by
 # static analysis, so collect them explicitly.
 datas += collect_data_files('pythonnet')
 datas += collect_data_files('clr_loader')
-binaries = collect_dynamic_libs('clr_loader')
+binaries += collect_dynamic_libs('clr_loader')
 binaries += collect_dynamic_libs('pythonnet')
 
 # PyMuPDF draws the PDF pages. Its MuPDF binding is a compiled extension beside the
@@ -39,7 +49,7 @@ binaries += collect_dynamic_libs('pythonnet')
 binaries += collect_dynamic_libs('pymupdf')
 
 # --- modules imported dynamically or behind try/except ------------------------
-hiddenimports = [
+hiddenimports += [
     'cnl_desktop',
     'cnl_desktop.paths',
     'cnl_desktop.library',
@@ -47,6 +57,7 @@ hiddenimports = [
     'cnl_desktop.posters',
     'cnl_desktop.ink',
     'cnl_desktop.listen',
+    'cnl_desktop.speech',
     'cnl_desktop.paper',
     'cnl_desktop.pdf_engine',
     'cnl_desktop.html_transform',
