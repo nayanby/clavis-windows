@@ -66,10 +66,19 @@ def routes() -> None:
     check("the reader was injected", "cnlInstallPdfShelf" in page)
     check("the notebook was injected", "cnlNbRender" in page)
     check("Master refresh is in the page", "cnlRefreshLibrary" in page)
-    check("live data follows the catalog", "cnlLoadLiveData" in page)
+    check("library reload is wired", "async function loadServerLibrary(" in page
+          and "await loadServerLibrary();" in page)
     check("the styles were injected", ".cnl-nb-sheet" in page)
     check("snapshot Pen is in the page", "cnlPosterPenBtn" in page)
     check("PDF Pen is in the page", "cnlPdfPenBtn" in page)
+    check("Consumer UI is bundled", 'id="cnlConsumerUi"' in page)
+    check("structured Qbank explanations are bundled", "cnlRenderQbankExplanation" in page
+          and 'id="cnlQbankExplanations"' in page)
+    for icon in ("home", "snapshot", "pen", "settings"):
+        status, image, headers = hit(f"/icons/consumer/art_{icon}.png")
+        check(f"Consumer {icon} PNG is served", status == 200
+              and image.startswith(b"\x89PNG\r\n\x1a\n")
+              and "image/png" in headers.get("Content-Type", ""))
 
     print("\nevery route the features depend on")
     for path, label in (

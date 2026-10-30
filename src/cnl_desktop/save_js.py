@@ -62,65 +62,22 @@ function cnlWritableSubject(name) {
 const cnl$ = (sel, root) => (root || document).querySelector(sel);
 const cnl$$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
-/* Both image exports are icon-only. There is no picture glyph in the block of
-   geometric shapes the rest of the chrome draws from - the neighbours there read as
-   a grid, a dotted placeholder or a shaded half, not a photograph - so this is an
-   inline SVG rather than a character. currentColor is what lets one mark serve the
-   poster toolbar's white button and the reader's menu row without a second copy. */
-const CNL_IMAGE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
-  + '<rect x="1.6" y="2.6" width="12.8" height="10.8" rx="1.6"'
-  + ' fill="none" stroke="currentColor" stroke-width="1.3"/>'
-  + '<circle cx="5.4" cy="6" r="1.15" fill="currentColor"/>'
-  + '<path d="M3 12.5L6.2 8.6 8.3 10.8 10.5 7.8 13 12.5z" fill="currentColor"/>'
-  + '</svg>';
-
-/* Reader-bar study tools share one 15px currentColor mark so they sit as a
-   row of squares instead of five word-width buttons. The paths are the same
-   family as the tablet pills: bolt, stacked cards, quiz sheet, pen nib,
-   stacked slides. */
-function cnlSvgIcon(inner, box) {
-  return '<svg viewBox="' + (box || '0 0 24 24') + '" width="15" height="15"'
-    + ' aria-hidden="true" focusable="false">' + inner + '</svg>';
+/* Original Consumer PNG artwork, shared by every desktop surface. */
+function cnlPngIcon(name) {
+  return '<img class="cnl-ui-icon" src="/icons/consumer/art_' + name + '.png" alt="" aria-hidden="true" draggable="false">';
 }
-const CNL_SNAPSHOT_ICON = cnlSvgIcon(
-  '<path fill="currentColor" d="M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66'
-  + '.19-.34.05-.08.07-.12C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0'
-  + ' .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z"/>');
-const CNL_FLASH_ICON = cnlSvgIcon(
-  '<rect x="3" y="6" width="11" height="14" rx="1.6" fill="none"'
-  + ' stroke="currentColor" stroke-width="1.7"/>'
-  + '<rect x="8" y="3" width="11" height="14" rx="1.6" fill="none"'
-  + ' stroke="currentColor" stroke-width="1.7"/>');
-const CNL_QUIZ_ICON = cnlSvgIcon(
-  '<path fill="currentColor" d="M4 6H2v14a2 2 0 0 0 2 2h14v-2H4V6z"/>'
-  + '<path fill="currentColor" fill-rule="evenodd" d="M8 2h12a2 2 0 0 1 2 2v12a2'
-  + ' 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v12h12V4H8z"/>'
-  + '<path fill="currentColor" d="M8.3 8.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2'
-  + ' 0zM11.8 7.5h6.4v1.8h-6.4zM8.3 13.4a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2'
-  + ' 0zM11.8 12.5h4.4v1.8h-4.4z"/>');
-const CNL_PEN_ICON = cnlSvgIcon(
-  '<path fill="currentColor" d="M20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34'
-  + 'c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83zM3 17.25V21h3.75'
-  + 'L17.81 9.94l-3.75-3.75L3 17.25z"/>');
-const CNL_SLIDES_ICON = cnlSvgIcon(
-  '<rect x="3" y="8" width="15" height="11" rx="1.6" fill="none"'
-  + ' stroke="currentColor" stroke-width="1.7"/>'
-  + '<path fill="none" stroke="currentColor" stroke-width="1.7"'
-  + ' d="M6.2 8V6.4A1.6 1.6 0 0 1 7.8 4.8h11.6A1.6 1.6 0 0 1 21 6.4V16"/>');
-const CNL_UNDO_ICON = cnlSvgIcon(
-  '<path fill="currentColor" d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62'
-  + 'c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/>');
-const CNL_REDO_ICON = cnlSvgIcon(
-  '<path fill="currentColor" d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22'
-  + 'L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z"/>');
-const CNL_OUTLINE_ICON = cnlSvgIcon(
-  '<path fill="currentColor" d="M4 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5S4.83 10.5 4 10.5zM4 4.5c-.83 0-1.5.67-1.5 1.5S3.17 7.5 4 7.5 5.5 6.83 5.5 6 4.83 4.5 4 4.5zM4 16.5c-.83 0-1.5.68-1.5 1.5s.68 1.5 1.5 1.5 1.5-.68 1.5-1.5-.67-1.5-1.5-1.5zM7 19h14v-2H7v2zm0-6h14v-2H7v2zM7 5v2h14V5H7z"/>');
-const CNL_MENU_ICON = cnlSvgIcon(
-  '<path fill="currentColor" d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/>');
-const CNL_PREV_ICON = cnlSvgIcon(
-  '<path fill="currentColor" d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>');
-const CNL_NEXT_ICON = cnlSvgIcon(
-  '<path fill="currentColor" d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/>');
+const CNL_IMAGE_ICON = cnlPngIcon('image');
+const CNL_SNAPSHOT_ICON = cnlPngIcon('snapshot');
+const CNL_FLASH_ICON = cnlPngIcon('flashcards');
+const CNL_QUIZ_ICON = cnlPngIcon('quiz');
+const CNL_PEN_ICON = cnlPngIcon('pen');
+const CNL_SLIDES_ICON = cnlPngIcon('book');
+const CNL_UNDO_ICON = cnlPngIcon('undo');
+const CNL_REDO_ICON = cnlPngIcon('redo');
+const CNL_OUTLINE_ICON = cnlPngIcon('outline');
+const CNL_MENU_ICON = cnlPngIcon('menu');
+const CNL_PREV_ICON = cnlPngIcon('left');
+const CNL_NEXT_ICON = cnlPngIcon('right');
 
 function cnlMarkPillIcon(btn, svg, label, title) {
   if (!btn) return;
@@ -882,22 +839,20 @@ function cnlPosterInkWatch() {
 function cnlApplyPosterType() {
   const page = cnl$('#aiPosterPage');
   if (!page) return;
-  const face = CNL_SNAPSHOT_FONTS[cnlPrefs.snapshotFont] || 'Averia Serif Libre';
+  const face = CNL_SNAPSHOT_FONTS[cnlPrefs.snapshotFont] || 'Lato';
   page.style.removeProperty('font-family');
   page.style.setProperty('--cnl-snapshot-body-font', '"'+face+'"');
 
-  /* Snapshot typography has its own preference keys and does not follow the notes. The three numbers below are the notes'
-     10pt / 1.55 / para-scale, scaled by the same Aa the reader uses. The old
-     poster tokens are pinned at 1 so any leftover calc() that still multiplies
-     by them leaves the designed size alone instead of shrinking it a second
-     time. */
+  /* Consumer PosterHtml uses 12.25pt body, tables one point smaller,
+     and 1.5 leading at the snapshot's default Aa rung (22/16).
+     Keep notes and snapshots independent and carry tokens into exports. */
   const delta=cnlPrefs.snapshotTextScale/1000;
   const line=cnlPrefs.snapshotLineScale/16;
   const para=cnlPrefs.snapshotParaScale/1600;
-  const bodyLh=line;
-  const bodySize=(12+delta)+'pt';
+  const bodyLh=1.5*line/1.375;
+  const bodySize=(12.25+delta)+'pt';
   const paraAir=(0.1*cnlPrefs.snapshotParaScale/1000)+'em';
-  const tableSize='10.5pt';
+  const tableSize=(11.25+delta)+'pt';
   page.style.setProperty('--cnl-snapshot-font-delta',String(delta*4/3)+'px');
   page.style.setProperty('--cnl-snapshot-heading-lh',String(1.125*line/1.375));
   page.style.setProperty('--cnl-snapshot-paragraph-gap',String(para));
@@ -2355,10 +2310,10 @@ const CNL_FSRS_STORAGE = 'cnlFlashcardFsrsSettings';
 // loopback port, so localStorage - and anything stored in it - starts empty every
 // time, which is exactly why the durable copy lives in a file instead.
 const CNL_PREFS_DEFAULT = {
-  font: 'inter',
+  font: 'lato',
   consumerViewerVersion: 1,
   typeLadderVersion: 2,
-  snapshotFont: 'averia',
+  snapshotFont: 'lato',
   snapshotTextScale: 0,
   snapshotLineScale: 22,
   snapshotParaScale: 1600,
@@ -2456,7 +2411,7 @@ function cnlNormalisePrefs(raw) {
   const out = {
     ...CNL_PREFS_DEFAULT,
     font: src.consumerViewerVersion===1 && CNL_VIEW_FONTS[src.font] ? src.font : CNL_PREFS_DEFAULT.font,
-    snapshotFont: CNL_SNAPSHOT_FONTS[src.snapshotFont] ? src.snapshotFont : (CNL_SNAPSHOT_FONTS[src.font] ? src.font : CNL_PREFS_DEFAULT.snapshotFont),
+    snapshotFont: CNL_SNAPSHOT_FONTS[src.snapshotFont] ? src.snapshotFont : CNL_PREFS_DEFAULT.snapshotFont,
     // Built fresh, so the spread's shared fsrs object is replaced rather than handed
     // out to a caller free to edit it in place.
     fsrs: cnlNormaliseFsrs(src.fsrs)
@@ -4527,7 +4482,7 @@ function cnlHomeModeCard(id, name, hint, icon) {
   const mark = document.createElement('span');
   mark.className = 'cnl-home-mode-icon';
   mark.setAttribute('aria-hidden', 'true');
-  mark.textContent = icon || '';
+  mark.innerHTML = cnlPngIcon(({cnlHomeBack:'home',cnlHomeDeepDive:'book',cnlHomeRapidRevision:'snapshot',cnlHomePdfs:'pdf',cnlHomeNotebooks:'notebook'})[id] || 'performance');
 
   const text = document.createElement('span');
   text.className = 'cnl-home-mode-text';
@@ -4542,7 +4497,7 @@ function cnlHomeModeCard(id, name, hint, icon) {
   const go = document.createElement('span');
   go.className = 'cnl-home-mode-go';
   go.setAttribute('aria-hidden', 'true');
-  go.textContent = '\u203a';
+  go.innerHTML = cnlPngIcon('right');
 
   button.append(mark, text, go);
   return button;
@@ -7234,10 +7189,10 @@ function cnlInstallChrome() {
   close.style.background = 'transparent';
   close.style.fontSize = '20px';
   close.style.cursor = 'pointer';
-  close.textContent = '\u2630';
+  close.innerHTML = cnlPngIcon('close');
   close.addEventListener('click', () => cnlDrawerOpen(false));
   const name = document.createElement('b');
-  name.textContent = 'Cortex Master';
+  name.textContent = 'Cortex';
   head.append(close, name);
 
   function row(icon, label, action) {
@@ -7245,7 +7200,7 @@ function cnlInstallChrome() {
     btn.type = 'button';
     btn.className = 'cnl-drawer-row';
     const mark = document.createElement('span');
-    mark.textContent = icon;
+    mark.innerHTML = cnlPngIcon(({'Home':'home','Deep Dive':'book','Snapshots':'snapshot','Performance':'performance','Flashcard settings':'schedule','Storage':'storage','AI Settings':'settings'})[label] || 'settings');
     btn.append(mark, document.createTextNode(label));
     btn.addEventListener('click', () => { cnlDrawerOpen(false); action(); });
     return btn;
@@ -7278,7 +7233,7 @@ function cnlInstallChrome() {
     btn.dataset.cnlTab = item[0];
     const icon = document.createElement('span');
     icon.className = 'cnl-tab-icon';
-    icon.textContent = item[1];
+    icon.innerHTML = cnlPngIcon(({home:'home',create:'create',flash:'flashcards',quiz:'quiz'})[item[0]]);
     const label = document.createElement('span');
     label.textContent = item[2];
     btn.append(icon, label);
@@ -10603,7 +10558,7 @@ function cnlPenControl(buttonId, menuId, buttonClass) {
   cursor.title = 'Cursor. Puts the pen away so you can scroll and select.';
   cursor.setAttribute('aria-label', 'Cursor');
   cursor.setAttribute('aria-pressed', 'true');
-  cursor.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M5.8 2.6c.2-.15.5-.15.7.02l12.2 10.05c.32.26.14.78-.27.78h-6.05l3.55 6.85c.14.27.03.6-.24.74l-2.35 1.2c-.27.14-.6.03-.74-.24L9.1 15.2 6.35 18.7c-.28.35-.85.16-.85-.3V3.2c0-.23.1-.45.3-.6z"/></svg>';
+  cursor.innerHTML = cnlPngIcon('cursor');
 
   const menu = cnlInkBuildMenu(menuId);
   wrap.append(button, cursor, menu);

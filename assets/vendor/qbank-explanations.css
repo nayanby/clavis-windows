@@ -1,0 +1,22 @@
+/* Notes typography, scoped to Qbank answers rather than the question/options. */
+body .ai-quiz .ai-quiz-explain.cnl-qbank-explanation{
+  font-family:var(--cnl-qbank-font,"Lato"),sans-serif!important;
+  font-size:16.333333px!important;line-height:1.4375!important;color:#202124!important;
+  background:#fff!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  padding:20px 0!important;white-space:normal!important;text-align:left;overflow-wrap:break-word;
+}
+.cnl-qbank-explanation p{font:inherit!important;margin:0 0 14px!important}
+.cnl-qbank-explanation strong{font-weight:700;color:#6F3D5D}
+.cnl-qbank-explanation .cnl-qbank-answer{font-weight:700!important;color:#28467C!important}
+.cnl-qbank-explanation ul{list-style:disc;margin:0 0 14px;padding-left:22px}
+.cnl-qbank-explanation li{font:inherit!important;padding:0 0 6px;margin:0}
+.cnl-qbank-explanation .cnl-qbank-table-scroll{max-width:100%;overflow-x:auto;margin:12px 0 16px}
+.cnl-qbank-explanation table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #AEAAAA;border-radius:10px;overflow:hidden;font:15px/1.5 "Source Sans Pro",sans-serif!important}
+.cnl-qbank-explanation th,.cnl-qbank-explanation td{font:inherit!important;text-align:left;vertical-align:top;padding:7px 10px;border-right:1px solid #AEAAAA;border-bottom:1px solid #AEAAAA;min-width:120px}
+.cnl-qbank-explanation th{background:#6F3D5D;color:#fff;font-weight:700!important}
+.cnl-qbank-explanation tr:nth-child(even) td{background:#E7E1E4}
+.cnl-qbank-explanation tr:last-child td{border-bottom:0}
+.cnl-qbank-explanation :is(th,td):last-child{border-right:0}
+.cnl-qbank-explanation .cnl-qbank-review{color:#8A3A28;font-weight:700!important}
+.cnl-qbank-explanation .cnl-qbank-references{border-top:1px solid #DDE1EF;margin-top:18px;padding-top:6px}
+.cnl-qbank-explanation .cnl-qbank-references a{display:block;color:#28467C;font:13px/1.5 "Lato",sans-serif;margin:6px 0;text-decoration:underline}

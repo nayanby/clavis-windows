@@ -20,3 +20,21 @@ assert.equal(run('cnlPrefs.snapshotLineScale'),22);
 run('cnlPrefs=cnlNormalisePrefs(JSON.parse(JSON.stringify(cnlPrefs)))');
 assert.equal(run('cnlPrefs.textScale'),250);assert.equal(run('cnlPrefs.lineScale'),24);
 console.log('Consumer defaults, all ladder bounds, quarter-point labels, migration and independent persisted values passed.');
+
+// Consumer PosterHtml defaults and scaling must remain independent of note Aa.
+assert.equal(run('cnlNormalisePrefs({}).font'),'lato');
+assert.equal(run('cnlNormalisePrefs({}).snapshotFont'),'lato');
+const properties=new Map();
+context.cnl$=()=>({style:{removeProperty:key=>properties.delete(key),setProperty:(key,value)=>properties.set(key,value),getPropertyValue:key=>properties.get(key)||''}});
+vm.runInContext(source.slice(source.indexOf('function cnlApplyPosterType()'),source.indexOf("/* ---------- the reader\'s More menu")),context);
+run('cnlPrefs=cnlNormalisePrefs({});cnlApplyPosterType()');
+assert.equal(properties.get('--body-size'),'12.25pt');
+assert.equal(properties.get('--body-lh'),'1.5');
+assert.equal(properties.get('--table-size'),'11.25pt');
+assert.equal(properties.get('--cnl-snapshot-body-font'),'"Lato"');
+run('cnlPrefs.snapshotTextScale=250;cnlPrefs.snapshotLineScale=24;cnlApplyPosterType()');
+assert.equal(properties.get('--body-size'),'12.5pt');
+assert.equal(properties.get('--table-size'),'11.5pt');
+assert.equal(Number(properties.get('--body-lh')),1.5*24/22);
+assert.equal(run('cnlPrefs.textScale'),0);
+console.log('Consumer viewer fonts, snapshot body/table size and independent Aa scaling passed.');

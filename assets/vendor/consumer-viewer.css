@@ -47,7 +47,7 @@ body.view-reader.cnl-reading-view.cnl-view-relaxed #paper#paper#paper .doc-root 
   padding-left: 0 !important;
 }
 body.view-reader.cnl-reading-view.cnl-view-relaxed #paper#paper#paper{
-  --reader-body-size: 16px;
+  --reader-body-size: 16.333333px;
 }
 body.view-reader.cnl-reading-view.cnl-view-relaxed #paper#paper#paper .doc-root .doc-p:not(.h1):not(.h2):not(.h3):not(.h4):not(.boldside1):not(.boldside2){
   font-size: var(--reader-body-size) !important;
@@ -249,7 +249,7 @@ body.view-reader.cnl-reading-view.cnl-view-relaxed #paper#paper#paper .doc-root 
 }
 body.view-reader.cnl-reading-view.cnl-view-relaxed #paper#paper#paper .doc-root .cnl-bs-section{
   margin: 0.5em 0 0.3em -6px !important;
-  border-radius: 14px;
+  border-radius: 14px !important;
   overflow: visible;
   position: relative;
   background: transparent !important;
@@ -568,7 +568,7 @@ body.view-reader.cnl-reading-view.cnl-view-relaxed #paper#paper#paper .doc-root 
 }
 
 /* Preserve the desktop paper width and controls, with the consumer's white page. */
-body.view-reader #paper{background:#fff!important;color:#202124;--reader-body-size:16px;--list-marker-gap:6pt}
+body.view-reader #paper{background:#fff!important;color:#202124;--reader-body-size:16.333333px;--list-marker-gap:6pt}
 body.view-reader.cnl-reading-view.cnl-view-relaxed #paper#paper#paper .doc-root{font-family:"Source Sans Pro",sans-serif!important;font-size:16px!important;line-height:1.5!important}
 /* A serif body remains available in Aa; heading fonts follow the consumer design. */
 body.view-reader.cnl-font-averia #paper#paper#paper .doc-root .doc-p:not(.h1):not(.h2):not(.h3):not(.h4):not(.boldside1):not(.boldside2):not(.boldside3),
@@ -584,24 +584,98 @@ body.view-reader #paper#paper#paper#paper .doc-root table *,
 body.view-reader #paper#paper#paper#paper .doc-root table .doc-p,
 body.view-reader #paper#paper#paper#paper .doc-root table .doc-p *{font-family:"Source Sans Pro",sans-serif!important;font-size:14px!important;line-height:1.5!important}
 
-/* Notes use flowing sections without a surrounding box. Keep the wrappers for
-   outline navigation, annotations and section-aware study tools. */
+/* Notes flow without section frames; wrappers retain outline and ink anchors. */
 body.view-reader #paper#paper#paper#paper .doc-root .cnl-bs-section {
+  margin: 0 !important;
+  padding: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
   background: transparent !important;
-  margin-left: 0 !important;
 }
 body.view-reader #paper#paper#paper#paper .doc-root .cnl-bs-section::after {
-  display: none !important;
   content: none !important;
+  display: none !important;
 }
+
+/* Tables outside a bold-side section get their own box instead of bleeding to
+   the page edge; tables inside sections remain in their existing box. */
+body.view-reader #paper#paper#paper#paper .doc-root .cnl-table-box {
+  box-sizing: border-box;
+  margin: 0.5em 0 0.7em !important;
+  padding: 2px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #F1F5FB !important;
+}
+body.view-reader #paper#paper#paper#paper .doc-root .cnl-table-box[data-tone="1"] {
+  background: #F1F5FB !important;
+}
+body.view-reader #paper#paper#paper#paper .doc-root .cnl-section-table-box {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  padding: 2px;
+  overflow: hidden;
+}
+
+/* Scroll wide tables inside the page without squeezing their columns. */
+#paper#paper#paper#paper .doc-root :is(.cnl-table-box,.cnl-section-table-box) {
+  width: 100%;
+  max-width: min(100%, 18cm);
+  min-width: 0;
+  overflow-x: auto !important;
+  overscroll-behavior-x: contain;
+}
+
+/* Remove frame insets and divider lines, preserving heading typography and Aa air. */
 body.view-reader #paper#paper#paper#paper .doc-root .cnl-bs-section > .doc-block {
   padding-left: 0 !important;
   padding-right: 0 !important;
 }
 body.view-reader #paper#paper#paper#paper .doc-root .cnl-bs-section > .doc-block:is(.boldside1,.h4) {
-  background: transparent !important;
   border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+body.view-reader #paper#paper#paper#paper .doc-root {font-size:16.333333px!important}
+body.view-reader #paper#paper#paper#paper .doc-root table,
+body.view-reader #paper#paper#paper#paper .doc-root table * {font-size:15px!important;line-height:1.5!important}
+
+/* Supplied Noto Serif for all BS heading levels and their Word runs. */
+body.view-reader #paper#paper#paper#paper .doc-root :is(.doc-p.boldside1,.doc-p.boldside2,.doc-p.boldside3,.word-boldside1,.word-boldside2,.word-boldside3),
+body.view-reader #paper#paper#paper#paper .doc-root :is(.doc-p.boldside1,.doc-p.boldside2,.doc-p.boldside3,.word-boldside1,.word-boldside2,.word-boldside3) * {
+  font-family: "Noto Serif", serif !important;
+}
+
+/* Imported Word runs must not change the width or size within a BS level. */
+body.view-reader #paper#paper#paper#paper .doc-root :is(.doc-p.boldside1,.doc-p.boldside2,.doc-p.boldside3,.word-boldside1,.word-boldside2,.word-boldside3),
+body.view-reader #paper#paper#paper#paper .doc-root :is(.doc-p.boldside1,.doc-p.boldside2,.doc-p.boldside3,.word-boldside1,.word-boldside2,.word-boldside3) * {
+  font-weight: 700 !important;
+  font-style: normal !important;
+  font-variation-settings: normal !important;
+  font-feature-settings: normal !important;
+}
+body.view-reader #paper#paper#paper#paper .doc-root :is(.doc-p.boldside1,.doc-p.boldside2,.doc-p.boldside3) * {
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+body.view-reader #paper#paper#paper#paper .doc-root :is(.doc-block.boldside1,.doc-p.boldside1,.doc-p.boldside2,.doc-p.boldside3,.word-boldside1,.word-boldside2,.word-boldside3) {
+  font-size: 18px !important;
+}
+body.view-reader #paper#paper#paper#paper .doc-root :is(.doc-p.boldside1,.doc-p.boldside2,.doc-p.boldside3) * {
+  font-size: inherit !important;
+}
+body.view-reader #paper#paper#paper#paper .doc-root :is(.doc-p.boldside2,.doc-p.boldside3,.word-boldside2,.word-boldside3) {
+  font-size: 16px !important;
+}
+body.view-reader #paper#paper#paper#paper .doc-root :is(.doc-p.boldside2,.doc-p.boldside3) * {
+  font-size: inherit !important;
+}
+body.view-reader #paper#paper#paper#paper .doc-root :is(.doc-block.boldside1,.doc-p.boldside1,.word-boldside1) {
+  font-size: 18px !important;
+}
+body.view-reader #paper#paper#paper#paper .doc-root :is(.doc-p.boldside1,.doc-p.boldside2,.doc-p.boldside3) * {
+  font-size: inherit !important;
 }

@@ -12,3 +12,4 @@ __pycache__/
 # Editor and scratch
 .cursor/
 tmp-snap-test/
+qbank-rewrite/
