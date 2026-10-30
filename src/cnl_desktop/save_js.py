@@ -2310,8 +2310,8 @@ const CNL_FSRS_STORAGE = 'cnlFlashcardFsrsSettings';
 // loopback port, so localStorage - and anything stored in it - starts empty every
 // time, which is exactly why the durable copy lives in a file instead.
 const CNL_PREFS_DEFAULT = {
-  font: 'lato',
-  consumerViewerVersion: 1,
+  font: 'averia-serif',
+  consumerViewerVersion: 2,
   typeLadderVersion: 2,
   snapshotFont: 'lato',
   snapshotTextScale: 0,
@@ -2407,10 +2407,13 @@ function cnlNormalisePrefs(raw) {
   // at 102 rather than being clamped to the top of a ladder it was never picked from.
   // The poster's three always come off the defaults, because nothing offers them and
   // honouring a stored one would leave a poster at a size this build cannot change.
+  // Version 2 moved the reader's default face to Averia Serif Libre, so a record
+  // written before it is not consulted for the font: the note changes over once,
+  // and any font picked afterwards is honoured because that record carries 2.
   const src = (raw && typeof raw === 'object') ? raw : {};
   const out = {
     ...CNL_PREFS_DEFAULT,
-    font: src.consumerViewerVersion===1 && CNL_VIEW_FONTS[src.font] ? src.font : CNL_PREFS_DEFAULT.font,
+    font: src.consumerViewerVersion===2 && CNL_VIEW_FONTS[src.font] ? src.font : CNL_PREFS_DEFAULT.font,
     snapshotFont: CNL_SNAPSHOT_FONTS[src.snapshotFont] ? src.snapshotFont : CNL_PREFS_DEFAULT.snapshotFont,
     // Built fresh, so the spread's shared fsrs object is replaced rather than handed
     // out to a caller free to edit it in place.
@@ -2559,8 +2562,8 @@ function cnlApplyViewClasses() {
   // never finishes parsing.
   body.classList.toggle('cnl-view-relaxed', true);
 
-  const font = cnlPrefs.font || 'inter';
-  cnl$('#paper')?.style.setProperty('--cnl-note-body-font','"'+(CNL_VIEW_FONTS[font]||'Source Sans Pro')+'"');
+  const font = cnlPrefs.font || 'averia-serif';
+  cnl$('#paper')?.style.setProperty('--cnl-note-body-font','"'+(CNL_VIEW_FONTS[font]||'Averia Serif Libre')+'"');
   body.classList.toggle('cnl-font-inter', font === 'inter');
   body.classList.toggle('cnl-font-averia', font === 'averia');
   body.classList.toggle('cnl-snapshot-font-inter', cnlPrefs.snapshotFont === 'inter');
@@ -5752,11 +5755,13 @@ let cnlHomeInstalled = false;
    has to be kept agreeing with the first about what a page looks like. */
 
 // What a page is drawn at, as a multiple of the column's own width. The column is
-// the width of the panel, so 1 is "fits the window" and the rungs above it are the
+// the width of the panel, so 1 is "fits the window" and the value above it is the
 // zoom. Held as a multiplier rather than a percentage of the paper's real size
-// because the paper's real size is not something the reader can see.
-const CNL_PDF_ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
-const CNL_PDF_ZOOM_FIT = CNL_PDF_ZOOMS.indexOf(1) >= 0 ? CNL_PDF_ZOOMS.indexOf(1) : 2;
+// because the paper's real size is not something the reader can see. The wheel, the
+// + and - buttons and the keys all move it in five-point turns, like the note.
+const CNL_PDF_MIN_ZOOM = 0.5;
+const CNL_PDF_MAX_ZOOM = 3;
+const CNL_PDF_ZOOM_STEP = 0.05;
 
 // Pages either side of the viewport that are drawn before they are scrolled to.
 // One screen's worth: enough that an ordinary scroll never waits, and little
@@ -5781,7 +5786,7 @@ const cnlPdfState = {
   doc: null,          // the open PDF's row, or null on the shelf
   pages: 0,
   aspect: CNL_PDF_A4,
-  zoom: CNL_PDF_ZOOM_FIT,
+  zoom: 1,
   outline: null,
   observer: null,
   slots: []
@@ -6154,7 +6159,7 @@ function cnlInstallNotebookShelf() {
   tools.hidden = true;
   tools.append(
     prev, count, next, addPage,
-    cnlPageZoomControl('cnlNbZoom', 'icon-btn'),
+    cnlPageZoomControl('cnlNbZoom', 'icon-btn', 0.05),
     cnlPenControl('cnlNbPenBtn', 'cnlNbPenMenu', 'cnl-nb-new'),
     cnlCanvasEnterButton('cnlNbCanvasEnter', 'cnl-nb-new'),
     cnlCanvasExitButton('cnlNbCanvasExit', 'cnl-nb-new')
@@ -6489,7 +6494,7 @@ function cnlPdfOpen(row) {
   cnlPdfState.doc = row;
   cnlPdfState.pages = Math.max(1, Number(row.pages) || 1);
   cnlPdfState.aspect = CNL_PDF_A4;
-  cnlPdfState.zoom = CNL_PDF_ZOOM_FIT;
+  cnlPdfState.zoom = 1;
   cnlPdfState.outline = null;
   cnlPdfOpenRender();
   cnlPdfLoadOutline();
@@ -6689,7 +6694,7 @@ function cnlPdfPaintPages() {
   if (cnlPdfState.observer) cnlPdfState.observer.disconnect();
   column.textContent = '';
   cnlPdfState.slots = [];
-  const zoom = CNL_PDF_ZOOMS[cnlPdfState.zoom] || 1;
+  const zoom = cnlPdfState.zoom || 1;
   const stack = document.createElement('div');
   stack.className = 'cnl-pdf-stack';
   // A percentage width plus CSS zoom cancels out (100% of the column after
@@ -6743,7 +6748,7 @@ function cnlPdfPaintPages() {
 function cnlPdfWidth() {
   const column = cnl$('#cnlPdfColumn');
   const base = column ? column.clientWidth : 0;
-  const zoom = CNL_PDF_ZOOMS[cnlPdfState.zoom] || 1;
+  const zoom = cnlPdfState.zoom || 1;
   // devicePixelRatio is not multiplied in here: the server takes a quality scale of
   // its own and draws at it, which is the same pixels by a route that keeps the
   // width the page is laid out for honest.
@@ -6802,22 +6807,26 @@ async function cnlPdfDrawPage(slot) {
   if (pen) slot.appendChild(pen);
 }
 
-function cnlPdfStepZoom(direction) {
-  const next = cnlPdfState.zoom + direction;
-  if (next < 0 || next >= CNL_PDF_ZOOMS.length) return;
+function cnlSetPdfZoom(value) {
+  const zoom = Math.round(Math.max(CNL_PDF_MIN_ZOOM, Math.min(CNL_PDF_MAX_ZOOM, value)) * 1000) / 1000;
+  if (!cnlPdfState.doc || zoom === cnlPdfState.zoom) return;
 
   // Which page is being read, so the same one is still under the eye afterwards.
   // Kept as a page number rather than a scroll offset: the column's height changes
   // with the zoom, so the offset would land somewhere else entirely.
   const column = cnl$('#cnlPdfColumn');
   const anchor = cnlPdfVisiblePage();
-  cnlPdfState.zoom = next;
+  cnlPdfState.zoom = zoom;
   cnlPdfPaintPages();
 
   if (column && anchor > 0) {
     const slot = cnlPdfState.slots[anchor];
     if (slot) column.scrollTop = cnlPdfSlotTop(column, slot);
   }
+}
+
+function cnlPdfStepZoom(direction) {
+  cnlSetPdfZoom(cnlPdfState.zoom + direction * CNL_PDF_ZOOM_STEP);
 }
 
 function cnlPdfSlotTop(column, slot) {
@@ -6841,14 +6850,13 @@ function cnlPdfVisiblePage() {
 function cnlPdfPaintZoom() {
   const level = cnl$('#cnlPdfZoomLevel');
   if (level) {
-    const zoom = CNL_PDF_ZOOMS[cnlPdfState.zoom] || 1;
-    level.textContent = Math.round(zoom * 100) + '%';
+    level.textContent = Math.round((cnlPdfState.zoom || 1) * 100) + '%';
   }
   const zoom = cnl$('#cnlPdfZoom');
   if (!zoom) return;
   const buttons = cnl$$('button', zoom);
-  if (buttons[0]) buttons[0].disabled = cnlPdfState.zoom <= 0;
-  if (buttons[1]) buttons[1].disabled = cnlPdfState.zoom >= CNL_PDF_ZOOMS.length - 1;
+  if (buttons[0]) buttons[0].disabled = cnlPdfState.zoom <= CNL_PDF_MIN_ZOOM + 1e-9;
+  if (buttons[1]) buttons[1].disabled = cnlPdfState.zoom >= CNL_PDF_MAX_ZOOM - 1e-9;
 }
 
 /* Window zoom used to scale the header, menus and the pen nib with the page.
@@ -6858,7 +6866,6 @@ const CNL_NOTE_ZOOM_KEY = 'cnlNoteZoomV1';
 const CNL_SNAPSHOT_ZOOM_KEY = 'cnlSnapshotZoomV1';
 let cnlNoteZoom = 1, cnlSnapshotZoom = 1;
 let cnlPinchGesture = null;
-let cnlWheelZoomCarry = 0;
 
 function cnlPageZoomKind() {
   if(cnl$('#aiPosterBackdrop')?.classList.contains('show'))return 'snapshot';
@@ -6889,7 +6896,7 @@ function cnlSheetZoomPaint() {
     if(label)label.textContent=Math.round(cnlNoteZoomValue(kind)*100)+'%';
   });
 }
-function cnlPageZoomControl(id,btnClass) {
+function cnlPageZoomControl(id,btnClass,step) {
   const existing=cnl$('#'+id);if(existing)return existing;
   const kind=id==='cnlPosterZoom'?'snapshot':'note';
   const wrap=document.createElement('div');wrap.id=id;wrap.className='cnl-pdf-zoom cnl-sheet-zoom';
@@ -6897,7 +6904,9 @@ function cnlPageZoomControl(id,btnClass) {
   for(const [label,direction] of [['\u2212',-1],['+',1]]){
     const button=document.createElement('button');button.type='button';button.className=btnClass;
     button.textContent=label;button.title=direction<0?'Zoom out':'Zoom in';
-    button.addEventListener('click',event=>{event.stopPropagation();cnlPageZoomBy(direction,kind);});wrap.appendChild(button);
+    button.addEventListener('click',event=>{event.stopPropagation();
+      if(step)cnlPageZoomStep(direction,step,kind);else cnlPageZoomBy(direction,kind);});
+    wrap.appendChild(button);
   }
   const level=document.createElement('span');level.className='cnl-pdf-zoom-level';
   level.textContent=Math.round(cnlNoteZoomValue(kind)*100)+'%';wrap.insertBefore(level,wrap.children[1]);return wrap;
@@ -6933,23 +6942,28 @@ function cnlPageZoomBy(direction,kind=cnlPageZoomKind()) {
   const next=direction>0?CNL_NOTE_ZOOMS.find(value=>value>current+0.001):CNL_NOTE_ZOOMS.slice().reverse().find(value=>value<current-0.001);
   if(next!==undefined)cnlSetViewZoom(next,kind);
 }
+// A five-point turn, for the controls that ask for one rather than a rung off the
+// ladder. Used by the notebook, whose sheet is paged like the PDF column.
+function cnlPageZoomStep(direction,amount,kind=cnlPageZoomKind()) {
+  if(kind==='pdf'){cnlSetPdfZoom(cnlPdfState.zoom+direction*amount);return;}
+  cnlSetViewZoom(cnlNoteZoomValue(kind)+direction*amount,kind);
+}
 function cnlPageZoomReset() {
-  if(cnlPageZoomKind()==='pdf'){
-    if(cnlPdfState.zoom===CNL_PDF_ZOOM_FIT)return;
-    const column=cnl$('#cnlPdfColumn'),anchor=cnlPdfVisiblePage();cnlPdfState.zoom=CNL_PDF_ZOOM_FIT;cnlPdfPaintPages();
-    if(column&&anchor>0){const slot=cnlPdfState.slots[anchor];if(slot)column.scrollTop=cnlPdfSlotTop(column,slot);}return;
-  }
+  if(cnlPageZoomKind()==='pdf'){cnlSetPdfZoom(1);return;}
   cnlSetViewZoom(1);
 }
 // One wheel notch is 5% of the page. A notch is taken to be 100 px of wheel,
 // which is what a mouse reports; a trackpad sends many smaller deltas, and each
 // one is finer than the three decimals the stored zoom keeps, so the leftover is
-// carried into the next event rather than rounded away.
+// carried into the next event rather than rounded away. Each surface carries its
+// own remainder, so a trackpad flick on one page cannot nudge the next.
+const cnlWheelZoomCarry={note:0,snapshot:0,pdf:0};
 function cnlWheelZoom(pixels,kind,point) {
-  cnlWheelZoomCarry-=pixels/100;
-  const steps=Math.trunc(cnlWheelZoomCarry);
+  const carry=(cnlWheelZoomCarry[kind]||0)-pixels/100;
+  const steps=Math.trunc(carry);
+  cnlWheelZoomCarry[kind]=carry-steps;
   if(!steps)return;
-  cnlWheelZoomCarry-=steps;
+  if(kind==='pdf'){cnlSetPdfZoom(cnlPdfState.zoom+steps*CNL_PDF_ZOOM_STEP);return;}
   cnlSetViewZoom(cnlNoteZoomValue(kind)+steps*0.05,kind,point);
 }
 function cnlPageZoomWheel(event) {
@@ -6957,7 +6971,6 @@ function cnlPageZoomWheel(event) {
   const kind=cnlPageZoomKind();if(!kind)return;
   event.preventDefault();
   const delta=event.deltaY||event.deltaX;if(!delta)return;
-  if(kind==='pdf'){cnlPdfStepZoom(delta<0?1:-1);return;}
   const pixels=delta*(event.deltaMode===1?16:event.deltaMode===2?100:1);
   cnlWheelZoom(pixels,kind,{x:event.clientX,y:event.clientY});
 }

@@ -33,8 +33,11 @@ snapshotOpen=true;
 listeners.touchstart(event(touches(100)));listeners.touchmove(event(touches(200)));listeners.touchend(event([]));
 assert.equal(snapshot.style.zoom,'3');assert.equal(note.style.zoom,'1.5');
 run("cnlSetViewZoom(1,'snapshot')");
+run("cnlPageZoomWheel({ctrlKey:true,deltaY:-100,deltaMode:0,clientX:0,clientY:0,target:{tagName:'DIV'},preventDefault(){}})");
+assert.equal(snapshot.style.zoom,'1.05');
+// Below one notch's worth of wheel: carried, not applied yet.
 run("cnlPageZoomWheel({ctrlKey:true,deltaY:-3,deltaMode:0,clientX:0,clientY:0,target:{tagName:'DIV'},preventDefault(){}})");
-assert(+snapshot.style.zoom>1&&+snapshot.style.zoom<1.1);
+assert.equal(snapshot.style.zoom,'1.05');
 run("cnlPageZoomReset()");assert.equal(snapshot.style.zoom,'1');assert.equal(note.style.zoom,'1.5');
 run("cnlSetViewZoom(0.01,'note')");assert.equal(note.style.zoom,'0.5');
 run("cnlSetViewZoom(20,'snapshot')");assert.equal(snapshot.style.zoom,'3');

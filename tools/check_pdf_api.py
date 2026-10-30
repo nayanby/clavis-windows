@@ -32,9 +32,9 @@ FAILED = []
 BASE = ""
 PAGES = 14
 
-# The rungs the reader offers, from CNL_PDF_ZOOMS in save_js.py. Checked here so a
-# rung that the server would refuse cannot reach a button.
-ZOOMS = [1, 1.25, 1.5, 2, 3]
+# Widths the reader can ask for now that PDF zoom moves in 5% turns from 50% to
+# 300%. Checked here so a width the server would refuse cannot reach a button.
+ZOOMS = [1, 1.05, 1.1, 1.5, 3]
 
 
 def check(label: str, condition: bool, detail: str = "") -> None:

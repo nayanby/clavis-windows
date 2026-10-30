@@ -33,3 +33,9 @@ body.view-reader #paper#paper#paper#paper#paper .doc-root td:not(:has(.h1,.h2,.h
 #aiPosterPage#aiPosterPage :is(.ai-poster-title,.ai-poster-section-head,.ai-poster-subsection,.ai-poster-table-title,.section-head,.group-h){font-family:"Averia Serif Libre",serif!important}
 #aiPosterPage#aiPosterPage .ai-poster-section-body{font-family:var(--cnl-snapshot-body-font,"Averia Serif Libre"),serif!important}
 #aiPosterPage#aiPosterPage .ai-poster-section-body .doc-p:not(.h1):not(.h2):not(.h3):not(.h4):not(.boldside1):not(.boldside2):not(.boldside3){font-family:var(--cnl-snapshot-body-font,"Averia Serif Libre"),serif!important}
+
+/* One face for the whole note. Headings, body, lists, boldside lines and tables all
+   take the note font, so a page cannot come out half serif and half sans. Formula
+   glyphs keep the face they were drawn in. */
+body.view-reader #paper#paper#paper#paper#paper .doc-root,
+body.view-reader #paper#paper#paper#paper#paper .doc-root *:not(.doc-formula):not(.doc-formula *):not(.cnl-glyph-calibri){font-family:var(--cnl-note-body-font,"Averia Serif Libre")!important}

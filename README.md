@@ -251,7 +251,7 @@ off, but it is now always on and no longer means *as opposed to Compact*.
 
 | | |
 |---|---|
-| **Font** | *Averia Serif Libre* or *Inter*, one choice remembered for the reader, which opens in Averia. Tables stay in Averia at 9 pt whichever face the body uses. |
+| **Font** | One face for the whole note, *Averia Serif Libre* by default: headings, body, lists, boldside lines and tables all follow it, and formula glyphs keep their own face. The Aa menu offers the bundled families and remembers the choice. |
 | **Page** | 650 px of text inside a 710 px sheet — `width:min(calc(100% - 60px),710px)` with `max-width:710px` — so the note shrinks with the window instead of overflowing it. |
 | **Type** | 10 pt body at 1.55 line-height as designed, larger headings, tighter paragraph spacing, three bullet indent levels. The three scales move every one of those — see *Type and spacing* below. |
 
@@ -1227,8 +1227,11 @@ Aptos uses the existing Windows/Office font installation or Office font cache.
 Font selection changes body text only; heading fonts remain fixed.
 
 Notes and snapshots accept two-finger touchscreen pinch and touchpad pinch
-(Ctrl+wheel events) with smooth zoom from 50% to 300%, independent zoom values,
-and the existing +/- and Ctrl+0 controls. Custom page zoom scales the page while
+(Ctrl+wheel events) with smooth zoom from 50% to 300%. One wheel notch is 5% of
+the page on notes, notebooks and PDFs — a trackpad's smaller deltas add up to the
+same notch — and the PDF's +/− buttons and Ctrl+/− keys step the same 5%.
+Zoom values are kept per page kind: the note and its notebooks share one, and
+snapshots and PDFs keep their own. Custom page zoom scales the page while
 menus and tools retain their size. Native WebView2 pinch is also enabled for
 hardware gestures that bypass DOM wheel/touch handlers. Run `node tools/test-view-zoom.cjs` for gesture regression checks.
 
@@ -1258,9 +1261,15 @@ and tables one point smaller than body text. Snapshot leading is 1.5 at its
 default Aa rung, and body/table sizes change together in quarter-point steps.
 Desktop navigation, annotation and export controls remain available.
 
+The notes reader now reads in one face. Its default is Averia Serif Libre, and
+headings, body text, lists, bold-side lines and tables all follow the chosen Aa
+face, so a page cannot come out half serif and half sans; formula glyphs keep
+their symbol face. A preferences record written before this change falls back to
+the new default once, then keeps whatever face is picked afterwards. Snapshots
+keep their own default and font list.
+
 Desktop navigation, study tools, drawing controls, menus, home cards and bottom
-tabs now share the original Consumer PNG artwork in assets/icons/consumer.
-Icon controls use 36px hit areas, 24px artwork, 10px corners and 6px toolbar
+tabs now share the original Consumer PNG artwork in assets/icons/consumer.Icon controls use 36px hit areas, 24px artwork, 10px corners and 6px toolbar
 gaps, with matching hover/focus/active states. Dynamic controls keep the same
 artwork after reopening and preserve their labels, tooltips and disabled state.
 

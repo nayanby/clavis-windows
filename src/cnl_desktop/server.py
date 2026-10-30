@@ -227,8 +227,8 @@ def _clean_prefs(payload) -> dict:
     cleaned: dict = {}
     if payload.get("typeLadderVersion") == 2:
         cleaned["typeLadderVersion"] = 2
-    if payload.get("consumerViewerVersion") == 1:
-        cleaned["consumerViewerVersion"] = 1
+    if payload.get("consumerViewerVersion") in (1, 2):
+        cleaned["consumerViewerVersion"] = int(payload["consumerViewerVersion"])
 
     font = _prefs_choice(payload.get("font"), _VIEW_FONTS)
     if font:

@@ -6,7 +6,7 @@ const run=code=>vm.runInContext(code,context);
 run("var cnlPrefs=cnlNormalisePrefs({consumerViewerVersion:1,font:'aptos',snapshotFont:'open-sans',textScale:105,lineScale:100,paraScale:100})");
 assert.equal(run('cnlPrefs.textScale'),0);assert.equal(run('cnlPrefs.lineScale'),23);assert.equal(run('cnlPrefs.paraScale'),1600);
 assert.equal(run('cnlPrefs.snapshotLineScale'),22);assert.equal(run('cnlPrefs.snapshotTextScale'),0);
-assert.equal(run('cnlPrefs.font'),'aptos');assert.equal(run('cnlPrefs.snapshotFont'),'open-sans');
+assert.equal(run('cnlPrefs.font'),'averia-serif');assert.equal(run('cnlPrefs.snapshotFont'),'open-sans');
 assert.equal(run('CNL_SCALE_LADDERS.textScale.length'),13);
 assert.equal(run('CNL_SCALE_LADDERS.textScale[0]'),-1500);assert.equal(run('CNL_SCALE_LADDERS.textScale[12]'),1500);
 assert.equal(run('CNL_SCALE_LADDERS.lineScale.length'),17);
@@ -22,7 +22,8 @@ assert.equal(run('cnlPrefs.textScale'),250);assert.equal(run('cnlPrefs.lineScale
 console.log('Consumer defaults, all ladder bounds, quarter-point labels, migration and independent persisted values passed.');
 
 // Consumer PosterHtml defaults and scaling must remain independent of note Aa.
-assert.equal(run('cnlNormalisePrefs({}).font'),'lato');
+assert.equal(run('cnlNormalisePrefs({}).font'),'averia-serif');
+assert.equal(run("cnlNormalisePrefs({consumerViewerVersion:2,font:'aptos'}).font"),'aptos');
 assert.equal(run('cnlNormalisePrefs({}).snapshotFont'),'lato');
 const properties=new Map();
 context.cnl$=()=>({style:{removeProperty:key=>properties.delete(key),setProperty:(key,value)=>properties.set(key,value),getPropertyValue:key=>properties.get(key)||''}});
