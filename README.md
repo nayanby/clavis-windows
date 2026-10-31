@@ -1219,7 +1219,8 @@ source metadata, and merges with user quizzes without replacing them. Generated
 practice questions are separate from supplied past-exam recall questions.
 Quiz attempts still append to Performance.
 
-Run `python tools/test_study_navigation.py` for bank, migration and progress checks.
+Run `python tools/test_study_navigation.py` for bank, migration and progress checks
+and `python tools/check_study_nav.py` for the navigation itself.
 `build.bat` invokes `build.ps1`, which deploys the executable and runtime to
 `%USERPROFILE%\OneDrive\Cortex Windows` and does not copy or remove `data`.
 
