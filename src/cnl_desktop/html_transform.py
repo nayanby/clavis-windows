@@ -2497,16 +2497,9 @@ body[data-cnl-tab="create"] #createAiNoteBackdrop .folder-modal{
   margin:0 0 16px;padding:10px 12px;border-radius:10px;background:#E8EFF8;
   color:#28467C;font-size:13px;line-height:1.4;
 }
-.cnl-field-label{
-  margin:0 0 6px;font:600 12px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;
-  color:#667395;letter-spacing:.04em;text-transform:uppercase;
-}
-.cnl-study-select{
-  width:100%;margin:0 0 12px;padding:10px 12px;border-radius:10px;
-  border:1px solid var(--cnl-line,#dde1ef);background:#fff;font:inherit;
-}
-.cnl-study-actions{display:flex;gap:8px;margin:0 0 16px}
-.cnl-study-actions .folder-btn{flex:1;margin:0}
+/* The heading rows, their empty state and the box a deck or quiz opens inside
+   are the study pages' own furniture; the navigation that builds them, and the
+   bar, fields and buttons around them, are styled by study_navigation.py. */
 .cnl-study-row{
   display:flex;align-items:center;justify-content:space-between;gap:12px;
   width:100%;padding:14px 16px;margin:0 0 10px;text-align:left;cursor:pointer;
@@ -2520,6 +2513,9 @@ body[data-cnl-tab="create"] #createAiNoteBackdrop .folder-modal{
   margin-top:12px;background:#fff;border:1px solid var(--cnl-line,#dde1ef);
   border-radius:16px;padding:8px 12px 16px;min-height:120px;
 }
+/* The mount outlives whatever it holds - a closed deck leaves the div behind -
+   so an empty one would show as an empty white card under the list. */
+.cnl-study-mount:empty{display:none}
 body.view-reader #cnlTabBar,
 body.view-reader .cnl-tab-page,
 body.view-reader #createAiNoteBackdrop{display:none!important}

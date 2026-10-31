@@ -869,7 +869,10 @@ Copy, Save Standalone HTML, Create Folder and Upload New Document are hidden —
 the desktop app owns `data\files`, so folder pickers and upload have nothing to
 act on. Hidden with them are the two file inputs those buttons drive
 (`#homeDocumentInput` and `#masterFolderInput`), the master-folder row and the help
-text beside it, and `.chapter-meta`.
+text beside it, and `.chapter-meta`. Flashcards and Qbank put `.chapter-meta` back
+on their own chapter cards, because there the line is the coverage count — how many
+of a note's Heading 1s already have a deck or a quiz — rather than a repeat of the
+heading count the reader already shows.
 
 One line of that furniture is kept: `#formattedSaveStatus`, the count of notes the
 library scan found, which stays because it still says something true. That is why
@@ -1193,21 +1196,28 @@ python -m PyInstaller ClinicalNotesDesktop.spec --noconfirm ^
 
 ## Consumer Cortex study navigation
 
-Flashcards reviews due cards from all subjects or a selected subject using the existing
-spaced repetition settings. Create cards from the notes reader. Mixed review saves each
-card's schedule back into its original deck and shared progress file.
+Flashcards and Qbank are browsed the way Deep Dive browses notes: the subject
+grid first, then the chapters inside one, then the Heading 1s inside a chapter.
+`study_navigation.py` builds that tree in the page from the library records the
+reader already has (`record.headings`, level 1) plus the saved decks and quizzes
+from `/api/study-pack`, matching the two by folder, note stem and heading text
+with the same fold the server uses, so a row is the row the reader would find.
+A saved item whose note has been renamed or deleted still gets a chapter of its
+own rather than disappearing. Nothing new is stored and no note is opened to
+paint a level.
 
-Qbank opens with Solve and Create. Solve filters saved questions by exam, session,
-subjects and topics; topic labels include INI-SS and other question counts. Choose all
-matching questions or 5, 8, 12 or 20 for a mixed run. Completed runs append to Performance.
-The supplied consumer INI-SS Neurology bank contains 213 questions, retains source
-metadata, and merges with user quizzes without replacing them. Generated practice
-questions are separate from supplied past-exam recall questions.
+Each level carries the actions that were on the old dropdowns: review due cards
+globally or in one subject, the FSRS settings, make cards for a single heading,
+for a whole note or for a whole subject; on the Qbank side, solve a chapter's
+saved questions shuffled, write a quiz for one heading, for a note or for a
+subject, and generate a quiz from a topic with the configured provider. Chapter
+cards report coverage (`8/8 headings with cards`) and heading rows report what
+exists or name the gap (`No quiz yet - writes one from this heading`).
 
-Create offers notes or topic/keyword, question count, and Basic, Standard, Advanced or
-INI-SS depth. Notes creation covers missing quizzes in selected notes. Topic creation
-saves its resulting quiz under AI Practice. Generation uses the existing configured
-quiz provider and starts only when Create quiz is clicked.
+The supplied consumer INI-SS Neurology bank contains 213 questions, retains
+source metadata, and merges with user quizzes without replacing them. Generated
+practice questions are separate from supplied past-exam recall questions.
+Quiz attempts still append to Performance.
 
 Run `python tools/test_study_navigation.py` for bank, migration and progress checks.
 `build.bat` invokes `build.ps1`, which deploys the executable and runtime to

@@ -4733,12 +4733,14 @@ function cnlH1KindSpec(kind) {
   };
 }
 
-async function cnlRunLibraryH1(kind, selection = null, quizOptions = null) {
+// `onlyLabel` narrows the walk to one heading, so a tapped row uses this loop too.
+async function cnlRunLibraryH1(kind, selection = null, quizOptions = null, onlyLabel = null) {
   if (cnlH1Job.running) return;
   cnlH1Job = { running: true, cancel: false };
   window.cnlH1JobRunning = true;
   const flash = kind === 'flashcards';
   const poster = kind === 'poster';
+  const onlyFold = onlyLabel == null ? null : cnlFoldHeading(onlyLabel);
   const spec = cnlH1KindSpec(kind);
   const progress = cnlH1JobDialog(spec.making);
   let made = 0;
@@ -4766,8 +4768,11 @@ async function cnlRunLibraryH1(kind, selection = null, quizOptions = null) {
 
       for (let i = 0; i < h1s.length && !cnlH1Job.cancel && !fatal; i++) {
         const item = h1s[i];
+        if (onlyFold != null && cnlFoldHeading(item.label) !== onlyFold) continue;
         work++;
-        progress.bar.max = Math.max(work + (records.length - r - 1), 1);
+        progress.bar.max = onlyFold == null
+          ? Math.max(work + (records.length - r - 1), 1)
+          : 1;
         progress.bar.value = work;
         progress.count.textContent = work + ' headings';
         progress.file.textContent = (record.displayName || record.fileName || 'Note')
@@ -4858,7 +4863,9 @@ async function cnlRunLibraryH1(kind, selection = null, quizOptions = null) {
     return;
   }
   if (!work) {
-    cnlToast('No Heading 1s were found in the library.');
+    cnlToast(onlyFold == null
+      ? 'No Heading 1s were found in the library.'
+      : 'That heading is not in this note any more.');
     return;
   }
   cnlToast(made + ' heading' + (made === 1 ? '' : 's') + ' covered'
@@ -7297,12 +7304,12 @@ function cnlInstallChrome() {
   page(
     'cnlFlashPage',
     'Flashcards',
-    'Review due cards from all subjects or one subject. Create cards from the notes reader.'
+    'Subjects, then chapters, then the Heading 1s inside one - the way Deep Dive lists them. Open a heading to review its cards or to make them.'
   );
   page(
     'cnlQuizPage',
     'Qbank',
-    'Solve saved questions or create a new quiz from your notes.'
+    'Subjects, then chapters, then the Heading 1s inside one - the way Deep Dive lists them. Open a heading to take its quiz or to write one.'
   );
 
   document.addEventListener('keydown', event => {
@@ -7373,63 +7380,6 @@ async function cnlFetchStudyPack(kind) {
   }
 }
 
-function cnlLibraryFolders() {
-  const names = {};
-  (typeof pendingDocuments !== 'undefined' ? pendingDocuments : []).forEach(doc => {
-    const folder = String(doc.folderName || doc.subject || '').trim() || 'Unfiled';
-    names[folder] = true;
-  });
-  return Object.keys(names).sort((a, b) => a.localeCompare(b));
-}
-
-function cnlFillSubjectSelect(select, extra) {
-  if (!select) return;
-  const names = Array.from(new Set(cnlLibraryFolders().concat(extra || [])))
-    .filter(Boolean)
-    .sort((a, b) => a.localeCompare(b));
-  select.textContent = '';
-  if (!names.length) {
-    const opt = document.createElement('option');
-    opt.value = '';
-    opt.textContent = 'No subjects yet';
-    select.appendChild(opt);
-    select.disabled = true;
-    return;
-  }
-  select.disabled = false;
-  names.forEach(name => {
-    const opt = document.createElement('option');
-    opt.value = name;
-    opt.textContent = name;
-    select.appendChild(opt);
-  });
-}
-
-function cnlStudySetup(pageId) {
-  const page = cnl$('#' + pageId);
-  const setup = page && page.querySelector('.cnl-study-setup');
-  if (!setup) return null;
-  setup.textContent = '';
-  const label = document.createElement('div');
-  label.className = 'cnl-field-label';
-  label.textContent = 'Subject';
-  const select = document.createElement('select');
-  select.className = 'cnl-study-select';
-  const actions = document.createElement('div');
-  actions.className = 'cnl-study-actions';
-  const solve = document.createElement('button');
-  solve.type = 'button';
-  solve.className = 'folder-btn primary';
-  solve.textContent = 'Solve existing';
-  const create = document.createElement('button');
-  create.type = 'button';
-  create.className = 'folder-btn';
-  create.textContent = 'Create new';
-  actions.append(solve, create);
-  setup.append(label, select, actions);
-  return { select, solve, create };
-}
-
 function cnlListHint(list, text) {
   list.textContent = '';
   const empty = document.createElement('div');
@@ -7470,42 +7420,6 @@ async function cnlFlashDecksByFolder() {
   return by;
 }
 
-async function cnlPaintFlashPage() {
-  const page = cnl$('#cnlFlashPage');
-  const list = page && page.querySelector('.cnl-tab-list');
-  if (!list) return;
-  cnlRestoreStudyResult();
-  list.textContent = '';
-  const by = await cnlFlashDecksByFolder();
-  const setup = cnlStudySetup('cnlFlashPage');
-  if (!setup) return;
-  cnlFillSubjectSelect(setup.select, Object.keys(by));
-  cnlListHint(list, 'Choose a subject, then Solve existing or Create new.');
-  setup.solve.addEventListener('click', () => {
-    const folder = setup.select.value;
-    const group = by[folder];
-    if (!group || !group.entries.length) {
-      cnlListHint(list, 'No saved flashcards for this subject yet. Create new to make them.');
-      return;
-    }
-    list.textContent = '';
-    group.entries
-      .slice()
-      .sort((a, b) => String(a.documentName || '').localeCompare(String(b.documentName || ''))
-        || String(a.scopeLabel || '').localeCompare(String(b.scopeLabel || '')))
-      .forEach(entry => {
-        const cards = (entry.data && entry.data.cards) || [];
-        list.appendChild(cnlStudyRow(
-          String(entry.scopeLabel || entry.documentName || 'Deck'),
-          [entry.documentName, cards.length + ' card' + (cards.length === 1 ? '' : 's')]
-            .filter(Boolean).join(' \u00b7 '),
-          () => cnlOpenFlashDeck(entry)
-        ));
-      });
-  });
-  setup.create.addEventListener('click', () => cnlConfirmLibraryH1('flashcards'));
-}
-
 function cnlOpenFlashDeck(entry) {
   const cards = (entry && entry.data && entry.data.cards) || [];
   if (!cards.length || typeof window.aiRenderFlashcards !== 'function') {
@@ -7525,49 +7439,6 @@ function cnlOpenFlashDeck(entry) {
       }
     }
   );
-}
-
-async function cnlPaintQuizPage() {
-  const page = cnl$('#cnlQuizPage');
-  const list = page && page.querySelector('.cnl-tab-list');
-  if (!list) return;
-  cnlRestoreStudyResult();
-  list.textContent = '';
-  const pack = await cnlFetchStudyPack('quizzes');
-  const quizzes = (pack && pack.quizzes) || [];
-  const by = {};
-  quizzes.forEach(row => {
-    const folder = String(row.folder || 'Unfiled');
-    if (!by[folder]) by[folder] = [];
-    by[folder].push(row);
-  });
-  const setup = cnlStudySetup('cnlQuizPage');
-  if (!setup) return;
-  cnlFillSubjectSelect(setup.select, Object.keys(by));
-  cnlListHint(list, 'Choose a subject, then Solve existing or Create new.');
-  setup.solve.addEventListener('click', () => {
-    const folder = setup.select.value;
-    const rows = by[folder] || [];
-    if (!rows.length) {
-      cnlListHint(list, 'No saved quizzes for this subject yet. Create new to write them.');
-      return;
-    }
-    list.textContent = '';
-    rows
-      .slice()
-      .sort((a, b) => String(a.document || '').localeCompare(String(b.document || ''))
-        || String(a.headingText || '').localeCompare(String(b.headingText || '')))
-      .forEach(row => {
-        const count = Array.isArray(row.questions) ? row.questions.length : 0;
-        list.appendChild(cnlStudyRow(
-          String(row.headingText || 'Quiz'),
-          [row.document, count + ' question' + (count === 1 ? '' : 's')]
-            .filter(Boolean).join(' \u00b7 '),
-          () => cnlOpenSavedQuiz(row)
-        ));
-      });
-  });
-  setup.create.addEventListener('click', () => cnlConfirmLibraryH1('quiz'));
 }
 
 function cnlOpenSavedQuiz(row) {
