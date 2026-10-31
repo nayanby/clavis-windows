@@ -1,6 +1,8 @@
 $ErrorActionPreference = 'Stop'
 $workspaceRoot = $PSScriptRoot
-$deployRoot = 'C:\Users\nayan\OneDrive\Cortex Windows'
+# The installed copy lives beside the user's own OneDrive, so this is written out
+# rather than hard-coded to whoever first built the app.
+$deployRoot = Join-Path $env:USERPROFILE 'OneDrive\Cortex Windows'
 $packageRoot = Join-Path $workspaceRoot 'dist\Clinical Notes Library'
 Push-Location $workspaceRoot
 try {

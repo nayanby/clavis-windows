@@ -1221,7 +1221,7 @@ Quiz attempts still append to Performance.
 
 Run `python tools/test_study_navigation.py` for bank, migration and progress checks.
 `build.bat` invokes `build.ps1`, which deploys the executable and runtime to
-`C:\Users\nayan\OneDrive\Cortex Windows` and does not copy or remove `data`.
+`%USERPROFILE%\OneDrive\Cortex Windows` and does not copy or remove `data`.
 
 The desktop note viewer now uses the consumer Cortex reader style: locally bundled
 Source Sans Pro body text (16px / 1.5), Averia heading bars (23px / 20px),
