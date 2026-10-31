@@ -327,7 +327,9 @@ body.view-reader.cnl-reading-view.cnl-view-relaxed #paper#paper#paper .doc-block
   background: #f5f0f6 !important;
   background-color: #f5f0f6 !important;
   border: 0 !important;
-  border-bottom: 1px solid #DDE1EF !important;
+  /* The same line as a section head gets further down, for a BS1 that is not in
+     one and so keeps its lavender band. */
+  border-bottom: 0.5pt solid #AEAAAA !important;
 }
 body.view-reader.cnl-reading-view.cnl-view-relaxed #paper#paper#paper .doc-p.boldside1,
 body.view-reader.cnl-reading-view.cnl-view-relaxed #paper#paper#paper .word-boldside1{
@@ -637,6 +639,11 @@ body.view-reader #paper#paper#paper#paper .doc-root .cnl-bs-section > .doc-block
   border: 0 !important;
   box-shadow: none !important;
   background: transparent !important;
+}
+/* BoldSide 1 is the only level that keeps a rule under its own line: the head of
+   the section, separated from the text it governs. */
+body.view-reader #paper#paper#paper#paper .doc-root .cnl-bs-section > .doc-block.boldside1 {
+  border-bottom: 0.5pt solid #AEAAAA !important;
 }
 
 body.view-reader #paper#paper#paper#paper .doc-root {font-size:16.333333px!important}

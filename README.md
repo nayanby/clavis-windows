@@ -326,6 +326,12 @@ deliberately the opposite — `cnlPosterTarget()` sets `print-color-adjust:exact
 so a poster's own tints, the section banding and the table grid and striping
 included, do carry into its PDF and PNG.
 
+**BoldSide 1** is the only level with a rule under its own line: **0.5 pt** of the app's
+gray `#AEAAAA`, on the section head. It is declared in a four-`#paper` rule because the
+frame-removal rule that strips every section head's border is one too, and the later of
+the two decides. The width stays in points as asked: at 100 % display scaling the browser
+snaps it to one device pixel, and only a scaled display draws it under a pixel.
+
 The gap under a heading is tightened. When a **BoldSide 1, 2 or 3** paragraph
 directly follows an **H1**, an **H2** or a higher BoldSide, the space between the
 two is a fixed **12 px** — **8.4 px** as it renders, the paragraph scale reaching it
