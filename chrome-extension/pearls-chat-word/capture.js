@@ -1,6 +1,6 @@
 /* Read rendered chat content only. Never execute, click or submit chat content. */
 (() => {
-  const VERSION='1.0.41';
+  const VERSION='1.0.42';
   if (globalThis.PearlsCapture?.version===VERSION) return;
   const SKIP = 'button,script,style,noscript,textarea,input,select,nav,[role="button"],[data-pearls-ignore],.sr-only,[aria-hidden="true"]';
   const clean = value => String(value || '').replace(/\u00a0/g, ' ');
@@ -387,7 +387,49 @@
     }
     return groups;
   }
-  async function renderDiagramGroup(nodes, rangeParent) {
+  async function cropStyledTable(rendered, node) {
+    if (!rendered?.data) return rendered;
+    const rect = node.getBoundingClientRect();
+    if (!rect.width || !rect.height) return rendered;
+    const bounds = [];
+    const collect = element => {
+      if (isStyledTable(element) && element.matches('table')) {
+        bounds.push(element.getBoundingClientRect());
+        return;
+      }
+      const rows = visualTableRows(element);
+      if (rows) {
+        bounds.push(...rows.flat().map(cell => cell.getBoundingClientRect()));
+        return;
+      }
+      if (element.matches('caption,figcaption') || isTableNote(element)) {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        bounds.push(...range.getClientRects());
+        return;
+      }
+      for (const child of element.children) collect(child);
+    };
+    collect(node);
+    const visible = bounds.filter(box => box.width > 0 && box.height > 0);
+    if (!visible.length) return rendered;
+    const padding = 4;
+    const left = Math.max(0, Math.min(...visible.map(box => box.left)) - rect.left - padding);
+    const right = Math.min(rect.width, Math.max(...visible.map(box => box.right)) - rect.left + padding);
+    if (right <= left || right - left >= rect.width - 2) return rendered;
+    const bitmap = await createImageBitmap(await (await fetch(rendered.data)).blob());
+    try {
+      const scale = bitmap.width / rect.width;
+      const x = Math.floor(left * scale);
+      const width = Math.min(bitmap.width, Math.ceil(right * scale)) - x;
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = bitmap.height;
+      canvas.getContext('2d').drawImage(bitmap, x, 0, width, bitmap.height, 0, 0, width, bitmap.height);
+      return { data: canvas.toDataURL('image/png'), width: right - left, height: rect.height };
+    } finally { bitmap.close(); }
+  }
+  async function renderDiagramGroup(nodes, rangeParent, styledTable) {
     const parent = rangeParent || nodes[0].parentElement;
     if (!parent || nodes.some(node => rangeParent ? !parent.contains(node) : node.parentElement !== parent)) return null;
     const wrapper = document.createElement('div');
@@ -418,11 +460,10 @@
         img.loading = 'eager';
         return img.decode();
       }));
-      try {
-        const screenshot = await firefoxCrop(wrapper);
-        if (screenshot) return screenshot;
-      } catch { /* Fall back to the whole-element renderer. */ }
-      return await renderDiagram(wrapper);
+      let rendered;
+      try { rendered = await firefoxCrop(wrapper); } catch { /* Fall back to the whole-element renderer. */ }
+      rendered ||= await renderDiagram(wrapper);
+      return styledTable ? await cropStyledTable(rendered, wrapper) : rendered;
     } finally {
       wrapper.remove();
     }
@@ -904,7 +945,8 @@
               if ((item.branchPanel || item.styledTable) && entry?.node) {
                 try { rendered = await firefoxCrop(entry.node); } catch { /* Try the whole-element renderer below. */ }
               }
-              if (!rendered && entry) rendered = entry.nodes ? await renderDiagramGroup(entry.nodes, entry.rangeParent) : await renderDiagram(entry.node);
+              if (!rendered && entry) rendered = entry.nodes ? await renderDiagramGroup(entry.nodes, entry.rangeParent, item.styledTable) : await renderDiagram(entry.node);
+              if (item.styledTable && entry?.node) rendered = await cropStyledTable(rendered, entry.node);
               if(!rendered)throw Error('Diagram rendering failed');
               Object.assign(item,rendered);continue;
             }

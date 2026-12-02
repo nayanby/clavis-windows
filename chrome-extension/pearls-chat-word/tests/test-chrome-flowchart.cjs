@@ -41,6 +41,7 @@ const result=await page.evaluate(async({template,profile})=>{
  const tableBlocks=PearlsCapture.responseBlocks(tableFixture);
  if(tableBlocks.map(block=>block.type).join(',')!=='paragraph,image,paragraph,table'||!tableBlocks[1].alt.includes('Borderline hypertrophy'))throw Error('Only the styled table and its caption should be captured');
  const tableData=await PearlsCapture.resolveImages({messages:[{role:'assistant',blocks:tableBlocks}],warnings:[]});
+ if(tableBlocks[1].width>=tableFixture.getBoundingClientRect().width*0.75||tableBlocks[1].width<tableFixture.querySelector('table').getBoundingClientRect().width)throw Error('Table crop must remove side margins without clipping the table');
  const tableDoc=await PearlsWord.create(tableData,{single:true,title:'Styled table',templateBytes:new Uint8Array(template),profile});
  const tableZip=await JSZip.loadAsync(tableDoc.bytes);
  const tableXml=await tableZip.file('word/document.xml').async('string');
