@@ -1,6 +1,6 @@
 /* Read rendered chat content only. Never execute, click or submit chat content. */
 (() => {
-  const VERSION='1.0.39';
+  const VERSION='1.0.40';
   if (globalThis.PearlsCapture?.version===VERSION) return;
   const SKIP = 'button,script,style,noscript,textarea,input,select,nav,[role="button"],[data-pearls-ignore],.sr-only,[aria-hidden="true"]';
   const clean = value => String(value || '').replace(/\u00a0/g, ' ');
@@ -281,11 +281,40 @@
       && (style.fontStyle === 'italic' || emphasis);
   }
   function styledTableGraphic(node) {
-    if (isStyledTable(node)) return true;
+    if (isStyledTable(node) || isVisualTable(node)) return true;
     if (!node.matches('figure,div,section') || [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim())) return false;
     const children = [...node.children];
-    return children.length >= 1 && children.length <= 2 && children.some(isStyledTable)
-      && children.every(child => isStyledTable(child) || isTableNote(child));
+    const table = child => isStyledTable(child) || isVisualTable(child);
+    return children.length >= 1 && children.length <= 2 && children.some(table)
+      && children.every(child => table(child) || isTableNote(child));
+  }
+  function isVisualTable(node) {
+    if (!node.matches('div,section') || node.matches('.markdown,.prose,[data-message-author-role]')
+      || node.querySelector('table,svg,img,canvas,ul,ol,pre')) return false;
+    const children = [...node.children].filter(child => child.textContent.trim());
+    if (children.length < 3 || children.length > 80) return false;
+    const display = getComputedStyle(node).display;
+    const cells = /grid/.test(display) && children.every(child => !/grid|flex|table-row/.test(getComputedStyle(child).display))
+      ? children : children.flatMap(row => {
+        const style = getComputedStyle(row);
+        return /grid|flex|table-row/.test(style.display) && row.children.length >= 2 ? [...row.children] : [];
+      });
+    if (cells.length < 6) return false;
+    const rows = [];
+    for (const cell of cells) {
+      const bounds = cell.getBoundingClientRect();
+      if (!cell.textContent.trim() || bounds.width < 35 || bounds.height < 10) return false;
+      let row = rows.find(entries => Math.min(entries[0].bounds.bottom, bounds.bottom) - Math.max(entries[0].bounds.top, bounds.top) > 5);
+      if (!row) rows.push(row = []);
+      row.push({ cell, bounds });
+    }
+    const columns = rows[0].length;
+    if (rows.length < 3 || columns < 2 || columns > 8 || !rows.every(row => row.length === columns)) return false;
+    rows.forEach(row => row.sort((a, b) => a.bounds.left - b.bounds.left));
+    if (!rows.every(row => row.every(({ bounds }, index) => Math.abs(bounds.left - rows[0][index].bounds.left) <= 12))) return false;
+    const transparent = color => color === 'transparent' || color === 'rgba(0, 0, 0, 0)';
+    return cells.some(cell => [cell, ...cell.querySelectorAll('*')].some(part => !transparent(getComputedStyle(part).backgroundColor)))
+      || children.some(row => !transparent(getComputedStyle(row).backgroundColor));
   }
   function branchingFlowcharts(parent) {
     const groups = new Map();

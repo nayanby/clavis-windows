@@ -45,6 +45,11 @@ const result=await page.evaluate(async({template,profile})=>{
  const tableZip=await JSZip.loadAsync(tableDoc.bytes);
  const tableXml=await tableZip.file('word/document.xml').async('string');
  if((tableXml.match(/<w:drawing>/g)||[]).length!==1||!tableXml.includes('Plain table stays editable')||!tableXml.includes('Editable closing'))throw Error('Styled table must embed one Word image and preserve surrounding editable content');
+ tableFixture.innerHTML='<p>Editable opening</p><div style="display:grid;grid-template-columns:2fr 1fr;width:550px;margin:auto"><div style="background:#523c4d;color:white">Clinical setting</div><div style="background:#523c4d;color:white">Wall thickness</div><div>Adult without familial context</div><div style="background:#e2ede8">≥15 mm</div><div>First-degree relative</div><div style="background:#eee8df">13–14 mm</div><div>Children</div><div>Adjusted Z-score</div></div><p style="text-align:center;font-style:italic">Borderline hypertrophy requires supportive findings.</p><p>Editable closing</p>';
+ const visualBlocks=PearlsCapture.responseBlocks(tableFixture);
+ if(visualBlocks.map(block=>block.type).join(',')!=='paragraph,image,paragraph'||!visualBlocks[1].alt.includes('Borderline hypertrophy'))throw Error('A colored grid without table markup must export as one image with its caption');
+ await PearlsCapture.resolveImages({messages:[{role:'assistant',blocks:visualBlocks}],warnings:[]});
+ if(!visualBlocks[1].data?.startsWith('data:image/png;base64,'))throw Error('The colored grid must render as a PNG');
  tableFixture.remove();
  const fixture=document.querySelector('#fixture'),original=fixture.innerHTML,x=scrollX,y=scrollY;
  const connectors=document.createElement('div');
