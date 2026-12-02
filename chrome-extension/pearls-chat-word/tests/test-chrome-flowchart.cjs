@@ -50,6 +50,15 @@ const result=await page.evaluate(async({template,profile})=>{
  if(visualBlocks.map(block=>block.type).join(',')!=='paragraph,image,paragraph'||!visualBlocks[1].alt.includes('Borderline hypertrophy'))throw Error('A colored grid without table markup must export as one image with its caption');
  await PearlsCapture.resolveImages({messages:[{role:'assistant',blocks:visualBlocks}],warnings:[]});
  if(!visualBlocks[1].data?.startsWith('data:image/png;base64,'))throw Error('The colored grid must render as a PNG');
+ const cellGraphic='<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#596170"/><circle cx="32" cy="32" r="17" fill="#f0d29a"/></svg>';
+ tableFixture.innerHTML='<p>Editable opening</p><div style="display:grid;grid-template-columns:120px 100px 320px;align-items:center"><div>Disease</div><div>Pattern</div><div>Characteristic findings</div><div>Amyloidosis</div>'+cellGraphic+'<div><ul><li>Diffuse LGE</li><li>Increased ECV</li></ul></div><div>Sarcoidosis</div>'+cellGraphic+'<div><ul><li>Patchy nonischemic LGE</li></ul></div><div>Fabry disease</div>'+cellGraphic+'<div><ul><li>Reduced native T1</li></ul></div></div><p>Editable closing</p>';
+ const illustratedBlocks=PearlsCapture.responseBlocks(tableFixture);
+ if(illustratedBlocks.map(block=>block.type).join(',')!=='paragraph,image,paragraph')throw Error('Illustrated table cells and lists must stay together as one image');
+ await PearlsCapture.resolveImages({messages:[{role:'assistant',blocks:illustratedBlocks}],warnings:[]});
+ if(!illustratedBlocks[1].data?.startsWith('data:image/png;base64,'))throw Error('The illustrated table must render as a PNG');
+ tableFixture.innerHTML='<div style="display:grid;grid-template-columns:150px 150px"><div>Plain header 1</div><div>Plain header 2</div><div>Plain value 1</div><div>Plain value 2</div></div>';
+ const plainGrid=PearlsCapture.responseBlocks(tableFixture);
+ if(plainGrid.length!==1||plainGrid[0].type!=='table'||plainGrid[0].rows[1].cells.length!==2)throw Error('A text-only grid must become an editable Word table');
  tableFixture.remove();
  const fixture=document.querySelector('#fixture'),original=fixture.innerHTML,x=scrollX,y=scrollY;
  const connectors=document.createElement('div');

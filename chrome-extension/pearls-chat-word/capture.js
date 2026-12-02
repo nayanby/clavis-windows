@@ -1,6 +1,6 @@
 /* Read rendered chat content only. Never execute, click or submit chat content. */
 (() => {
-  const VERSION='1.0.40';
+  const VERSION='1.0.41';
   if (globalThis.PearlsCapture?.version===VERSION) return;
   const SKIP = 'button,script,style,noscript,textarea,input,select,nav,[role="button"],[data-pearls-ignore],.sr-only,[aria-hidden="true"]';
   const clean = value => String(value || '').replace(/\u00a0/g, ' ');
@@ -262,9 +262,9 @@
     if (!table.matches(tableSelector)) return false;
     if (table.getBoundingClientRect().height <= 0) return false;
     if (!table.matches('table')) {
-      return !!table.querySelector('[role="row"],[role="cell"],[role="columnheader"],[role="gridcell"]')
-        || (!table.querySelector('table') && table.children.length >= 2 && !!table.textContent.trim());
+      return !table.querySelector('table') && !!visualTableRows(table) && hasTableDecoration(table);
     }
+    if (table.querySelector('td img,td svg,td canvas,th img,th svg,th canvas')) return true;
     const background = getComputedStyle(table).backgroundColor;
     return [...table.querySelectorAll('thead,tr,th,td,th *,td *')].some(element => {
       const color = getComputedStyle(element).backgroundColor;
@@ -288,33 +288,48 @@
     return children.length >= 1 && children.length <= 2 && children.some(table)
       && children.every(child => table(child) || isTableNote(child));
   }
+  function hasTableDecoration(node) {
+    if (node.querySelector('img,svg,canvas')) return true;
+    const background = getComputedStyle(node).backgroundColor;
+    return [...node.querySelectorAll('*')].some(part => {
+      const color = getComputedStyle(part).backgroundColor;
+      return color !== background && color !== 'transparent' && color !== 'rgba(0, 0, 0, 0)';
+    });
+  }
   function isVisualTable(node) {
+    return !!visualTableRows(node) && hasTableDecoration(node);
+  }
+  function visualTableRows(node) {
     if (!node.matches('div,section') || node.matches('.markdown,.prose,[data-message-author-role]')
-      || node.querySelector('table,svg,img,canvas,ul,ol,pre')) return false;
-    const children = [...node.children].filter(child => child.textContent.trim());
-    if (children.length < 3 || children.length > 80) return false;
+      || node.querySelector('table,pre')) return false;
+    const hasContent = cell => cell.textContent.trim() || cell.matches('img,svg,canvas') || cell.querySelector('img,svg,canvas');
+    const children = [...node.children].filter(hasContent);
+    if (children.length < 2 || children.length > 80) return false;
+    if (node.matches(tableSelector)) {
+      const rows = [...node.querySelectorAll('[role="row"]')].map(row =>
+        [...row.children].filter(cell => cell.matches('[role="cell"],[role="gridcell"],[role="columnheader"],[role="rowheader"]')));
+      if (rows.length && rows.every(row => row.length)) return rows;
+    }
     const display = getComputedStyle(node).display;
     const cells = /grid/.test(display) && children.every(child => !/grid|flex|table-row/.test(getComputedStyle(child).display))
       ? children : children.flatMap(row => {
         const style = getComputedStyle(row);
         return /grid|flex|table-row/.test(style.display) && row.children.length >= 2 ? [...row.children] : [];
       });
-    if (cells.length < 6) return false;
+    if (cells.length < 4) return false;
     const rows = [];
     for (const cell of cells) {
       const bounds = cell.getBoundingClientRect();
-      if (!cell.textContent.trim() || bounds.width < 35 || bounds.height < 10) return false;
+      if (!hasContent(cell) || bounds.width < 35 || bounds.height < 10) return false;
       let row = rows.find(entries => Math.min(entries[0].bounds.bottom, bounds.bottom) - Math.max(entries[0].bounds.top, bounds.top) > 5);
       if (!row) rows.push(row = []);
       row.push({ cell, bounds });
     }
     const columns = rows[0].length;
-    if (rows.length < 3 || columns < 2 || columns > 8 || !rows.every(row => row.length === columns)) return false;
+    if (rows.length < 2 || columns < 2 || columns > 8 || !rows.every(row => row.length === columns)) return false;
     rows.forEach(row => row.sort((a, b) => a.bounds.left - b.bounds.left));
     if (!rows.every(row => row.every(({ bounds }, index) => Math.abs(bounds.left - rows[0][index].bounds.left) <= 12))) return false;
-    const transparent = color => color === 'transparent' || color === 'rgba(0, 0, 0, 0)';
-    return cells.some(cell => [cell, ...cell.querySelectorAll('*')].some(part => !transparent(getComputedStyle(part).backgroundColor)))
-      || children.some(row => !transparent(getComputedStyle(row).backgroundColor));
+    return rows.map(row => row.map(({ cell }) => cell));
   }
   function branchingFlowcharts(parent) {
     const groups = new Map();
@@ -506,6 +521,15 @@
         continue;
       }
       if(isDiagram(node)){flush();output.push(diagram(node));continue;}
+      const visualRows = visualTableRows(node);
+      if (visualRows) {
+        flush();
+        output.push({ type: 'table', rows: visualRows.map((row, index) => ({ cells: row.map(cell => ({
+          header: index === 0 || cell.matches('[role="columnheader"],[role="rowheader"]'),
+          colspan: 1, rowspan: 1, blocks: blocks(cell)
+        })) })) });
+        continue;
+      }
       if (/^h[1-6]$/.test(tag)) { flush(); addTextBlock(node, { type: 'heading', level: Number(tag[1]), runs: inlines(node) }); }
       else if (tag === 'p') {
         flush();
