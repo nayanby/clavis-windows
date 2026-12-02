@@ -1,6 +1,6 @@
 /* Read rendered chat content only. Never execute, click or submit chat content. */
 (() => {
-  const VERSION='1.0.42';
+  const VERSION='1.0.43';
   if (globalThis.PearlsCapture?.version===VERSION) return;
   const SKIP = 'button,script,style,noscript,textarea,input,select,nav,[role="button"],[data-pearls-ignore],.sr-only,[aria-hidden="true"]';
   const clean = value => String(value || '').replace(/\u00a0/g, ' ');
@@ -299,10 +299,11 @@
   function isVisualTable(node) {
     return !!visualTableRows(node) && hasTableDecoration(node);
   }
-  function visualTableRows(node) {
+  function visualTableRows(node, allowGallery = false) {
     if (!node.matches('div,section') || node.matches('.markdown,.prose,[data-message-author-role]')
       || node.querySelector('table,pre')) return false;
-    const hasContent = cell => cell.textContent.trim() || cell.matches('img,svg,canvas') || cell.querySelector('img,svg,canvas');
+    const hasGraphic = cell => cell.matches('img,picture,svg,canvas') || !!cell.querySelector('img,picture,svg,canvas');
+    const hasContent = cell => cell.textContent.trim() || hasGraphic(cell);
     const children = [...node.children].filter(hasContent);
     if (children.length < 2 || children.length > 80) return false;
     if (node.matches(tableSelector)) {
@@ -327,6 +328,9 @@
     }
     const columns = rows[0].length;
     if (rows.length < 2 || columns < 2 || columns > 8 || !rows.every(row => row.length === columns)) return false;
+    // A gallery can lay out all pictures in one grid row and their captions in another.
+    const graphicRows = rows.filter(row => row.some(({ cell }) => hasGraphic(cell)));
+    if (!allowGallery && !node.matches(tableSelector) && graphicRows.length && graphicRows.every(row => row.every(({ cell }) => hasGraphic(cell)))) return false;
     rows.forEach(row => row.sort((a, b) => a.bounds.left - b.bounds.left));
     if (!rows.every(row => row.every(({ bounds }, index) => Math.abs(bounds.left - rows[0][index].bounds.left) <= 12))) return false;
     return rows.map(row => row.map(({ cell }) => cell));
@@ -543,6 +547,18 @@
       }
       if (hidden(node)) continue;
       const tag = node.tagName.toLowerCase();
+      if (!node.matches(tableSelector) && node.querySelector('img')) {
+        const gallery = visualTableRows(node, true);
+        if (gallery?.length === 2 && gallery[0].every(cell => cell.matches('img'))
+          && gallery[1].every(cell => cell.matches('p,figcaption') && !cell.querySelector('img,svg,canvas'))) {
+          flush();
+          gallery[0].forEach((img, index) => {
+            output.push(image(img));
+            addTextBlock(gallery[1][index], { type: 'paragraph', runs: inlines(gallery[1][index]) });
+          });
+          continue;
+        }
+      }
       if (styledTableGraphic(node)) {
         flush();
         const item = diagram(node);

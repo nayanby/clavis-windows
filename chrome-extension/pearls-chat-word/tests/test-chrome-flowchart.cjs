@@ -60,6 +60,15 @@ const result=await page.evaluate(async({template,profile})=>{
  tableFixture.innerHTML='<div style="display:grid;grid-template-columns:150px 150px"><div>Plain header 1</div><div>Plain header 2</div><div>Plain value 1</div><div>Plain value 2</div></div>';
  const plainGrid=PearlsCapture.responseBlocks(tableFixture);
  if(plainGrid.length!==1||plainGrid[0].type!=='table'||plainGrid[0].rows[1].cells.length!==2)throw Error('A text-only grid must become an editable Word table');
+ const photo='data:image/svg+xml,'+encodeURIComponent(cellGraphic.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '));
+ tableFixture.innerHTML='<div style="display:grid;grid-template-columns:180px 180px"><img width="175" height="100" src="'+photo+'"><img width="175" height="100" src="'+photo+'"><p><em>Myocyte hypertrophy and disarray.</em></p><p><em>Interstitial myocardial fibrosis.</em></p></div>';
+ const gallery=PearlsCapture.responseBlocks(tableFixture);
+ if(gallery.map(block=>block.type).join(',')!=='image,paragraph,image,paragraph'||!gallery[1].runs[0].italic)throw Error('Each gallery caption must remain editable italic text below its picture');
+ const galleryData=await PearlsCapture.resolveImages({messages:[{role:'assistant',blocks:gallery}],warnings:[]});
+ const galleryDoc=await PearlsWord.create(galleryData,{single:true,title:'Gallery',templateBytes:new Uint8Array(template),profile});
+ const galleryZip=await JSZip.loadAsync(galleryDoc.bytes);
+ const galleryXml=await galleryZip.file('word/document.xml').async('string');
+ if((galleryXml.match(/<w:drawing>/g)||[]).length!==2||!galleryXml.includes('Interstitial myocardial fibrosis.'))throw Error('Word must retain the two images and editable caption text');
  tableFixture.remove();
  const fixture=document.querySelector('#fixture'),original=fixture.innerHTML,x=scrollX,y=scrollY;
  const connectors=document.createElement('div');
