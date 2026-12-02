@@ -1,6 +1,6 @@
 /* Read rendered chat content only. Never execute, click or submit chat content. */
 (() => {
-  const VERSION='1.0.30';
+  const VERSION='1.0.39';
   if (globalThis.PearlsCapture?.version===VERSION) return;
   const SKIP = 'button,script,style,noscript,textarea,input,select,nav,[role="button"],[data-pearls-ignore],.sr-only,[aria-hidden="true"]';
   const clean = value => String(value || '').replace(/\u00a0/g, ' ');
@@ -257,6 +257,36 @@
       return Math.abs(a.top - b.top) <= 12 && (a.right <= b.left + 2 || b.right <= a.left + 2);
     }));
   }
+  const tableSelector = 'table,[role="table"],[role="grid"],[data-d-component*="table" i]';
+  function isStyledTable(table) {
+    if (!table.matches(tableSelector)) return false;
+    if (table.getBoundingClientRect().height <= 0) return false;
+    if (!table.matches('table')) {
+      return !!table.querySelector('[role="row"],[role="cell"],[role="columnheader"],[role="gridcell"]')
+        || (!table.querySelector('table') && table.children.length >= 2 && !!table.textContent.trim());
+    }
+    const background = getComputedStyle(table).backgroundColor;
+    return [...table.querySelectorAll('thead,tr,th,td,th *,td *')].some(element => {
+      const color = getComputedStyle(element).backgroundColor;
+      return color !== background && color !== 'transparent' && color !== 'rgba(0, 0, 0, 0)';
+    });
+  }
+  function isTableNote(node) {
+    if (!node?.matches('figcaption,p,div') || hidden(node)) return false;
+    if (node.matches('figcaption')) return true;
+    const text = node.textContent.trim(), style = getComputedStyle(node);
+    const emphasis = node.children.length === 1 && node.firstElementChild.matches('em,i')
+      && node.firstElementChild.textContent.trim() === text;
+    return text.length > 0 && text.length <= 400 && style.textAlign === 'center'
+      && (style.fontStyle === 'italic' || emphasis);
+  }
+  function styledTableGraphic(node) {
+    if (isStyledTable(node)) return true;
+    if (!node.matches('figure,div,section') || [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim())) return false;
+    const children = [...node.children];
+    return children.length >= 1 && children.length <= 2 && children.some(isStyledTable)
+      && children.every(child => isStyledTable(child) || isTableNote(child));
+  }
   function branchingFlowcharts(parent) {
     const groups = new Map();
     const children = [...parent.childNodes].filter(node => node.nodeType === Node.ELEMENT_NODE ? !node.matches('br,[data-pearls-ignore]') : node.textContent.trim());
@@ -428,6 +458,18 @@
       }
       if (hidden(node)) continue;
       const tag = node.tagName.toLowerCase();
+      if (styledTableGraphic(node)) {
+        flush();
+        const item = diagram(node);
+        const note = node.nextElementSibling;
+        if (!node.querySelector('caption,figcaption') && isTableNote(note)) {
+          grouped.add(note);
+          diagramRenders.set(item.diagramId, { nodes: [node, note] });
+          item.alt += ' ' + note.textContent.trim();
+        }
+        output.push({ ...item, fullHeight: true, styledTable: true });
+        continue;
+      }
       if(imagePlaceholder(node)){flush();output.push({type:'image',pending:true,alt:'Image gallery is still loading'});continue;}
       if (isBranchPanel(node)) {
         flush();
@@ -806,7 +848,7 @@
             if(item.diagramId){
               const entry=diagramRenders.get(item.diagramId);
               let rendered;
-              if (item.branchPanel && entry?.node) {
+              if ((item.branchPanel || item.styledTable) && entry?.node) {
                 try { rendered = await firefoxCrop(entry.node); } catch { /* Try the whole-element renderer below. */ }
               }
               if (!rendered && entry) rendered = entry.nodes ? await renderDiagramGroup(entry.nodes, entry.rangeParent) : await renderDiagram(entry.node);

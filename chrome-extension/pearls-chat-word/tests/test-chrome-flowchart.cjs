@@ -35,6 +35,17 @@ if(process.env.PEARLS_BRANCH_EXPORT){
 const result=await page.evaluate(async({template,profile})=>{
  globalThis.chrome={runtime:{sendMessage:async request=>{if(request.type!=='PEARLS_CROP_VISUAL')throw Error('Only real screenshots allowed');return nativeScreenshot();}}};
  globalThis.html2canvas=()=>{throw Error('HTML rasterizer must not be used');};
+ const tableFixture=document.createElement('section');
+ tableFixture.innerHTML='<p>Editable opening</p><table style="margin:auto"><thead><tr style="background:#523c4d;color:white"><th>Clinical setting</th><th>Wall thickness</th></tr></thead><tbody><tr><td>Adult without familial context</td><td><span style="background:#e2ede8">≥15 mm</span></td></tr><tr><td>Children</td><td>Adjusted Z-score</td></tr></tbody></table><p style="text-align:center"><em>Borderline hypertrophy requires supportive findings.</em></p><p>Editable closing</p><table><tbody><tr><td>Plain table stays editable</td></tr></tbody></table>';
+ document.body.append(tableFixture);
+ const tableBlocks=PearlsCapture.responseBlocks(tableFixture);
+ if(tableBlocks.map(block=>block.type).join(',')!=='paragraph,image,paragraph,table'||!tableBlocks[1].alt.includes('Borderline hypertrophy'))throw Error('Only the styled table and its caption should be captured');
+ const tableData=await PearlsCapture.resolveImages({messages:[{role:'assistant',blocks:tableBlocks}],warnings:[]});
+ const tableDoc=await PearlsWord.create(tableData,{single:true,title:'Styled table',templateBytes:new Uint8Array(template),profile});
+ const tableZip=await JSZip.loadAsync(tableDoc.bytes);
+ const tableXml=await tableZip.file('word/document.xml').async('string');
+ if((tableXml.match(/<w:drawing>/g)||[]).length!==1||!tableXml.includes('Plain table stays editable')||!tableXml.includes('Editable closing'))throw Error('Styled table must embed one Word image and preserve surrounding editable content');
+ tableFixture.remove();
  const fixture=document.querySelector('#fixture'),original=fixture.innerHTML,x=scrollX,y=scrollY;
  const connectors=document.createElement('div');
  connectors.innerHTML='<p>Iron overload</p><p><span><img alt="⬇️"></span></p><p>Oxidative stress</p><div><img alt="↓"></div><p>Tissue fibrosis</p>';
