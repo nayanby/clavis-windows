@@ -1,6 +1,6 @@
 /* Read rendered chat content only. Never execute, click or submit chat content. */
 (() => {
-  const VERSION='1.0.43';
+  const VERSION='1.0.44';
   if (globalThis.PearlsCapture?.version===VERSION) return;
   const SKIP = 'button,script,style,noscript,textarea,input,select,nav,[role="button"],[data-pearls-ignore],.sr-only,[aria-hidden="true"]';
   const clean = value => String(value || '').replace(/\u00a0/g, ' ');
@@ -281,12 +281,35 @@
       && (style.fontStyle === 'italic' || emphasis);
   }
   function styledTableGraphic(node) {
-    if (isStyledTable(node) || isVisualTable(node)) return true;
+    if (isStyledTable(node) || isVisualTable(node) || coloredPanelBounds(node)) return true;
     if (!node.matches('figure,div,section') || [...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim())) return false;
     const children = [...node.children];
-    const table = child => isStyledTable(child) || isVisualTable(child);
+    const table = child => isStyledTable(child) || isVisualTable(child) || coloredPanelBounds(child);
     return children.length >= 1 && children.length <= 2 && children.some(table)
       && children.every(child => table(child) || isTableNote(child));
+  }
+  function coloredPanelBounds(node) {
+    if (!node.matches('div,section,figure') || node.matches('.markdown,.prose,[data-message-author-role]')
+      || node.querySelector('table,img,svg,canvas,ul,ol,pre') || node.textContent.trim().length > 1500) return null;
+    const boxes = [...node.querySelectorAll('div,section,p,span')].flatMap(element => {
+      const color = getComputedStyle(element).backgroundColor;
+      if (!element.textContent.trim() || color === 'transparent' || color === 'rgba(0, 0, 0, 0)') return [];
+      const rect = element.getBoundingClientRect();
+      return rect.width >= 55 && rect.height >= 14 && rect.height <= 125 ? [{ color, rect }] : [];
+    });
+    if (boxes.length < 3 || new Set(boxes.map(box => box.color)).size < 2) return null;
+    boxes.sort((a, b) => a.rect.top - b.rect.top || b.rect.width - a.rect.width);
+    const first = boxes[0].rect;
+    const left = Math.min(...boxes.map(box => box.rect.left));
+    const right = Math.max(...boxes.map(box => box.rect.right));
+    const bottom = Math.max(...boxes.map(box => box.rect.bottom));
+    if (first.width < (right - left) * 0.8 || !boxes.some(box => box.rect.top >= first.bottom - 2)) return null;
+    if ([...node.children].some(child => {
+      if (!child.textContent.trim() || isTableNote(child)) return false;
+      const rect = child.getBoundingClientRect();
+      return rect.top < first.top - 16 || rect.bottom > bottom + 16;
+    })) return null;
+    return { left, right, top: first.top, bottom, width: right - left, height: bottom - first.top };
   }
   function hasTableDecoration(node) {
     if (node.querySelector('img,svg,canvas')) return true;
@@ -412,6 +435,8 @@
         bounds.push(...range.getClientRects());
         return;
       }
+      const panel = coloredPanelBounds(element);
+      if (panel) bounds.push(panel);
       for (const child of element.children) collect(child);
     };
     collect(node);
