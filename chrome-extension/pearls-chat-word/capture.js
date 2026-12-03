@@ -1,6 +1,6 @@
 /* Read rendered chat content only. Never execute, click or submit chat content. */
 (() => {
-  const VERSION='1.0.44';
+  const VERSION='1.0.45';
   if (globalThis.PearlsCapture?.version===VERSION) return;
   const SKIP = 'button,script,style,noscript,textarea,input,select,nav,[role="button"],[data-pearls-ignore],.sr-only,[aria-hidden="true"]';
   const clean = value => String(value || '').replace(/\u00a0/g, ' ');
@@ -574,13 +574,29 @@
       const tag = node.tagName.toLowerCase();
       if (!node.matches(tableSelector) && node.querySelector('img')) {
         const gallery = visualTableRows(node, true);
+        let pairs;
         if (gallery?.length === 2 && gallery[0].every(cell => cell.matches('img'))
           && gallery[1].every(cell => cell.matches('p,figcaption') && !cell.querySelector('img,svg,canvas'))) {
+          pairs = gallery[0].map((img, index) => [img, gallery[1][index]]);
+        } else if (/grid|flex/.test(getComputedStyle(node).display) && node.children.length >= 2 && node.children.length <= 4) {
+          const cards = [...node.children];
+          const images = cards.map(card => card.matches('img') ? [card] : [...card.querySelectorAll('img')]);
+          if (images.every(list => list.length === 1)) {
+            const boxes = images.map(([img]) => img.getBoundingClientRect());
+            if (boxes.every((box, index) => box.width >= 50 && box.height >= 40 && Math.abs(box.top - boxes[0].top) < 12 &&
+              boxes.every((other, j) => index === j || box.right <= other.left + 2 || other.right <= box.left + 2))) {
+              pairs = cards.map((card, index) => [images[index][0], card.querySelector('figcaption,[data-testid*="caption"],p') || card]);
+            }
+          }
+        }
+        if (pairs) {
           flush();
-          gallery[0].forEach((img, index) => {
-            output.push(image(img));
-            addTextBlock(gallery[1][index], { type: 'paragraph', runs: inlines(gallery[1][index]) });
+          const cells = pairs.map(([img, caption]) => {
+            const runs = caption === img ? [] : [...caption.childNodes].flatMap(child => child.nodeType === Node.ELEMENT_NODE
+              && (child.matches('img,picture,svg,button') || child.querySelector('img,picture')) ? [] : inlines(child));
+            return { blocks: [image(img), ...(textOf(runs).trim() ? [{ type: 'paragraph', runs }] : [])] };
           });
+          output.push({ type: 'table', gallery: true, rows: [{ cells }] });
           continue;
         }
       }

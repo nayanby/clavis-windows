@@ -68,12 +68,15 @@ const result=await page.evaluate(async({template,profile})=>{
  const photo='data:image/svg+xml,'+encodeURIComponent(cellGraphic.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '));
  tableFixture.innerHTML='<div style="display:grid;grid-template-columns:180px 180px"><img width="175" height="100" src="'+photo+'"><img width="175" height="100" src="'+photo+'"><p><em>Myocyte hypertrophy and disarray.</em></p><p><em>Interstitial myocardial fibrosis.</em></p></div>';
  const gallery=PearlsCapture.responseBlocks(tableFixture);
- if(gallery.map(block=>block.type).join(',')!=='image,paragraph,image,paragraph'||!gallery[1].runs[0].italic)throw Error('Each gallery caption must remain editable italic text below its picture');
+ if(gallery.length!==1||!gallery[0].gallery||!gallery[0].rows[0].cells[0].blocks[1].runs[0].italic)throw Error('Gallery captions must stay editable in columns with their pictures');
  const galleryData=await PearlsCapture.resolveImages({messages:[{role:'assistant',blocks:gallery}],warnings:[]});
  const galleryDoc=await PearlsWord.create(galleryData,{single:true,title:'Gallery',templateBytes:new Uint8Array(template),profile});
  const galleryZip=await JSZip.loadAsync(galleryDoc.bytes);
  const galleryXml=await galleryZip.file('word/document.xml').async('string');
- if((galleryXml.match(/<w:drawing>/g)||[]).length!==2||!galleryXml.includes('Interstitial myocardial fibrosis.'))throw Error('Word must retain the two images and editable caption text');
+ if((galleryXml.match(/<w:drawing>/g)||[]).length!==2||(galleryXml.match(/<w:gridCol /g)||[]).length!==2||!galleryXml.includes('Interstitial myocardial fibrosis.'))throw Error('Word must retain the two images and editable caption text in columns');
+ tableFixture.innerHTML='<div style="display:flex;gap:10px">'+['Neuropathic ulcer','Ischemic ulcer','Neuroischemic ulcer'].map(caption=>'<figure style="margin:0"><img width="175" height="100" src="'+photo+'"><figcaption>'+caption+'</figcaption></figure>').join('')+'</div>';
+ const threeColumns=PearlsCapture.responseBlocks(tableFixture);
+ if(threeColumns.length!==1||threeColumns[0].rows[0].cells.length!==3||threeColumns[0].rows[0].cells[2].blocks[1].runs[0].text!=='Neuroischemic ulcer')throw Error('Three horizontally aligned figure cards must export with their corresponding captions');
  tableFixture.remove();
  const fixture=document.querySelector('#fixture'),original=fixture.innerHTML,x=scrollX,y=scrollY;
  const connectors=document.createElement('div');

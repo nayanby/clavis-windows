@@ -205,6 +205,7 @@
       }).join('');
     }
     table(table, options) {
+      if (table.gallery) return this.gallery(table, options);
       const matrix = [], starts = [];
       for (let rowIndex = 0; rowIndex < table.rows.length; rowIndex++) {
         matrix[rowIndex] ||= []; starts[rowIndex] ||= [];
@@ -245,6 +246,17 @@
       }
       return `<w:tbl><w:tblPr><w:tblStyle w:val="PearlsTable"/><w:tblW w:w="${width * count}" w:type="dxa"/><w:jc w:val="center"/><w:tblCellSpacing w:w="0" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblLook w:val="0220" w:firstRow="1" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr>${grid}${rows}</w:tbl>${options.table?'<w:p/>':''}`;
     }
+    gallery(table, options) {
+      const { cells } = table.rows[0];
+      const width = Math.floor((options.cellWidth || this.profile.contentWidthTwips) / cells.length);
+      const grid = cells.map(() => `<w:gridCol w:w="${width}"/>`).join('');
+      const columns = cells.map(cell => {
+        const content = this.blocks(cell.blocks, { ...options, cellWidth: Math.max(1, width - 120) });
+        return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/><w:vAlign w:val="top"/></w:tcPr>${content || '<w:p/>'}</w:tc>`;
+      }).join('');
+      const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(side => `<w:${side} w:val="nil"/>`).join('');
+      return `<w:tbl><w:tblPr><w:tblW w:w="${width * cells.length}" w:type="dxa"/><w:tblBorders>${borders}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid}</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>${columns}</w:tr></w:tbl>`;
+    }
     image(image, options) {
       const match = /^data:image\/png;base64,([\s\S]+)$/.exec(image.data || image.src || '');
       if (!match) {
@@ -254,7 +266,7 @@
       const name = 'image' + (++this.imageIndex) + '.png';
       this.zip.file('word/media/' + name, match[1], { base64: true });
       const id = this.relationship('image', 'media/' + name);
-      const maxWidth = this.profile.contentWidthTwips * 635;
+      const maxWidth = (options.cellWidth || this.profile.contentWidthTwips) * 635;
       // Give multi-step flowcharts extra height so their labels remain readable.
       const ratio = Math.max(1, image.width || 640) / Math.max(1, image.height || 480);
       const cy = Math.round(Math.min(image.flowchart || image.fullHeight ? 7200000 : 2160000, maxWidth / ratio));
