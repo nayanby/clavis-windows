@@ -648,7 +648,7 @@ body.view-reader #paper#paper#paper#paper .doc-root .cnl-bs-section > .doc-block
 
 body.view-reader #paper#paper#paper#paper .doc-root {font-size:16.333333px!important}
 body.view-reader #paper#paper#paper#paper .doc-root table,
-body.view-reader #paper#paper#paper#paper .doc-root table * {font-size:15px!important;line-height:1.5!important}
+body.view-reader #paper#paper#paper#paper .doc-root table :is(*,.doc-p *) {font-size:var(--cnl-notes-table-size,13px)!important;line-height:1.3696!important}
 
 /* Supplied Noto Serif for all BS heading levels and their Word runs. */
 body.view-reader #paper#paper#paper#paper .doc-root :is(.doc-p.boldside1,.doc-p.boldside2,.doc-p.boldside3,.word-boldside1,.word-boldside2,.word-boldside3),

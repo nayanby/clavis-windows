@@ -843,19 +843,18 @@ function cnlApplyPosterType() {
   page.style.removeProperty('font-family');
   page.style.setProperty('--cnl-snapshot-body-font', '"'+face+'"');
 
-  /* Consumer PosterHtml uses 12.25pt body, tables one point smaller,
-     and 1.5 leading at the snapshot's default Aa rung (22/16).
-     Keep notes and snapshots independent and carry tokens into exports. */
   const delta=cnlPrefs.snapshotTextScale/1000;
-  const line=cnlPrefs.snapshotLineScale/16;
-  const para=cnlPrefs.snapshotParaScale/1600;
-  const bodyLh=1.5*line/1.375;
+  const line=cnlPrefs.snapshotLineScale/CNL_PREFS_DEFAULT.snapshotLineScale;
+  const para=Math.SQRT2*cnlConsumerParagraphScale('snapshotParaScale');
+  const bodyLh=1.3696*line;
   const bodySize=(12.25+delta)+'pt';
   const paraAir=(0.1*cnlPrefs.snapshotParaScale/1000)+'em';
-  const tableSize=(11.25+delta)+'pt';
+  const tableSize=(10.25+delta)+'pt';
   page.style.setProperty('--cnl-snapshot-font-delta',String(delta*4/3)+'px');
-  page.style.setProperty('--cnl-snapshot-heading-lh',String(1.125*line/1.375));
+  page.style.setProperty('--cnl-snapshot-heading-lh',String(1.125*line));
   page.style.setProperty('--cnl-snapshot-paragraph-gap',String(para));
+  page.style.setProperty('--cnl-snapshot-prose-gap',8*para/1.4142125+'px');
+  page.style.setProperty('--cnl-snapshot-bullet-gap',3*para/1.4142125+'px');
   if (page.style.getPropertyValue('--body-size') === bodySize
       && page.style.getPropertyValue('--body-lh') === String(bodyLh)
       && page.style.getPropertyValue('--para-air') === paraAir
@@ -2353,6 +2352,10 @@ const CNL_PREFS_DEFAULT = {
 // Consumer TypeSettings: size is millipoints, line is sixteenths, paragraph is permille.
 const CNL_SCALE_STEP = {textScale:250,lineScale:1,paraScale:300,
   snapshotTextScale:250,snapshotLineScale:1,snapshotParaScale:300};
+function cnlConsumerParagraphScale(key, defaultOffset=0) {
+  const offset = (cnlPrefs[key] - CNL_PREFS_DEFAULT[key]) / CNL_SCALE_STEP[key];
+  return Math.pow(2, (offset + defaultOffset) / 2);
+}
 const CNL_SCALE_LADDERS = {
   textScale:Array.from({length:13},(_,i)=>(i-6)*250),
   lineScale:Array.from({length:17},(_,i)=>16+i),
@@ -3665,9 +3668,9 @@ function cnlTypeWrite(el,base,fontDeltaPt,lineTimes,restore=false){
     return;
   }
   if(!base.fs)return;
-  const size=base.fs+fontDeltaPt*4/3;
   const heading=el.closest('.h1,.h2,.h3,.h4,.boldside1,.boldside2,.boldside3,.word-h1,.word-h2,.word-h3,.word-h4,.word-boldside1,.word-boldside2,.word-boldside3');
-  const leading=size*(heading?1.125:1.5)*(lineTimes/1.5);
+  const size=(heading?base.fs:17)+fontDeltaPt*4/3;
+  const leading=size*(heading?1.125:1.3696)*lineTimes;
   el.style.setProperty('font-size',size+'px','important');
   el.style.setProperty('line-height',leading+'px','important');
   if(el.classList.contains('doc-list'))el.style.setProperty('--cnl-list-first-line-height',leading+'px');
@@ -3675,29 +3678,31 @@ function cnlTypeWrite(el,base,fontDeltaPt,lineTimes,restore=false){
 
 // The consumer bridge adds paragraph air as pixels, rather than scaling Word gaps.
 function cnlConsumerParagraphs(root){
-  const gap=cnlPrefs.paraScale/1600;
+  const gap=cnlConsumerParagraphScale('paraScale',1);
+  const proseGap=8*gap, bulletGap=3*gap;
   const headings='.h1,.h2,.h3,.h4,.boldside1,.boldside2,.boldside3';
   root.querySelectorAll('.doc-block').forEach(block=>{
     if(block.closest('table')||block.matches(headings))return;
     const list=block.querySelector(':scope > .doc-list');
-    const size=parseFloat(getComputedStyle(block).fontSize)||16;
+    const nextList=block.nextElementSibling?.querySelector(':scope > .doc-list');
+    const depth=Number(list?.getAttribute('data-list-level'))||0;
+    const nextDepth=Number(nextList?.getAttribute('data-list-level'))||0;
     block.style.setProperty('margin-top','0','important');block.style.setProperty('margin-bottom','0','important');
-    block.style.setProperty('padding-top',(list?0:0.05*size)+'px','important');
-    block.style.setProperty('padding-bottom',(list?6:14)*gap+'px','important');
+    block.style.setProperty('padding-top',(list&&!block.previousElementSibling?6*gap:0)+'px','important');
+    block.style.setProperty('padding-bottom',(list&&nextList?(depth||nextDepth?2*Math.SQRT2*gap:bulletGap):proseGap)+'px','important');
   });
   root.querySelectorAll('.doc-p').forEach(paragraph=>{
     if(paragraph.closest('table')||paragraph.closest(headings))return;
     const inBlock=paragraph.parentElement?.classList.contains('doc-block');
-    const size=parseFloat(getComputedStyle(paragraph).fontSize)||16;
-    paragraph.style.setProperty('margin-top',(inBlock?0:size*(cnlTypeBase.get(paragraph)?.lh||1.5)*0.1*cnlPrefs.paraScale/1000)+'px','important');
-    paragraph.style.setProperty('margin-bottom',(inBlock?0:14*gap)+'px','important');
+    paragraph.style.setProperty('margin-top','0','important');
+    paragraph.style.setProperty('margin-bottom',(inBlock?0:proseGap)+'px','important');
   });
-  let previousHeading=false,previous=null;
+  let previous=null;
   root.querySelectorAll('.doc-block,table').forEach(block=>{
     if(block.tagName!=='TABLE'&&block.closest('table'))return;
-    if(!block.matches(headings)){previousHeading=false;previous=block;return;}
+    if(!block.matches(headings)){previous=block;return;}
     const side=block.matches('.boldside2,.boldside3');
-    if(side&&previous){
+    if(previous){
       previous.style.setProperty('margin-bottom','0','important');previous.style.setProperty('padding-bottom','0','important');
       previous.querySelector(':scope > .doc-p')?.style.setProperty('margin-bottom','0','important');
       const box=previous.parentElement;
@@ -3706,12 +3711,14 @@ function cnlConsumerParagraphs(root){
         if(box.classList.contains('cnl-bs-section'))box.style.setProperty('padding-bottom','0','important');
       }
     }
-    block.style.setProperty('margin-top',(side||previousHeading?0:10*gap)+'px','important');
-    block.style.setProperty('margin-bottom',8*gap+'px','important');
-    block.style.setProperty('padding-top',(side?14:0)+'px','important');block.style.setProperty('padding-bottom','0','important');
+    const before=block.matches('.h2')?12:block.matches('.boldside1')?10:side?8:4;
+    block.style.setProperty('margin-top',(before*gap+(side?2:0))+'px','important');
+    const nextList=block.nextElementSibling?.querySelector(':scope > .doc-list');
+    block.style.setProperty('margin-bottom',(nextList?6*gap:proseGap)+'px','important');
+    block.style.setProperty('padding-top','0','important');block.style.setProperty('padding-bottom','0','important');
     const title=block.querySelector(':scope > .doc-p');
     if(title){title.style.setProperty('margin-top','0','important');title.style.setProperty('margin-bottom','0','important');}
-    previousHeading=true;previous=block;
+    previous=block;
   });
   root.querySelectorAll('.cnl-bs-section').forEach(section=>{
     section.style.setProperty('padding-bottom','0','important');
@@ -3741,7 +3748,7 @@ function cnlApplyReaderType(root) {
 
   const spec = cnlTypeSpec();
   const text = cnlPrefs.textScale/1000;
-  const line = cnlPrefs.lineScale/16;
+  const line = cnlPrefs.lineScale/CNL_PREFS_DEFAULT.lineScale;
   const idle = spec + '|' + text + '|' + line + '|' + cnlPrefs.paraScale;
 
   // A render must still walk: the nodes are new. A later prefs apply with the
@@ -3751,6 +3758,7 @@ function cnlApplyReaderType(root) {
   // moved.
   if (!root && cnlTypeIdle === idle) return;
   cnlTypeIdle = idle;
+  target.style.setProperty('--cnl-notes-table-size',(13+text*4/3)+'px');
 
   const nodes = [target].concat(cnl$$('*', target));
 
