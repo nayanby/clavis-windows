@@ -1,11 +1,48 @@
 """Qbank attempts and bookmarks are user data, independent of question files."""
 import copy
+from hashlib import sha256
 from pathlib import Path
 import threading
 import time
 from . import study_packs
 
 _LOCK=threading.RLock()
+
+
+def _chapter_job_path(data_root, key):
+    if not isinstance(key, str) or not key or len(key) > 2000:
+        raise ValueError('Invalid chapter identity.')
+    return data_root / 'study-data' / 'chapter-qbank-jobs' / (sha256(key.encode()).hexdigest() + '.json')
+
+
+def chapter_job(data_root, key):
+    with _LOCK:
+        path = _chapter_job_path(data_root, key)
+        if not path.exists():
+            return None
+        job = study_packs._read_json(path)
+        if not isinstance(job, dict):
+            raise ValueError('Could not read the saved chapter generation. Its checkpoint has been kept.')
+        return job
+
+
+def save_chapter_job(data_root, key, job):
+    with _LOCK:
+        path = _chapter_job_path(data_root, key)
+        if job is None:
+            path.unlink(missing_ok=True)
+            return
+        if not isinstance(job, dict):
+            raise ValueError('Invalid chapter generation checkpoint.')
+        count, made, questions = job.get('count'), job.get('madeAt'), job.get('questions')
+        if (type(count) is not int or not 1 <= count <= 200 or type(made) is not int or made <= 0
+                or not isinstance(questions, list) or len(questions) > count
+                or any(not isinstance(question, dict) for question in questions)):
+            raise ValueError('Invalid chapter generation checkpoint.')
+        previous = chapter_job(data_root, key)
+        if previous and (previous['madeAt'] != made or len(previous['questions']) > len(questions)):
+            raise ValueError('A newer chapter checkpoint already exists.')
+        study_packs._write_json(path, {'count': count, 'madeAt': made, 'questions': questions})
 
 
 def _path(data_root: Path):

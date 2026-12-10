@@ -113,6 +113,10 @@ body[data-cnl-tab="pearls"] #homeScreen{display:none!important}
 #cnlPearlBookmark[aria-pressed="true"]{background:#e7ddfa;color:#39236b}
 .cnl-pearls-format{display:inline-block;padding:3px 7px;border-radius:6px;background:#e0e9f7;color:#28467c;font:700 11px/1.2 system-ui,sans-serif}
 #cnlPearlsViewerFrame{position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:2147480000;background:#f5f4fa}
+#cnlPearlsViewerFrame.cnl-original-pearl{display:flex;flex-direction:column}
+.cnl-original-pearl-header{display:flex;align-items:center;gap:12px;padding:8px 16px}
+.cnl-original-pearl-header span{flex:1}
+.cnl-original-pearl iframe{width:100%;flex:1;min-height:0;border:0;background:white}
 body.cnl-pearls-viewer #cnlTabBar{display:none!important}
 body.cnl-pearls-viewer #paper .cnl-pearl-card{display:block;background:#fff;border:1px solid #d8dfef;border-radius:14px;padding:18px 20px;margin:0 0 18px;min-width:0;box-sizing:border-box}
 body.cnl-pearls-viewer #paper .cnl-pearl-card>.doc-block.h1:first-child{margin-top:0!important}
@@ -248,6 +252,27 @@ function cnlClosePearlsViewer(){
 
 function cnlOpenPearlsViewer(topic,subject,index=null){
   cnl$('#cnlPearlsViewerFrame')?.remove();
+  if(topic.format==='html' && index===null){
+    const viewer=document.createElement('section');viewer.id='cnlPearlsViewerFrame';viewer.className='cnl-original-pearl';
+    const header=document.createElement('header');header.className='cnl-original-pearl-header';
+    cnlStudyButton(header,'Back to Pearls',cnlClosePearlsViewer);
+    const label=document.createElement('span');label.textContent=topic.label;header.append(label);
+    const save=cnlStudyButton(header,'Save as Word',async()=>{
+      save.disabled=true;
+      try{
+        const response=await fetch('/api/pearls/save-word',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:topic.id})});
+        const result=await response.json();
+        if(!response.ok)throw new Error(result.error||'Could not save Word file.');
+        cnlToast('Saved Word file: Pearls/'+result.path);
+      }catch(error){cnlToast(error.message);}
+      finally{save.disabled=false;}
+    });
+    const original=document.createElement('iframe');
+    original.title=topic.label;original.setAttribute('sandbox','allow-scripts');
+    original.src='/pearls/original?'+new URLSearchParams({id:topic.id});
+    viewer.append(header,original);document.body.append(viewer);
+    return;
+  }
   const frame=document.createElement('iframe');
   frame.id='cnlPearlsViewerFrame';frame.title='Pearls viewer — '+topic.label;
   const query=new URLSearchParams({id:topic.id,subject:subject.name,label:topic.label});

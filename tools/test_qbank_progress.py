@@ -9,6 +9,22 @@ from cnl_desktop import qbank_progress as progress
 
 
 class ProgressTests(unittest.TestCase):
+    def test_chapter_checkpoint_survives_resume_and_rejects_stale_batch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            key = '["Cardiology","example"]'
+            initial = {'count': 12, 'madeAt': 10, 'questions': []}
+            self.assertIsNone(progress.chapter_job(root, key))
+            progress.save_chapter_job(root, key, initial)
+            reviewed = {**initial, 'questions': [{'question': str(i)} for i in range(10)]}
+            progress.save_chapter_job(root, key, reviewed)
+            self.assertEqual(progress.chapter_job(root, key), reviewed)
+            with self.assertRaises(ValueError):
+                progress.save_chapter_job(root, key, initial)
+            self.assertEqual(progress.chapter_job(root, key), reviewed)
+            progress.save_chapter_job(root, key, None)
+            self.assertIsNone(progress.chapter_job(root, key))
+
     def test_pause_submit_retry_and_bookmarks(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);bank='["Cardiology","CAD","Questions"]'

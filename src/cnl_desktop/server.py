@@ -372,9 +372,11 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- response helpers -------------------------------------------------
 
-    def _send(self, status: int, body: bytes, content_type: str) -> None:
+    def _send(self, status: int, body: bytes, content_type: str, *, content_security_policy: str = "") -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
+        if content_security_policy:
+            self.send_header("Content-Security-Policy", content_security_policy)
         # HTTP/1.1 keep-alive depends on an accurate length on every response.
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -410,6 +412,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(200, pearls.catalog(self.app.data_root))
             elif route == "/api/qbank-progress":
                 self._send_json(200, qbank_progress.read(self.app.data_root))
+            elif route == "/api/chapter-qbank-job":
+                try:
+                    self._send_json(200, qbank_progress.chapter_job(self.app.data_root, (query.get('key') or [''])[0]))
+                except ValueError as err:
+                    self._send_json(400, {'error': str(err)})
             elif route == "/pearls/viewer":
                 target = pearls.resolve(self.app.data_root / 'Pearls', (query.get('id') or [''])[0])
                 if target is None:
@@ -425,6 +432,15 @@ class Handler(BaseHTTPRequestHandler):
                         self._send(200, pearls.word_document(target), DOCX_MIME)
                     except ValueError as err:
                         self._send_json(400, {'error': str(err)})
+            elif route == "/pearls/original":
+                target = pearls.resolve(self.app.data_root / 'Pearls', (query.get('id') or [''])[0])
+                if target is None or target.suffix.lower() not in {'.html', '.htm'}:
+                    self._send_json(404, {'error': 'HTML Pearl not found.'})
+                else:
+                    self._send(200, target.read_bytes(), 'text/html; charset=utf-8',
+                               content_security_policy="sandbox allow-scripts; default-src 'none'; "
+                               "script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                               "img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'")
             elif route == "/api/posters":
                 self._serve_posters()
             elif route == "/api/h1-coverage":
@@ -496,6 +512,14 @@ class Handler(BaseHTTPRequestHandler):
                 if body is not None:
                     try:self._send_json(200,qbank_progress.update(self.app.data_root,body))
                     except (ValueError,OSError) as err:self._send_json(400,{'error':str(err)})
+            elif parsed.path == "/api/chapter-qbank-job":
+                body = self._read_json(5*1024*1024)
+                if body is not None:
+                    try:
+                        qbank_progress.save_chapter_job(self.app.data_root, body.get('key'), body['job'])
+                        self._send_json(200, {'saved': True})
+                    except (KeyError, ValueError, OSError) as err:
+                        self._send_json(400, {'error': str(err)})
             elif parsed.path == "/api/pearls/save-word":
                 body = self._read_json(16384)
                 if body is not None:

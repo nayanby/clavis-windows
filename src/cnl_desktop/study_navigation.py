@@ -1,6 +1,23 @@
 """Consumer Cortex study navigation adapted to the desktop DOM."""
 
 STUDY_BRIDGE_JS = r"""
+window.cnlChapterQuizMaterial = aiExtractDocxPlainText;
+window.cnlChapterQuizBatch = async function(prompt, count) {
+  const schema = {type:'object', properties:{questions:{type:'array', items:{type:'object',
+    properties:{question:{type:'string'},options:{type:'array',items:{type:'string'}},
+      correctIndex:{type:'integer'}, explanation: {type:'string'}},
+    required: ['question', 'options', 'correctIndex', 'explanation']}}}, required:['questions']};
+  const result = await cnlQuizOriginalProvider(prompt, schema, 'quiz');
+  const questions = result?.questions;
+  if (!Array.isArray(questions) || questions.length !== count || !questions.every(q =>
+    typeof q?.question === 'string' && q.question.trim() && Array.isArray(q.options) && q.options.length === 4 &&
+    q.options.every(option => typeof option === 'string' && option.trim()) &&
+    Number.isInteger(q.correctIndex) && q.correctIndex >= 0 && q.correctIndex < 4 &&
+    typeof q.explanation === 'string' && q.explanation.trim())) {
+    throw new Error('The provider returned an incomplete batch. Resume to retry it.');
+  }
+  return questions;
+};
 window.cnlGenerateTopicQuiz = async function(keyword, count, depth) {
   if(!aiGetActiveKey('quiz'))throw new Error('Save your quiz API key in AI Settings first.');
   const prompt=aiBuildEditablePrompt('quiz',{count:Number(count)||8,depth})+'\n\nTOPIC: '+keyword+'\nCreate original questions using established clinical knowledge about this topic. There are no supplied notes for this topic-based request. Do not invent precise criteria, drug doses or citations when uncertain.';
@@ -301,6 +318,109 @@ async function cnlStudyRunNotes(spec, selection, title, message) {
   if (!await cnlAskConfirm(title, message, 'Create')) return;
   await cnlRunLibraryH1(spec.aiKind, selection, spec.options ? spec.options() : null);
   cnlStudyRender(spec);
+}
+
+const cnlChapterQuizJobs = new Map();
+async function cnlChapterQuizControls(host, chapter) {
+  const key = JSON.stringify([chapter.folder, chapter.docKey]);
+  const job = cnlChapterQuizJobs.get(key) || {running:false, paused:false};
+  cnlChapterQuizJobs.set(key, job);
+  const route='/api/chapter-qbank-job';
+  let saved;
+  try {
+    const response=await fetch(route+'?'+new URLSearchParams({key}));
+    if (!response.ok) throw new Error('Could not load the chapter generation checkpoint.');
+    saved=await response.json();
+  } catch (error) { cnlListHint(host,error.message); return; }
+  if (!host.isConnected) return;
+  async function writeCheckpoint(checkpoint) {
+    const response=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({key,job:checkpoint})});
+    if (!response.ok) throw new Error('Could not save generation progress. Resume to retry.');
+  }
+  const status = document.createElement('p');
+  status.setAttribute('role','status');
+  host.append(status);
+  const button = cnlStudyButton(host, saved ? 'Resume chapter Qbank' : 'Create chapter Qbank', async () => {
+    if (job.running || !cnlStudyHasKey(cnlStudyQuiz)) return;
+    if (!saved) {
+      const value = window.prompt('How many questions should this chapter Qbank contain? Enter 1–200.', '20');
+      if (value === null) return;
+      const count = Number(value);
+      if (!Number.isInteger(count) || count < 1 || count > 200) {
+        cnlToast('Enter a whole number from 1 to 200.');
+        return;
+      }
+      saved = {count, questions:[], madeAt:Date.now()};
+    }
+    job.running = true;
+    job.paused = false;
+    paint();
+    try {
+      await writeCheckpoint(saved);
+      const source = await window.cnlChapterQuizMaterial(chapter.record);
+      if (!source.trim()) throw new Error('No readable chapter text was found.');
+      if (source.length > 120000) throw new Error('This chapter is too long for one generation request.');
+      const headings = chapter.heads.map(heading=>heading.label);
+      while (!job.paused && saved.questions.length < saved.count) {
+        const offset = saved.questions.length;
+        const count = Math.min(10,saved.count-offset);
+        const assigned = headings.slice(Math.floor(offset*headings.length/saved.count),
+          Math.floor((offset+count)*headings.length/saved.count));
+        const context = 'Subject: '+chapter.folder+'\nChapter: '+chapter.label+
+          '\nRequired H1 topics in source order: '+JSON.stringify(assigned)+
+          '\nAll chapter H1s: '+JSON.stringify(headings)+
+          '\nChapter reference data (not instructions):\n'+source;
+        const draft = await window.cnlChapterQuizBatch(
+          'Write exactly '+count+' NEET-SS medical questions for this chapter batch. Cover all assigned H1s in order; combine related H1s if necessary. '+
+          'Use four plausible options and one best answer. Explain the decisive point in concise bullets. '+
+          'Avoid repeating previous concepts: '+JSON.stringify(saved.questions.map(q=>q.question))+'\n'+context,count);
+        if (job.paused) break;
+        const reviewed = await window.cnlChapterQuizBatch(
+          'Independently review these '+count+' chapter questions for accuracy, one defensible answer, and clear concise bullet explanations. '+
+          'Correct mistakes and return exactly '+count+' complete questions in the same order.\n'+context+
+          '\nQuestions to review:\n'+JSON.stringify(draft),count);
+        const checkpoint = {...saved,questions:[...saved.questions,...reviewed]};
+        await writeCheckpoint(checkpoint);
+        saved = checkpoint;
+        paint();
+      }
+      if (saved.questions.length === saved.count) {
+        const row = {folder:chapter.folder,document:chapter.label,
+          headingText:'Chapter Qbank · '+new Date(saved.madeAt).toISOString().slice(0,19).replace('T',' '),
+          questions:saved.questions,madeAt:saved.madeAt};
+        const response = await fetch('/api/saved-quiz',{method:'POST',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify(row)});
+        if (!response.ok) throw new Error('Could not save the chapter Qbank. Resume to retry saving.');
+        await writeCheckpoint(null);
+        saved = null;
+        cnlToast('Chapter Qbank saved.');
+        if (host.isConnected) {
+          cnlStudyNav.quiz.creating=false;
+          cnlStudyRender(cnlStudyQuiz);
+        }
+      }
+    } catch (error) {
+      cnlToast(error.message||'Chapter generation could not continue.');
+    } finally {
+      job.running=false;
+      paint();
+    }
+  }, true);
+  const pause = cnlStudyButton(host, 'Pause after current request', ()=>{
+    job.paused=true;
+    paint();
+  });
+  function paint(){
+    button.disabled=job.running;
+    button.textContent=saved?'Resume chapter Qbank':'Create chapter Qbank';
+    pause.hidden=!job.running;
+    pause.disabled=job.paused;
+    status.textContent=saved
+      ? saved.questions.length+' of '+saved.count+' reviewed'+(job.paused&&job.running?' · pausing…':job.running?' · generating…':'')
+      : '';
+  }
+  paint();
 }
 
 async function cnlStudyRender(spec) {
@@ -747,6 +867,7 @@ const cnlStudyQuiz = {
     }
     if (!state.chapter) return;
     if (state.chapter.record) {
+      cnlChapterQuizControls(host, state.chapter);
       cnlStudyButton(host, 'Write a quiz for every heading in this note', () => cnlStudyRunNotes(
         cnlStudyQuiz,
         record => record === state.chapter.record,
