@@ -152,7 +152,7 @@ def _clean_layout(payload) -> dict:
 # the reader keeps three scales, which are controls again; the poster's own three are
 # still baked into the client at the values the app was being read at, so nothing
 # offers them and nothing posts them.
-_VIEW_FONTS = ("averia", "inter", "averia-serif", "averia-sans", "noto-serif", "lato", "open-sans", "aptos")
+_VIEW_FONTS = ("arial", "helvetica", "roboto", "averia", "inter", "averia-serif", "averia-sans", "noto-serif", "lato", "open-sans", "aptos")
 
 # What a record saved while those three were controls still carries. Dropping them on
 # the way through a save is what stops them being merged forward forever, which is the

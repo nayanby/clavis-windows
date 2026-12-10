@@ -110,6 +110,7 @@ body[data-cnl-tab="pearls"] #homeScreen{display:none!important}
  padding:10px 12px;min-height:54px;border:1px solid #d6def1;border-radius:12px;
  background:linear-gradient(110deg,#f2f5fc,#eaf0fa);color:#292664;cursor:pointer;font:700 17px/1.25 "Averia Serif Libre",serif}
 #cnlPearlsPage .cnl-pearls-number{display:grid;place-items:center;flex:0 0 32px;height:32px;background:#d9e2f3;border-radius:8px}
+#cnlPearlBookmark[aria-pressed="true"]{background:#e7ddfa;color:#39236b}
 .cnl-pearls-format{display:inline-block;padding:3px 7px;border-radius:6px;background:#e0e9f7;color:#28467c;font:700 11px/1.2 system-ui,sans-serif}
 #cnlPearlsViewerFrame{position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:2147480000;background:#f5f4fa}
 body.cnl-pearls-viewer #cnlTabBar{display:none!important}
@@ -120,10 +121,18 @@ body.cnl-pearls-viewer #paper .cnl-pearl-card>.doc-block.h1:first-child{margin-t
 """
 
 PEARLS_JS=r"""
-const cnlPearlsNav={subject:'',topic:'',request:0};
+const cnlPearlsNav={subject:'',topic:'',request:0,bookmarks:false};
+const CNL_PEARL_BOOKMARKS='cnl.pearls.bookmarks.v1';
+
+function cnlPearlBookmarks(){
+  try{
+    const list=JSON.parse(localStorage.getItem(CNL_PEARL_BOOKMARKS)||'[]');
+    return Array.isArray(list)?list.filter(item=>item&&typeof item.id==='string'&&Number.isInteger(item.index)):[];
+  }catch(_){return [];}
+}
 
 function cnlPearlsChoose(subject,topic=''){
-  cnlPearlsNav.subject=subject;cnlPearlsNav.topic=topic;cnlPaintPearlsPage();
+  cnlPearlsNav.subject=subject;cnlPearlsNav.topic=topic;cnlPearlsNav.bookmarks=false;cnlPaintPearlsPage();
 }
 
 async function cnlPaintPearlsPage(){
@@ -153,10 +162,27 @@ async function cnlPaintPearlsPage(){
     let topic=subject.topics.find(t=>t.id===cnlPearlsNav.topic);
     if(!topic)cnlPearlsNav.topic='';
     const bar=document.createElement('div');bar.className='cnl-pearls-bar';
-    const back=cnlStudyButton(bar,topic?'Back to topics':'Back to subjects',()=>cnlPearlsChoose(topic?subject.name:''));
+    const subview=topic||cnlPearlsNav.bookmarks;
+    cnlStudyButton(bar,subview?'Back to topics':'Back to subjects',()=>cnlPearlsChoose(subview?subject.name:''));
     const path=document.createElement('div');path.className='cnl-pearls-path';
     path.textContent=['Pearls',subject.name,topic?.label].filter(Boolean).join(' › ');bar.append(path);host.append(bar);
+    if(cnlPearlsNav.bookmarks){
+      const bookmarks=cnlPearlBookmarks();
+      let shown=0;
+      for(const collection of subject.topics){
+        const matches=bookmarks.filter(item=>item.id===collection.id).sort((a,b)=>a.index-b.index);
+        if(!matches.length)continue;
+        const heading=document.createElement('h3');heading.textContent=collection.label;host.append(heading);
+        for(const item of matches){
+          cnlStudyButton(host,item.label,()=>cnlOpenPearlsViewer(collection,subject,item.index));
+          shown++;
+        }
+      }
+      if(!shown)cnlListHint(host,'No bookmarked Pearls in this subject.');
+      return;
+    }
     if(!topic){
+      cnlStudyButton(bar,'Bookmarks',()=>{cnlPearlsNav.bookmarks=true;cnlPaintPearlsPage();});
       const list=document.createElement('div');list.className='cnl-pearls-topics';
       subject.topics.forEach((t,index)=>{
         const button=document.createElement('button');button.type='button';button.className='cnl-pearls-topic';
@@ -181,7 +207,8 @@ function cnlInstallPearls(){
   const tab=document.createElement('button');tab.type='button';tab.className='cnl-tab';tab.dataset.cnlTab='pearls';
   const icon=document.createElement('span');icon.className='cnl-tab-icon';icon.innerHTML=cnlPngIcon('book');
   const label=document.createElement('span');label.textContent='Pearls';tab.append(icon,label);
-  tab.addEventListener('click',()=>cnlSetTab('pearls'));tabs.append(tab);
+  tab.addEventListener('click',()=>cnlSetTab('pearls'));
+  tabs.insertBefore(tab,tabs.querySelector('[data-cnl-tab="quiz"]'));
   const drawer=cnl$('#cnlDrawer');
   if(drawer){
     const row=document.createElement('button');row.type='button';row.className='cnl-drawer-row';
@@ -219,11 +246,12 @@ function cnlClosePearlsViewer(){
   cnlPaintPearlsPage();
 }
 
-function cnlOpenPearlsViewer(topic,subject){
+function cnlOpenPearlsViewer(topic,subject,index=null){
   cnl$('#cnlPearlsViewerFrame')?.remove();
   const frame=document.createElement('iframe');
   frame.id='cnlPearlsViewerFrame';frame.title='Pearls viewer — '+topic.label;
   const query=new URLSearchParams({id:topic.id,subject:subject.name,label:topic.label});
+  if(Number.isInteger(index)&&index>=0)query.set('heading',String(index));
   frame.src='/pearls/viewer?'+query;
   document.body.append(frame);
 }
@@ -266,11 +294,47 @@ async function cnlBootPearlsViewer(){
       serverRelativePath:'Pearls - '+subject+'/'+name,serverFresh:true};
     pendingDocuments.push(record);
     currentSubject=record.folderName;currentReaderDocKey=key;
-    await openPendingDocument(key);
+    const heading=params.get('heading');
+    await openPendingDocument(key,heading!==null&&/^\d+$/.test(heading)?Number(heading):null);
     setAppView('reader');renderReaderSidebar(record);
     const back=cnl$('#headerBackBtn');if(back){back.hidden=false;back.disabled=false;back.title='Back to Pearls';back.setAttribute('aria-label','Back to Pearls');}
+    const actions=cnl$('.reader-header-actions');
+    if(actions){
+      const button=document.createElement('button');button.type='button';button.className='icon-btn reader-only';
+      button.id='cnlPearlBookmark';button.innerHTML=cnlPngIcon('star');
+      const current=()=>{
+        const root=cnl$('#paper .doc-root');
+        const heads=root?headingElements(root):[];
+        const index=Math.min(heads.length-1,Number(window.cnlCurrentHeadingIndex)||0);
+        for(let i=index;i>=0;i--){
+          if(!heads[i].classList.contains('h1'))continue;
+          return {id,index:i,label:heads[i].dataset.headingText||heads[i].textContent.trim()||label};
+        }
+        return {id,index:-1,label};
+      };
+      const refresh=()=>{
+        const item=current(), active=cnlPearlBookmarks().some(entry=>entry.id===id&&entry.index===item.index);
+        button.setAttribute('aria-pressed',String(active));
+        button.title=active?'Remove Pearl bookmark':'Bookmark this Pearl';
+        button.setAttribute('aria-label',button.title);
+      };
+      button.addEventListener('focus',refresh);
+      button.addEventListener('click',()=>{
+        const item=current(), bookmarks=cnlPearlBookmarks();
+        const index=bookmarks.findIndex(entry=>entry.id===id&&entry.index===item.index);
+        if(index<0)bookmarks.push(item);else bookmarks.splice(index,1);
+        try{localStorage.setItem(CNL_PEARL_BOOKMARKS,JSON.stringify(bookmarks));refresh();}
+        catch(_){cnlToast('Could not save the Pearl bookmark.');}
+      });
+      actions.prepend(button);refresh();
+      const paper=cnl$('#paper');
+      let lastHeading=window.cnlCurrentHeadingIndex;
+      paper?.addEventListener('scroll',()=>{
+        if(lastHeading===window.cnlCurrentHeadingIndex)return;
+        lastHeading=window.cnlCurrentHeadingIndex;refresh();
+      },{passive:true,capture:true});
+    }
     if(isHtml){
-      const actions=cnl$('.reader-header-actions');
       const format=document.createElement('span');format.className='cnl-pearls-format';format.textContent='HTML';
       const save=document.createElement('button');save.type='button';save.className='icon-btn reader-only';save.id='cnlPearlsSaveWord';
       save.title='Save as Word';save.setAttribute('aria-label','Save as Word');

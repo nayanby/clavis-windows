@@ -2487,6 +2487,8 @@ body.view-home[data-cnl-home="landing"] #breadcrumb{display:none!important}
   border-top:1px solid var(--cnl-line,#dde1ef);
 }
 body.view-home[data-cnl-home="landing"][data-cnl-tab="home"] #cnlTabBar,
+body.view-home[data-cnl-tab="notes"] #cnlTabBar,
+body.view-subject[data-cnl-tab="notes"] #cnlTabBar,
 body.view-home[data-cnl-tab="flash"] #cnlTabBar,
 body.view-home[data-cnl-tab="quiz"] #cnlTabBar,
 body.view-home[data-cnl-tab="create"] #cnlTabBar{display:flex}
