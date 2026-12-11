@@ -42,6 +42,64 @@
    tile.addEventListener('keydown',event=>{if(event.target!==tile)return;if(event.key==='Enter'||event.key===' '){event.preventDefault();open({review:attempt?.status==='submitted'});}if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){event.preventDefault();retry();}});
  };
  const gradable=q=>!q.answerReviewRequired&&Number.isInteger(q.correctIndex)&&q.correctIndex>=0&&q.correctIndex<(q.options||[]).length;
+ function offlineQuiz(){
+   const {title,questions}=JSON.parse(document.getElementById('qbank-data').textContent);
+   const heading=document.querySelector('h1'), body=document.querySelector('main');
+   const status=document.getElementById('progress'), previous=document.getElementById('previous'), next=document.getElementById('next');
+   const answers=Array(questions.length).fill(null);
+   let index=0;
+   heading.textContent=title;
+   document.title=title;
+   const make=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;return node;};
+   function paint(){
+     const question=questions[index];
+     body.replaceChildren(make('h2',question.question));
+     status.textContent=(index+1)+' / '+questions.length+' · '+answers.filter(answer=>answer!==null).length+' answered';
+     previous.disabled=index===0;
+     next.disabled=index===questions.length-1;
+     question.options.forEach((option,i)=>{
+       const button=make('button',String.fromCharCode(65+i)+'. '+option);
+       button.type='button';
+       button.disabled=answers[index]!==null||!question.gradable;
+       if(answers[index]!==null){
+         if(question.gradable&&i===question.correct)button.className='correct';
+         else if(i===answers[index])button.className='incorrect';
+       }
+       button.onclick=()=>{answers[index]=i;paint();};
+       body.append(button);
+     });
+     if(answers[index]!==null){
+       const explanation=document.createElement('section');
+       explanation.innerHTML=question.explanation;
+       body.append(explanation);
+     }else if(!question.gradable){
+       const reveal=make('button','Show explanation');
+       reveal.onclick=()=>{answers[index]=-1;paint();};body.append(reveal);
+     }
+   }
+   previous.onclick=()=>{index--;paint();};
+   next.onclick=()=>{index++;paint();};
+   paint();
+ }
+ Q.exportHtml=row=>{
+   const title=[row.document,row.headingText].filter(Boolean).join(' · ')||'Qbank';
+   const data=JSON.stringify({title,questions:row.questions.map(question=>{
+     const box=document.createElement('div');
+     window.cnlRenderQbankExplanation(box,question,gradable(question));
+     return {question:question.question,options:question.options,correct:question.correctIndex,
+       gradable:gradable(question),explanation:box.innerHTML};
+   })}).replace(/</g,'\\u003c');
+   const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
+     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'">'+
+     '<style>body{max-width:780px;margin:2rem auto;padding:0 1rem;font:16px/1.55 system-ui;color:#252540}button{font:inherit;padding:.55rem .8rem;border:1px solid #c8c7d8;border-radius:6px;background:#f4f3f9;color:inherit}main>button{display:block;width:100%;text-align:left;margin:.5rem 0}button:disabled{opacity:.85}.correct{background:#e3f5e7}.incorrect{background:#fae8e8}section{margin-top:1rem;padding:1rem;border:1px solid #d9d6e6;border-radius:8px}nav{display:flex;gap:1rem;align-items:center}table{border-collapse:collapse}td,th{border:1px solid #d9d6e6;padding:.35rem}</style>'+
+     '<h1></h1><nav aria-label="Question navigation"><button id="previous">Previous</button><span id="progress" role="status"></span><button id="next">Next</button></nav><main></main>'+
+     '<script type="application/json" id="qbank-data">'+data+'<\/script><script>('+offlineQuiz.toString()+')();<\/script></html>';
+   const link=document.createElement('a');
+   const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+   link.href=url;link.download=(title.replace(/[<>:"/\\|?*]/g,' ').trim().slice(0,120)||'Qbank')+'.html';
+   document.body.append(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+ };
  function markButton(host,row,index){
    const b=button(host,'',async()=>{b.disabled=true;try{const marked=!(Q.entry(row).bookmarks||[]).includes(Q.questionKey(row,index));await Q.send(row,{op:'bookmark',question:Q.questionKey(row,index),marked});paint();}catch(e){error(e.message);}finally{b.disabled=false;}});
    const paint=()=>{const marked=(Q.entry(row).bookmarks||[]).includes(Q.questionKey(row,index));b.textContent=marked?'★ Bookmarked':'☆ Bookmark';b.setAttribute('aria-pressed',String(marked));};paint();return b;
@@ -97,6 +155,7 @@
    }
    function review(){
      wrap.replaceChildren();const toolbar=el('div',null,'cnl-qbank-tools');button(toolbar,options.bookmarksOnly?'Back to bookmarks':'Back to Qbank',exit);wrap.append(toolbar);
+     button(toolbar,'Export offline HTML',()=>Q.exportHtml(row));
      const stored=Q.attempt(row);
      if(stored?.status==='submitted'&&!options.bookmarksOnly)wrap.append(el('h2',`Result: ${stored.score} / ${stored.total}`));
      (options.questionIndices||questions.map((_,i)=>i)).forEach(i=>wrap.append(renderQuestionCard(i,true)));
@@ -106,12 +165,14 @@
      wrap.replaceChildren();session.review=true;const stats=result();wrap.append(el('h2',`Result: ${stats.score} / ${stats.total}`,'ai-quiz-final-score'));
      wrap.append(el('p',stats.total?Math.round(100*stats.score/stats.total)+'% correct':'Recall review complete'));
      button(wrap,'Review answers',review,true);button(wrap,'Back to Qbank',exit);
+     button(wrap,'Export offline HTML',()=>Q.exportHtml(row));
      requestAnimationFrame(()=>wrap.scrollIntoView({block:'start',behavior:'instant'}));
    }
    function render(){
      wrap.replaceChildren();const actions=el('div',null,'cnl-qbank-tools');
      const pause=button(actions,'Pause',async()=>{pause.disabled=true;try{await session.save('paused');exit();}catch(e){error(e.message);pause.disabled=false;}});
      button(actions,'Exit without saving',()=>{if(!session.saving)exit();});wrap.append(actions,renderQuestionCard(session.index,false));
+     button(actions,'Export offline HTML',()=>Q.exportHtml(row));
      const nav=el('div',null,'ai-quiz-nav');const previous=button(nav,'Previous',()=>{session.index--;session.dirty=true;render();});previous.disabled=session.index===0;
      if(session.index<questions.length-1){const next=button(nav,'Next',()=>{session.index++;session.dirty=true;render();},true);next.disabled=session.answers[session.index]===null;}
      else{const submit=button(nav,'Submit',async()=>{submit.disabled=true;try{await session.save('submitted');final();}catch(e){error(e.message);submit.disabled=false;}},true);submit.disabled=session.answers.some(answer=>answer===null);}

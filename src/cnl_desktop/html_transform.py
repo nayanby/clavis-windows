@@ -2912,6 +2912,8 @@ def transform_html(html: str) -> str:
         + (paths.resource_root() / "vendor" / "consumer-ui.css").read_text(encoding="utf-8")
         + "</style><style id=\"cnlQbankExplanations\">"
         + (paths.resource_root() / "vendor" / "qbank-explanations.css").read_text(encoding="utf-8")
+        + "</style><style id=\"cnlAppearanceStyles\">"
+        + (paths.resource_root() / "vendor" / "cortex-appearance.css").read_text(encoding="utf-8")
         # Not "cnlReaderListen": an element id becomes a window property, and
         # that name is the script's own re-entry guard.
         + "</style><style id=\"cnlListenStyles\">"

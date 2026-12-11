@@ -1,0 +1,52 @@
+@media screen {
+  html.cnl-dark {
+    color-scheme: dark;
+    --cnl-dark-background: #1b1c26;
+    --cnl-dark-surface: #252632;
+    --cnl-dark-control: #333749;
+    --cnl-dark-line: #51546b;
+    --cnl-dark-text: #e2e1ef;
+    --cnl-dark-blue: #bcd1f6;
+    --cnl-dark-plum: #e8bcd7;
+  }
+  html.cnl-dark, html.cnl-dark body,
+  html.cnl-dark :is(.screen-area,#homeScreen,#subjectScreen,.cnl-tab-page,.cnl-original-pearl) {
+    background: var(--cnl-dark-background) !important;
+    color: var(--cnl-dark-text) !important;
+  }
+  html.cnl-dark body :is(header,#cnlTabBar,#cnlDrawer,.folder-modal,dialog,#aiPosterPage,
+    .subject-card,.chapter-card,.cnl-study-row,.cnl-pearls-topic,.cnl-pearls-bar,
+    .cnl-qbank-question-card,.cnl-qbank-review-card,.ai-quiz .ai-quiz-explain) {
+    background: var(--cnl-dark-surface) !important;
+    color: var(--cnl-dark-text) !important;
+    border-color: var(--cnl-dark-line) !important;
+  }
+  html.cnl-dark body :is(.subject-name,.subject-count,.chapter-name,.chapter-meta,.chapter-number,
+    .cnl-tab,.cnl-tab-blurb,.cnl-qbank-status,.cnl-study-row small,#breadcrumb) { color: var(--cnl-dark-text) !important; }
+  html.cnl-dark body :is(button,input,select,textarea) {
+    color: var(--cnl-dark-text) !important;
+    border-color: var(--cnl-dark-line) !important;
+  }
+  html.cnl-dark body :is(.folder-btn,.ai-quiz-opt,.cnl-drawer-row) { background: var(--cnl-dark-control) !important; }
+  html.cnl-dark body :is(.cnl-tab.cnl-active,.folder-btn.primary) { background: #404663 !important; color:#fff !important; }
+  html.cnl-dark body .ai-quiz-opt.correct { background:#234534 !important; color:#d7ffe6 !important; }
+  html.cnl-dark body .ai-quiz-opt.incorrect { background:#492e3b !important; color:#ffd8df !important; }
+  html.cnl-dark body.view-reader #paper#paper#paper,
+  html.cnl-dark body.view-reader #paper .doc-root,
+  html.cnl-dark body #aiPosterPage#aiPosterPage#aiPosterPage .ai-poster-section,
+  html.cnl-dark body #aiPosterPage#aiPosterPage#aiPosterPage .ai-poster-section:nth-child(even) {
+    background: var(--cnl-dark-surface) !important;
+    color: var(--cnl-dark-text) !important;
+  }
+  html.cnl-dark body #paper#paper .doc-root :is(.doc-p,.doc-p span,.list-marker,td,td p),
+  html.cnl-dark body #aiPosterPage#aiPosterPage .ai-poster-section-body { color: var(--cnl-dark-text) !important; }
+  html.cnl-dark body #paper#paper .doc-root :is(.h1,.h2,.h1 span,.h2 span) { color: #f0cde4 !important; }
+  html.cnl-dark body #paper#paper .doc-root :is(.h1,.h2,th) { background: #49394b !important; }
+  html.cnl-dark body #paper#paper .doc-root :is(td,table) { background: var(--cnl-dark-surface) !important; }
+  html.cnl-dark body #paper#paper .doc-root :is(strong,b),
+  html.cnl-dark body #aiPosterPage#aiPosterPage .ai-poster-subsection { color: var(--cnl-dark-blue) !important; }
+  html.cnl-dark body #paper#paper .doc-root :is(em,i) { color: var(--cnl-dark-plum) !important; }
+}
+
+#cnlAppearanceDialog { max-width: 420px; }
+#cnlAppearanceDialog label { display: flex; gap: 10px; align-items: center; padding: 8px 0; }

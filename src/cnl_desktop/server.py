@@ -231,6 +231,9 @@ def _clean_prefs(payload) -> dict:
         cleaned["typeLadderVersion"] = 2
     if payload.get("consumerViewerVersion") in (1, 2):
         cleaned["consumerViewerVersion"] = int(payload["consumerViewerVersion"])
+    appearance = _prefs_choice(payload.get("appearance"), ("system", "light", "dark"))
+    if appearance:
+        cleaned["appearance"] = appearance
 
     font = _prefs_choice(payload.get("font"), _VIEW_FONTS)
     if font:
@@ -410,6 +413,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._serve_library()
             elif route == "/api/pearls":
                 self._send_json(200, pearls.catalog(self.app.data_root))
+            elif route == "/api/pearls/bookmarks":
+                self._send_json(200, pearls.bookmarks(self.app.data_root))
             elif route == "/api/qbank-progress":
                 self._send_json(200, qbank_progress.read(self.app.data_root))
             elif route == "/api/chapter-qbank-job":
@@ -519,6 +524,13 @@ class Handler(BaseHTTPRequestHandler):
                         qbank_progress.save_chapter_job(self.app.data_root, body.get('key'), body['job'])
                         self._send_json(200, {'saved': True})
                     except (KeyError, ValueError, OSError) as err:
+                        self._send_json(400, {'error': str(err)})
+            elif parsed.path == "/api/pearls/bookmarks":
+                body = self._read_json(16384)
+                if body is not None:
+                    try:
+                        self._send_json(200, pearls.set_bookmark(self.app.data_root, body))
+                    except (ValueError, OSError) as err:
                         self._send_json(400, {'error': str(err)})
             elif parsed.path == "/api/pearls/save-word":
                 body = self._read_json(16384)

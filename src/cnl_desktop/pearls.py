@@ -2,12 +2,40 @@
 from pathlib import Path
 import re
 import os
+import threading
 import time
 import zipfile
 from functools import lru_cache
 from . import study_packs
 
 NOTE_SUFFIXES={'.docx','.html','.htm'}
+_BOOKMARK_LOCK = threading.RLock()
+
+
+def bookmarks(data_root: Path) -> list:
+    with _BOOKMARK_LOCK:
+        path = data_root / 'performance' / 'pearls-bookmarks.json'
+        if not path.exists():
+            return []
+        records = study_packs._read_json(path)
+        if not isinstance(records, list):
+            raise ValueError('Could not load Pearl bookmarks. The existing file has been kept.')
+        return records
+
+
+def set_bookmark(data_root: Path, item: dict) -> list:
+    identity, index, label, marked = (item.get(key) for key in ('id', 'index', 'label', 'marked'))
+    if (not isinstance(identity, str) or resolve(data_root / 'Pearls', identity) is None
+            or type(index) is not int or not -1 <= index <= 100000
+            or not isinstance(label, str) or not label.strip() or type(marked) is not bool):
+        raise ValueError('Invalid Pearl bookmark.')
+    with _BOOKMARK_LOCK:
+        updated = [entry for entry in bookmarks(data_root)
+                   if not (entry.get('id') == identity and entry.get('index') == index)]
+        if marked:
+            updated.append({'id': identity, 'index': index, 'label': label.strip()[:500]})
+        study_packs._write_json(data_root / 'performance' / 'pearls-bookmarks.json', updated)
+        return updated
 
 
 def resolve(root: Path, relative: str) -> Path | None:
@@ -126,13 +154,12 @@ body.cnl-pearls-viewer #paper .cnl-pearl-card>.doc-block.h1:first-child{margin-t
 
 PEARLS_JS=r"""
 const cnlPearlsNav={subject:'',topic:'',request:0,bookmarks:false};
-const CNL_PEARL_BOOKMARKS='cnl.pearls.bookmarks.v1';
-
-function cnlPearlBookmarks(){
-  try{
-    const list=JSON.parse(localStorage.getItem(CNL_PEARL_BOOKMARKS)||'[]');
-    return Array.isArray(list)?list.filter(item=>item&&typeof item.id==='string'&&Number.isInteger(item.index)):[];
-  }catch(_){return [];}
+async function cnlPearlBookmarks(change){
+  const options=change ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(change)} : {};
+  const response=await fetch('/api/pearls/bookmarks',options);
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Could not load Pearl bookmarks.');
+  return data;
 }
 
 function cnlPearlsChoose(subject,topic=''){
@@ -171,7 +198,8 @@ async function cnlPaintPearlsPage(){
     const path=document.createElement('div');path.className='cnl-pearls-path';
     path.textContent=['Pearls',subject.name,topic?.label].filter(Boolean).join(' › ');bar.append(path);host.append(bar);
     if(cnlPearlsNav.bookmarks){
-      const bookmarks=cnlPearlBookmarks();
+      const bookmarks=await cnlPearlBookmarks();
+      if(request!==cnlPearlsNav.request)return;
       let shown=0;
       for(const collection of subject.topics){
         const matches=bookmarks.filter(item=>item.id===collection.id).sort((a,b)=>a.index-b.index);
@@ -252,11 +280,29 @@ function cnlClosePearlsViewer(){
 
 function cnlOpenPearlsViewer(topic,subject,index=null){
   cnl$('#cnlPearlsViewerFrame')?.remove();
-  if(topic.format==='html' && index===null){
+  if(topic.format==='html' && (index===null||index===-1)){
     const viewer=document.createElement('section');viewer.id='cnlPearlsViewerFrame';viewer.className='cnl-original-pearl';
     const header=document.createElement('header');header.className='cnl-original-pearl-header';
     cnlStudyButton(header,'Back to Pearls',cnlClosePearlsViewer);
     const label=document.createElement('span');label.textContent=topic.label;header.append(label);
+    let marked=false;
+    const paintBookmark=()=>{
+      bookmark.textContent=marked?'Remove bookmark':'Bookmark';
+      bookmark.setAttribute('aria-pressed',String(marked));
+    };
+    const bookmark=cnlStudyButton(header,'Bookmark',async()=>{
+      bookmark.disabled=true;
+      try{
+        await cnlPearlBookmarks({id:topic.id,index:-1,label:topic.label,marked:!marked});
+        marked=!marked;paintBookmark();
+      }catch(error){cnlToast(error.message);}
+      finally{bookmark.disabled=false;}
+    });
+    bookmark.disabled=true;
+    cnlPearlBookmarks().then(items=>{
+      marked=items.some(item=>item.id===topic.id&&item.index===-1);
+      paintBookmark();bookmark.disabled=false;
+    }).catch(error=>cnlToast(error.message));
     const save=cnlStudyButton(header,'Save as Word',async()=>{
       save.disabled=true;
       try{
@@ -337,21 +383,26 @@ async function cnlBootPearlsViewer(){
         }
         return {id,index:-1,label};
       };
+      let bookmarks=[];
       const refresh=()=>{
-        const item=current(), active=cnlPearlBookmarks().some(entry=>entry.id===id&&entry.index===item.index);
+        const item=current(), active=bookmarks.some(entry=>entry.id===id&&entry.index===item.index);
         button.setAttribute('aria-pressed',String(active));
         button.title=active?'Remove Pearl bookmark':'Bookmark this Pearl';
         button.setAttribute('aria-label',button.title);
       };
       button.addEventListener('focus',refresh);
-      button.addEventListener('click',()=>{
-        const item=current(), bookmarks=cnlPearlBookmarks();
+      button.addEventListener('click',async()=>{
+        const item=current();
         const index=bookmarks.findIndex(entry=>entry.id===id&&entry.index===item.index);
-        if(index<0)bookmarks.push(item);else bookmarks.splice(index,1);
-        try{localStorage.setItem(CNL_PEARL_BOOKMARKS,JSON.stringify(bookmarks));refresh();}
-        catch(_){cnlToast('Could not save the Pearl bookmark.');}
+        button.disabled=true;
+        try{bookmarks=await cnlPearlBookmarks({...item,marked:index<0});refresh();}
+        catch(error){cnlToast(error.message);}
+        finally{button.disabled=false;}
       });
+      button.disabled=true;
       actions.prepend(button);refresh();
+      try{bookmarks=await cnlPearlBookmarks();refresh();button.disabled=false;}
+      catch(error){cnlToast(error.message);}
       const paper=cnl$('#paper');
       let lastHeading=window.cnlCurrentHeadingIndex;
       paper?.addEventListener('scroll',()=>{

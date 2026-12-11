@@ -497,7 +497,7 @@ async function cnlStudyRender(spec) {
 
   const actions = document.createElement('div');
   actions.className = 'cnl-study-actions';
-  spec.actions(actions, { level, nav, tree, group, chapter, spec });
+  spec.actions(actions, { level, nav, tree, group, chapter, spec, saved });
   if (actions.children.length) setup.appendChild(actions);
 
   if (level === 0) cnlStudyPaintSubjects(list, tree, spec);
@@ -830,6 +830,11 @@ const cnlStudyQuiz = {
     const nav = state.nav;
     if (!nav.creating) {
       if (state.level !== 0) return;
+      const latest = state.saved.rows.map(row=>({row,attempt:window.cnlQbank.attempt(row.item)}))
+        .filter(entry=>entry.attempt?.status==='paused')
+        .sort((a,b)=>b.attempt.updatedAt-a.attempt.updatedAt)[0];
+      if (latest) cnlStudyButton(host, 'Resume paused Qbank', () =>
+        cnlStudyOpen(cnlStudyQuiz,()=>cnlOpenSavedQuiz(latest.row.item)));
       cnlStudyButton(host, 'Create Qbank', () => {
         nav.creating = true;
         cnlStudyRender(cnlStudyQuiz);

@@ -2309,6 +2309,7 @@ const CNL_FSRS_STORAGE = 'cnlFlashcardFsrsSettings';
 // loopback port, so localStorage - and anything stored in it - starts empty every
 // time, which is exactly why the durable copy lives in a file instead.
 const CNL_PREFS_DEFAULT = {
+  appearance: 'light',
   font: 'arial',
   consumerViewerVersion: 2,
   typeLadderVersion: 2,
@@ -2416,6 +2417,7 @@ function cnlNormalisePrefs(raw) {
   const src = (raw && typeof raw === 'object') ? raw : {};
   const out = {
     ...CNL_PREFS_DEFAULT,
+    appearance: ['system','light','dark'].includes(src.appearance) ? src.appearance : CNL_PREFS_DEFAULT.appearance,
     font: src.consumerViewerVersion===2 && CNL_VIEW_FONTS[src.font] ? src.font : CNL_PREFS_DEFAULT.font,
     snapshotFont: CNL_SNAPSHOT_FONTS[src.snapshotFont] ? src.snapshotFont : CNL_PREFS_DEFAULT.snapshotFont,
     // Built fresh, so the spread's shared fsrs object is replaced rather than handed
@@ -2450,6 +2452,7 @@ function cnlRepaintPickers() {
 }
 
 function cnlApplyPrefs() {
+  cnlApplyAppearance();
   // View classes first: they decide which spec is on the page. The paragraph scale
   // next, because it moves that spec's gaps. The reader type pass last, multiplying
   // whatever the spec says each element is.
@@ -2458,6 +2461,30 @@ function cnlApplyPrefs() {
   cnlApplyReaderType();
   cnlApplyPosterType();
   cnlRepaintPickers();
+}
+
+const cnlSystemAppearance = window.matchMedia('(prefers-color-scheme: dark)');
+function cnlApplyAppearance(){
+  document.documentElement.classList.toggle('cnl-dark',cnlPrefs.appearance==='dark'||
+    (cnlPrefs.appearance==='system'&&cnlSystemAppearance.matches));
+}
+cnlSystemAppearance.addEventListener('change',cnlApplyAppearance);
+
+function cnlOpenAppearance(){
+  const dialog=document.createElement('dialog');dialog.id='cnlAppearanceDialog';dialog.className='cnl-study-editor';
+  dialog.setAttribute('aria-label','Appearance');
+  const heading=document.createElement('h2');heading.textContent='Appearance';dialog.append(heading);
+  for(const [value,title] of [['system','Use Windows setting'],['light','Light mode'],['dark','Dark mode']]){
+    const label=document.createElement('label'), input=document.createElement('input');
+    input.type='radio';input.name='cnlAppearance';input.value=value;input.checked=cnlPrefs.appearance===value;
+    input.addEventListener('change',()=>{
+      cnlPrefs.appearance=value;cnlApplyAppearance();cnlSavePrefs();
+    });
+    label.append(input,document.createTextNode(title));dialog.append(label);
+  }
+  cnlStudyButton(dialog,'Done',()=>dialog.close(),true);
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  document.body.append(dialog);dialog.showModal();
 }
 
 function cnlSavePrefs() {
@@ -7403,6 +7430,7 @@ function cnlInstallChrome() {
     row('\ud83d\udcca', 'Performance', () => cnlGoHomeCategory(CNL_HOME_PERFORMANCE)),
     row('\u23f1', 'Flashcard settings', () => cnlOpenFsrsPanel()),
     row('\ud83d\uddc4', 'Storage', () => cnlOpenStoragePanel()),
+    row('\u2699', 'Appearance', cnlOpenAppearance),
     row('\u2699', 'AI Settings', () => cnl$('#aiSettingsHomeBtn')?.click())
   );
   backdrop.appendChild(drawer);
