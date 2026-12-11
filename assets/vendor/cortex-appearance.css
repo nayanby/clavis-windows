@@ -8,6 +8,7 @@
     --cnl-dark-text: #e2e1ef;
     --cnl-dark-blue: #bcd1f6;
     --cnl-dark-plum: #e8bcd7;
+    --cnl-reader-heading-accent: #e8bcd7;
     --cnl-page: #1b1c26;
     --cnl-ink: #e2e1ef;
     --cnl-line: #51546b;
@@ -198,6 +199,59 @@
     background: #49394b !important;
     color: var(--cnl-dark-plum) !important;
   }
+  html.cnl-dark body.view-reader #paper#paper#paper#paper .doc-root :is(.h1,.h2,.h3,.boldside1) * {
+    color: var(--cnl-dark-plum) !important;
+  }
+  html.cnl-dark body.view-reader #paper#paper#paper#paper .doc-root
+    :is(.h4,.boldside2,.boldside3,.boldside4,.word-h4,.word-boldside2,.word-boldside3),
+  html.cnl-dark body.view-reader #paper#paper#paper#paper .doc-root
+    :is(.h4,.boldside2,.boldside3,.boldside4,.word-h4,.word-boldside2,.word-boldside3) * {
+    color: var(--cnl-dark-blue) !important;
+  }
+  html.cnl-dark body.view-reader #paper#paper#paper#paper .doc-root .doc-image-wrap img {
+    background-color: #f0eff5 !important;
+  }
+  html.cnl-dark body :is(#subjectScreen,#cnlRapidBody,#cnlFlashPage,#cnlQuizPage)
+    .cnl-library-heading-row > :is(.chapter-name,div:not(.chapter-actions),.cnl-rapid-item-name) {
+    background: var(--cnl-dark-surface) !important;
+    color: var(--cnl-dark-text) !important;
+    border-color: var(--cnl-dark-line) !important;
+  }
+  html.cnl-dark body :is(#subjectScreen,#cnlRapidBody,#cnlFlashPage,#cnlQuizPage)
+    .cnl-library-heading-row:is(:hover,:focus-visible) > :is(.chapter-name,div:not(.chapter-actions),.cnl-rapid-item-name) {
+    background: var(--cnl-dark-control) !important;
+  }
+  html.cnl-dark body #subjectScreen :is(#subjectMeta,.eyebrow) { color: var(--cnl-dark-blue) !important; }
+  html.cnl-dark body #toc :is(.active,.active-heading,[aria-current="true"]),
+  html.cnl-dark body #toc :is(button,.tree-row):hover {
+    background: var(--cnl-dark-control) !important;
+    color: var(--cnl-dark-text) !important;
+  }
+  html.cnl-dark body #aiPosterBackdrop#aiPosterBackdrop .ai-poster-section strong {
+    color: var(--cnl-dark-plum) !important;
+  }
+  html.cnl-dark body #aiPosterBackdrop#aiPosterBackdrop :is(.ai-poster-label,.ai-poster-table strong) {
+    color: var(--cnl-dark-blue) !important;
+  }
+  html.cnl-dark body #aiPosterBackdrop .ai-poster-scroll {
+    background: var(--cnl-dark-background) !important;
+  }
+  html.cnl-dark body #aiPosterBackdrop#aiPosterBackdrop .ai-poster-table tbody tr td {
+    background: var(--cnl-dark-control) !important;
+    color: var(--cnl-dark-text) !important;
+  }
+  html.cnl-dark body #aiPosterBackdrop#aiPosterBackdrop .ai-poster-table tbody td * {
+    color: var(--cnl-dark-text) !important;
+  }
+  html.cnl-dark body #aiPosterBackdrop :is(.ai-poster-toolbar-inner button,.ai-poster-toolbar button),
+  html.cnl-dark body #cnlRapidBody :is(.cnl-rapid-row,.cnl-rapid-item,.cnl-rapid-item button) {
+    background: var(--cnl-dark-surface) !important;
+    color: var(--cnl-dark-text) !important;
+  }
+  html.cnl-dark body #aiPosterBackdrop :is(.ai-poster-toolbar-inner button,.ai-poster-toolbar button):is(:hover,[aria-pressed="true"]),
+  html.cnl-dark body #cnlRapidBody :is(.cnl-rapid-row,.cnl-rapid-item,.cnl-rapid-item button):hover {
+    background: var(--cnl-dark-control) !important;
+  }
   html.cnl-dark body.view-reader #paper#paper#paper#paper .doc-root .list-marker.is-bullet::before {
     background-color: var(--cnl-dark-text) !important;
   }
@@ -244,3 +298,53 @@ body .cnl-library-dialog { box-sizing: border-box; width: min(720px, calc(100vw 
 .cnl-library-dialog ol { padding-inline-start: 22px; }
 .cnl-library-dialog .cnl-study-row { margin-block: 6px; }
 html.cnl-dark .cnl-library-dialog { color-scheme: dark; }
+
+.cnl-qbank-choices,.cnl-qbank-settings {
+  display: grid; gap: 12px; max-width: 840px;
+}
+.cnl-qbank-choices > .folder-btn {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 62px; padding: 14px 18px; border-radius: 16px;
+  font: 700 18px/1.25 "Averia Serif Libre",serif;
+  background: #e8effa; text-align: left;
+}
+.cnl-qbank-choices > .folder-btn:nth-child(2) { background: #f3e9ef; }
+.cnl-qbank-choices > .folder-btn span { font-size: 24px; }
+.cnl-qbank-settings {
+  padding: 16px; border: 1px solid #d6deed; border-radius: 14px; background: #fbfcff;
+}
+.cnl-qbank-settings .cnl-study-field { font-size: 13px; letter-spacing: 0; text-transform: none; }
+.cnl-qbank-settings :is(input,select) { box-sizing: border-box; width: 100%; padding: 8px; border-radius: 8px; }
+.cnl-qbank-settings > .folder-btn { text-align: left; }
+.cnl-qbank-picker label {
+  display: flex; align-items: center; gap: 10px; padding: 8px 0;
+}
+.cnl-qbank-progress-strip { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+.cnl-qbank-progress-strip > .folder-btn {
+  min-width: 34px; min-height: 34px; padding: 0 4px; border-radius: 50%;
+}
+.cnl-qbank-progress-strip > .folder-btn[data-answered] { background: #d7ebe0; }
+.cnl-qbank-progress-strip > .folder-btn[aria-current="step"] { outline: 2px solid #7895ce; outline-offset: 1px; }
+.cnl-qbank-session .ai-quiz-options {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px;
+}
+@media (max-width: 680px) {
+  .cnl-qbank-session .ai-quiz-options { grid-template-columns: minmax(0,1fr); }
+}
+@media screen {
+  html.cnl-dark body #cnlQuizPage :is(.cnl-qbank-settings,.cnl-qbank-settings input) {
+    background: var(--cnl-dark-surface) !important;
+    color: var(--cnl-dark-text) !important;
+    border-color: var(--cnl-dark-line) !important;
+  }
+  html.cnl-dark body #cnlQuizPage :is(.cnl-study-field,.cnl-study-path) { color: var(--cnl-dark-text) !important; }
+  html.cnl-dark body #cnlQuizPage .cnl-qbank-choices > .folder-btn {
+    background: var(--cnl-dark-surface) !important;
+  }
+  html.cnl-dark body #cnlQuizPage .cnl-qbank-choices > .folder-btn:hover {
+    background: var(--cnl-dark-control) !important;
+  }
+  html.cnl-dark body .cnl-qbank-progress-strip > .folder-btn[data-answered] {
+    background: #234534 !important;
+  }
+}

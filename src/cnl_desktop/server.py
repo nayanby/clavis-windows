@@ -148,6 +148,16 @@ def _clean_layout(payload) -> dict:
         if image_moves:
             cleaned["images"] = image_moves
 
+    sizes = payload.get("imageWidths")
+    if isinstance(sizes, dict):
+        widths = {}
+        for raw_image, width in list(sizes.items())[:_MAX_LAYOUT_MOVES]:
+            image = _layout_index(raw_image)
+            if image is not None and type(width) is int:
+                widths[str(image)] = min(2400, max(24, width))
+        if widths:
+            cleaned["imageWidths"] = widths
+
     return cleaned
 
 
@@ -429,7 +439,8 @@ class Handler(BaseHTTPRequestHandler):
             elif route == "/api/qbank-progress":
                 self._send_json(200, qbank_progress.read(self.app.data_root))
             elif route == "/api/master-qbanks":
-                self._send_json(200, master_qbanks.catalog(self.app.data_root, (query.get('subject') or [''])[0]))
+                self._send_json(200, master_qbanks.catalog(self.app.data_root, (query.get('subject') or [''])[0],
+                                                          (query.get('collection') or [''])[0]))
             elif route == "/api/master-qbank":
                 identity = (query.get('id') or [''])[0]
                 index = (query.get('index') or ['0'])[0]

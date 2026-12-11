@@ -961,7 +961,7 @@ async function cnlNoteTarget() {
   // screen and have no business in a PDF or a PNG. The widths and picture order
   // the user dragged are inline styles and DOM order, so those travel on their own.
   const clean = root.cloneNode(true);
-  cnl$$('.cnl-col-grip,.cnl-img-grip', clean).forEach(el => el.remove());
+  cnl$$('.cnl-col-grip,.cnl-image-resize', clean).forEach(el => el.remove());
   cnl$$('.cnl-dragging,.cnl-drop-target,.cnl-drop-end,.cnl-active', clean).forEach(el => {
     el.classList.remove('cnl-dragging', 'cnl-drop-target', 'cnl-drop-end', 'cnl-active');
   });
@@ -3000,8 +3000,6 @@ function cnlApplyTablePalette() {
 // read-only notes tree.
 const CNL_LAYOUT_KEY = 'reader';
 const CNL_LAYOUT_TIMEOUT = 4000;
-const CNL_LAYOUT_DEBOUNCE = 350;
-const CNL_DRAG_THRESHOLD = 4;
 const CNL_MAX_LAYOUT_INDEX = 100000;
 
 // The caps server.py applies, mirrored. Keeping them equal means a save cannot
@@ -3012,11 +3010,11 @@ const CNL_MAX_LAYOUT_TABLES = 200;
 const CNL_MAX_LAYOUT_COLUMNS = 40;
 const CNL_MAX_LAYOUT_MOVES = 500;
 
-const cnlLayoutState = { doc: null, data: null, promise: null, timer: null };
+const cnlLayoutState = { doc: null, data: null, promise: null, writes: Promise.resolve() };
 let cnlLayoutWarned = false;
 
 function cnlLayoutEmpty() {
-  return { columns: {}, images: [] };
+  return { columns: {}, images: [], imageWidths: {} };
 }
 
 function cnlLayoutDoc() {
@@ -3027,7 +3025,8 @@ function cnlLayoutDoc() {
   // only as long as the note stays open.
   let record = null;
   try {
-    record = (typeof getCurrentReaderDocument === 'function') ? getCurrentReaderDocument() : null;
+    record = activePendingKey ? pendingDocuments.find(item => item.pendingKey === activePendingKey)
+      : getCurrentReaderDocument();
   } catch (_) { record = null; }
   const path = (record && record.serverRelativePath) ? String(record.serverRelativePath) : '';
   return path || null;
@@ -3065,6 +3064,10 @@ function cnlLayoutNormalise(raw) {
     const before = cnlLayoutIndex(move.before);
     if (image === null || before === null) return;
     out.images.push({ image: image, before: before });
+  });
+  Object.entries(src.imageWidths || {}).slice(0, CNL_MAX_LAYOUT_MOVES).forEach(([key, width]) => {
+    const index = cnlLayoutIndex(key);
+    if (index !== null && Number.isInteger(width)) out.imageWidths[index] = Math.min(2400, Math.max(24, width));
   });
   return out;
 }
@@ -3106,20 +3109,16 @@ function cnlLayoutFetchInto(doc) {
         .filter(move => dragged.indexOf(move.image) === -1)
         .concat(current.images);
     }
+    Object.assign(loaded.imageWidths, current.imageWidths);
     cnlLayoutState.data = loaded;
     return loaded;
   });
 }
 
-function cnlLayoutSaveSoon() {
-  clearTimeout(cnlLayoutState.timer);
-  cnlLayoutState.timer = setTimeout(cnlLayoutSaveNow, CNL_LAYOUT_DEBOUNCE);
-}
-
 async function cnlLayoutSaveNow() {
   const data = cnlLayoutState.data;
   const doc = cnlLayoutState.doc;
-  if (!data || (!Object.keys(data.columns).length && !data.images.length)) return;
+  if (!data || (!Object.keys(data.columns).length && !data.images.length && !Object.keys(data.imageWidths).length)) return;
 
   if (!doc) {
     if (!cnlLayoutWarned) {
@@ -3128,24 +3127,12 @@ async function cnlLayoutSaveNow() {
     }
     return;
   }
-  // The reader moved on while the debounce was running. Writing now would file
-  // this note's layout under the next one, so the change is dropped instead.
   if (doc !== cnlLayoutDoc()) return;
 
-  try {
-    const reply = await cnlPostJson('/api/layout', {
-      doc: doc,
-      documentKey: CNL_LAYOUT_KEY,
-      layout: data
-    });
-    // Adopt the server's cleaned copy, so what is on screen and what is on disk
-    // cannot drift by a clamped pixel.
-    if (reply && reply.layout && cnlLayoutState.doc === doc) {
-      cnlLayoutState.data = cnlLayoutNormalise(reply.layout);
-    }
-  } catch (err) {
+  const request = {doc,documentKey:CNL_LAYOUT_KEY,layout:cnlLayoutNormalise(data)};
+  cnlLayoutState.writes = cnlLayoutState.writes.then(() => cnlPostJson('/api/layout', request)).catch(err => {
     cnlToast('Column and image layout not saved: ' + ((err && err.message) || err));
-  }
+  });
 }
 
 // Runs before anything is merged or moved, so a stored override always names its
@@ -3286,25 +3273,6 @@ function cnlApplyImageMoves(root, moves) {
   });
 }
 
-function cnlDropTarget(root, y) {
-  const blocks = cnl$$('[data-cnl-flow]', root);
-  const total = Number(root.getAttribute('data-cnl-flow-count')) || blocks.length;
-  for (let i = 0; i < blocks.length; i++) {
-    const rect = blocks[i].getBoundingClientRect();
-    // Zero height means hidden - by a collapsed section, or by the Relaxed spec's
-    // blank-paragraph rule. Neither is somewhere a picture can be dropped.
-    if (!rect.height) continue;
-    if (y < rect.top + rect.height / 2) {
-      return {
-        before: Number(blocks[i].getAttribute('data-cnl-flow')),
-        element: blocks[i],
-        end: false
-      };
-    }
-  }
-  return { before: total, element: blocks[blocks.length - 1] || null, end: true };
-}
-
 function cnlTableColCount(table) {
   let max = 0;
   Array.from(table.rows).forEach(row => {
@@ -3426,13 +3394,13 @@ function cnlInstallColumnGrips(root) {
     Array.from(row.cells).forEach(cell => {
       // Only a cell that owns exactly one column has an edge that means something;
       // dragging the border of a colspan would resize an unknown set of columns.
-      if ((cell.colSpan || 1) !== 1) return;
+      if ((cell.colSpan || 1) !== 1 && cell !== row.cells[row.cells.length - 1]) return;
       if (cell.querySelector(':scope > .cnl-col-grip')) return;
       const grip = document.createElement('span');
       grip.className = 'cnl-col-grip';
       grip.title = 'Drag to resize this column';
       cell.appendChild(grip);
-      cnlBindColumnDrag(grip, table, tableIndex, cnlCellColumnIndex(row, cell));
+      cnlBindColumnDrag(grip, table, tableIndex, cnlCellColumnIndex(row, cell) + (cell.colSpan || 1) - 1);
     });
   });
 }
@@ -3447,6 +3415,7 @@ function cnlBindColumnDrag(grip, table, tableIndex, colIndex) {
     if (colIndex >= start.length) return;
 
     const startX = event.clientX;
+    const scale = table.getBoundingClientRect().width / table.offsetWidth || 1;
     const neighbour = (colIndex + 1 < start.length) ? colIndex + 1 : null;
     const baseSum = start.reduce((a, b) => a + b, 0);
     const headroom = Math.max(0, cnlTableMaxWidth(table) - baseSum);
@@ -3461,7 +3430,7 @@ function cnlBindColumnDrag(grip, table, tableIndex, colIndex) {
       // to take from, and it grows the table instead.
       const floor = CNL_MIN_COLUMN_PX - start[colIndex];
       const ceiling = (neighbour === null) ? headroom : (start[neighbour] - CNL_MIN_COLUMN_PX);
-      const delta = Math.max(floor, Math.min(ceiling, Math.round(move.clientX - startX)));
+      const delta = Math.max(floor, Math.min(ceiling, Math.round((move.clientX - startX) / scale)));
       const next = start.slice();
       next[colIndex] = start[colIndex] + delta;
       if (neighbour !== null) next[neighbour] = start[neighbour] - delta;
@@ -3482,7 +3451,7 @@ function cnlBindColumnDrag(grip, table, tableIndex, colIndex) {
       if (!widths.length) return;
       if (!cnlLayoutState.data) cnlLayoutState.data = cnlLayoutEmpty();
       cnlLayoutState.data.columns[String(tableIndex)] = widths.map(px => Math.round(px));
-      cnlLayoutSaveSoon();
+      cnlLayoutSaveNow();
     };
 
     window.addEventListener('pointermove', onMove);
@@ -3491,97 +3460,65 @@ function cnlBindColumnDrag(grip, table, tableIndex, colIndex) {
   });
 }
 
-function cnlInstallImageGrips(root) {
+function cnlInstallImageResize(root, widths) {
   cnl$$('[data-cnl-image]', root).forEach(wrap => {
-    if (wrap.querySelector(':scope > .cnl-img-grip')) return;
-    const grip = document.createElement('span');
-    grip.className = 'cnl-img-grip';
-    grip.textContent = '\u2261';
-    grip.title = 'Drag to move this image';
+    const image = wrap.querySelector('img');
+    const index = cnlLayoutIndex(wrap.dataset.cnlImage);
+    if (!image || index === null || wrap.querySelector(':scope > .cnl-image-resize')) return;
+    const apply = width => {
+      image.style.setProperty('width', width + 'px', 'important');
+      image.style.setProperty('max-width', '100%', 'important');
+      image.style.setProperty('height', 'auto', 'important');
+    };
+    if (widths[index]) apply(widths[index]);
+    const grip = document.createElement('button');
+    grip.type = 'button';
+    grip.className = 'cnl-image-resize';
+    grip.title = 'Resize image';
+    grip.setAttribute('aria-label', 'Resize image with the left and right arrow keys');
     wrap.appendChild(grip);
-    cnlBindImageDrag(grip, wrap);
-  });
-}
-
-function cnlBindImageDrag(grip, wrap) {
-  grip.addEventListener('pointerdown', event => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-
-    const root = wrap.closest('.doc-root');
-    const index = cnlLayoutIndex(wrap.getAttribute('data-cnl-image'));
-    if (!root || index === null) return;
-
-    const startY = event.clientY;
-    let dragging = false;
-    let drop = null;
-
-    const clearMark = () => {
-      cnl$$('.cnl-drop-target,.cnl-drop-end', root).forEach(el => {
-        el.classList.remove('cnl-drop-target', 'cnl-drop-end');
-      });
-    };
-
-    const onMove = move => {
-      // A click on the handle must not rearrange the note, so the picture only
-      // leaves its line once the pointer has actually travelled.
-      if (!dragging) {
-        if (Math.abs(move.clientY - startY) < CNL_DRAG_THRESHOLD) return;
-        dragging = true;
-        document.body.classList.add('cnl-drag-img');
-        wrap.classList.add('cnl-dragging');
-        try { grip.setPointerCapture(event.pointerId); } catch (_) {}
+    const resize = (width, persist) => {
+      const max = Math.min(2400, root.clientWidth);
+      const bounded = Math.round(Math.min(max, Math.max(24, width)));
+      if (!bounded) return;
+      apply(bounded);
+      if (persist) {
+        cnlLayoutState.data.imageWidths[index] = bounded;
+        cnlLayoutSaveNow();
       }
-      drop = cnlDropTarget(root, move.clientY);
-      clearMark();
-      if (drop.element) drop.element.classList.add(drop.end ? 'cnl-drop-end' : 'cnl-drop-target');
     };
-
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-      clearMark();
-      document.body.classList.remove('cnl-drag-img');
-      wrap.classList.remove('cnl-dragging');
-      try { grip.releasePointerCapture(event.pointerId); } catch (_) {}
-      if (!dragging || !drop) return;
-
-      const carrier = cnlDetachImage(wrap);
-      if (!carrier) return;
-      const total = Number(root.getAttribute('data-cnl-flow-count')) || 0;
-      if (drop.before >= total) {
-        root.appendChild(carrier);
-      } else {
-        const target = cnl$('[data-cnl-flow="' + drop.before + '"]', root);
-        if (!target || target === carrier) return;
-        root.insertBefore(carrier, target);
-      }
-
-      // Re-run the two passes the move invalidates, so what is on screen now is
-      // what the next render replays from the saved record: the picture joins the
-      // line above its new home, and the spacing tags follow it down.
-      try { cnlMergeImageParagraphs(root); } catch (_) {}
-      try { cnlMarkTightPairs(root); } catch (_) {}
-
-      if (!cnlLayoutState.data) cnlLayoutState.data = cnlLayoutEmpty();
-      const moves = cnlLayoutState.data.images.filter(m => m.image !== index);
-      moves.push({ image: index, before: drop.before });
-      cnlLayoutState.data.images = moves;
-      cnlLayoutSaveSoon();
-    };
-
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
+    grip.addEventListener('keydown', event => {
+      if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      resize(image.offsetWidth + (event.key === 'ArrowRight' ? 12 : -12), true);
+    });
+    grip.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const start = image.offsetWidth;
+      const scale = image.getBoundingClientRect().width / start || 1;
+      let next = start;
+      grip.classList.add('cnl-active');
+      grip.setPointerCapture(event.pointerId);
+      const move = pointer => {
+        next = start + (pointer.clientX - event.clientX) / scale;
+        resize(next, false);
+      };
+      const finish = pointer => {
+        grip.removeEventListener('pointermove', move);
+        grip.removeEventListener('pointerup', finish);
+        grip.removeEventListener('pointercancel', finish);
+        grip.classList.remove('cnl-active');
+        if (pointer.type === 'pointercancel') resize(start, false);
+        else if (Math.abs(next - start) >= 1 && wrap.isConnected) resize(next, true);
+      };
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', finish);
+      grip.addEventListener('pointercancel', finish);
+    });
   });
-}
-
-function cnlInstallLayoutGrips(root) {
-  if (!root) return;
-  cnlInstallColumnGrips(root);
-  cnlInstallImageGrips(root);
 }
 
 function cnlStopNativeDrags() {
@@ -3599,7 +3536,7 @@ async function cnlLayoutPass(root) {
   cnlAnchorLayoutTargets(root);
 
   const doc = cnlLayoutDoc();
-  if (doc !== cnlLayoutState.doc) {
+  if (doc !== cnlLayoutState.doc || !cnlLayoutState.data) {
     cnlLayoutState.doc = doc;
     cnlLayoutState.data = cnlLayoutEmpty();
     cnlLayoutState.promise = doc ? cnlLayoutFetchInto(doc) : null;
@@ -3616,6 +3553,8 @@ async function cnlLayoutPass(root) {
   const data = cnlLayoutState.data || cnlLayoutEmpty();
   cnlApplyImageMoves(root, data.images);
   cnlMergeImageParagraphs(root);
+  cnlInstallColumnGrips(root);
+  cnlInstallImageResize(root, data.imageWidths);
 }
 
 /* ---------- reader type: text size and line spacing ---------- */
@@ -3627,7 +3566,7 @@ async function cnlLayoutPass(root) {
 // renders. Only an inline !important beats both, and only a walk can express
 // "whatever this element already had, times a factor" when the base differs per
 // element. Tables are skipped whole: the user asked for the text, not the tables.
-const CNL_TYPE_SKIP = 'table,.cnl-col-grip,.cnl-img-grip';
+const CNL_TYPE_SKIP = 'table,.cnl-col-grip,.cnl-image-resize';
 
 // Keyed on the element, so a base dies with the render that created it. Keeping
 // the original inline declaration alongside the measurement is what lets 100%
@@ -4169,7 +4108,6 @@ function cnlWatchRender() {
     try { await cnlLayoutPass(root); } catch (_) {}
     try { cnlMarkTightPairs(root); } catch (_) {}
     try { cnlApplyTablePalette(); } catch (_) {}
-    try { cnlInstallLayoutGrips(root); } catch (_) {}
     // View classes before the type walk, so a note is never measured under the
     // app's pre-reader styles and then rewritten once cnl-reading-view lands.
     try { cnlApplyViewClasses(); } catch (_) {}
@@ -9804,7 +9742,7 @@ function cnlStyleSections(paper) {
 
        Written inline and important for the same reason the palette pass is, and
        after it, so this is the one that stands. */
-    const tint = '#6F3D5D';
+    const tint = 'var(--cnl-reader-heading-accent,#6F3D5D)';
     const title = head.firstElementChild;
     if (!title) return;
     title.style.setProperty('border-bottom', '0', 'important');

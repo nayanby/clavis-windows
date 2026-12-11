@@ -261,6 +261,7 @@ function cnlStudyField(host, label, values, selected, onChange) {
   text.textContent = label;
   const select = document.createElement('select');
   select.className = 'cnl-study-select';
+  select.setAttribute('aria-label', label);
   values.forEach(pair => {
     const option = document.createElement('option');
     option.value = pair[0];
@@ -397,6 +398,7 @@ async function cnlChapterQuizControls(host, chapter) {
         cnlToast('Chapter Qbank saved.');
         if (host.isConnected) {
           cnlStudyNav.quiz.creating=false;
+          cnlStudyNav.quiz.view='saved';
           cnlStudyRender(cnlStudyQuiz);
         }
       }
@@ -430,18 +432,31 @@ async function cnlStudyRender(spec) {
   const setup = page.querySelector('.cnl-study-setup');
   const list = page.querySelector('.cnl-tab-list');
   if (!setup || !list) return;
+  const revision = nav.revision = (nav.revision || 0) + 1;
   cnlRestoreStudyResult();
   cnlStudyMountFor(spec.pageId)?.replaceChildren();
   setup.hidden = false;
   list.hidden = false;
   setup.textContent = '';
   list.textContent = '';
+  if (spec.nav === 'quiz') {
+    const view = nav.view || 'choice';
+    const blurb = page.querySelector('.cnl-tab-blurb');
+    if (blurb) {
+      blurb.hidden = view !== 'choice';
+      blurb.textContent = 'Solve a Qbank already written, or create a new one.';
+    }
+    if (view === 'choice') { cnlPaintQbankChoice(list); return; }
+    if (view === 'solve') { await cnlPaintQbankSolve(setup, list, nav); return; }
+    if (view === 'create') { cnlPaintQbankCreate(setup, list, nav); return; }
+  }
   if (spec.nav === 'quiz' && nav.masterSubject !== undefined) {
     await cnlPaintMasterBanks(setup, list, nav);
     return;
   }
 
   const saved = nav.creating ? {rows: []} : await spec.load();
+  if (nav.revision !== revision) return;
   if (!saved) {
     cnlListHint(list, 'Could not load your saved ' + spec.plural + '. Reopen this tab to try again.');
     return;
@@ -459,7 +474,7 @@ async function cnlStudyRender(spec) {
   // The breadcrumb appears only once there is somewhere to go back to. On the
   // subject grid the tab's own heading already names the level, so a bar here
   // would repeat it and add a rule for nothing.
-  if (level || nav.creating) {
+  if (level || nav.creating || spec.nav === 'quiz') {
     const bar = document.createElement('div');
     bar.className = 'cnl-study-bar';
     const back = document.createElement('button');
@@ -474,7 +489,10 @@ async function cnlStudyRender(spec) {
         else nav.bookmarks=null;
       }else if (level === 2) nav.chapter = '';
       else if (level === 1) nav.subject = '';
-      else nav.creating = false;
+      else if (spec.nav === 'quiz') {
+        cnlQbankGo(nav.creating ? 'create' : 'solve');
+        return;
+      }
       cnlStudyRender(spec);
     });
     bar.appendChild(back);
@@ -510,21 +528,231 @@ async function cnlStudyRender(spec) {
   else cnlStudyPaintHeadings(list, chapter, spec);
 }
 
-async function cnlPaintMasterBanks(setup, list, nav) {
-  const subject = nav.masterSubject;
-  const title = document.createElement('h3');
-  title.textContent = subject ? 'Master Qbanks · ' + subject : 'Master Qbanks';
-  cnlStudyButton(setup, subject ? 'Back to Master subjects' : 'Back to Qbank', () => {
-    if (subject) nav.masterSubject = '';
-    else delete nav.masterSubject;
+function cnlQbankGo(view, collection) {
+  const nav = cnlStudyNav.quiz;
+  Object.assign(nav, {view, subject:'', chapter:'', chapterLabel:'', bookmarks:null, creating:view === 'notes'});
+  delete nav.masterSubject;
+  delete nav.masterChapter;
+  nav.collection = collection || '';
+  if (view === 'collection') nav.masterSubject = '';
+  const page = cnl$('#cnlQuizPage');
+  if (page) page.scrollTop = 0;
+  return cnlStudyRender(cnlStudyQuiz);
+}
+
+function cnlQbankHeader(host, title, back) {
+  const bar = document.createElement('div');
+  bar.className = 'cnl-study-bar';
+  cnlStudyButton(bar, 'Back', back);
+  const heading = document.createElement('h2');
+  heading.className = 'cnl-study-path';
+  heading.textContent = title;
+  bar.append(heading);
+  host.append(bar);
+}
+
+function cnlPaintQbankChoice(host) {
+  const choices = document.createElement('div');
+  choices.className = 'cnl-qbank-choices';
+  const entries = [
+    ['Solve Qbank', () => cnlQbankGo('solve')],
+    ['Create Qbank', () => cnlQbankGo('create')],
+    ['PYQ', () => cnlQbankGo('collection', 'pyq')],
+    ['High Yield Qbank', () => cnlQbankGo('collection', 'high-yield')]
+  ];
+  for (const [title, action] of entries) {
+    const button = cnlStudyButton(choices, title, action);
+    const arrow = document.createElement('span');
+    arrow.textContent = '›';
+    arrow.setAttribute('aria-hidden', 'true');
+    button.append(arrow);
+  }
+  host.append(choices);
+}
+
+function cnlQbankChooseMany(title, rows, selected, done) {
+  const dialog = cnlMediaDialog(title);
+  dialog.classList.add('cnl-library-dialog', 'cnl-qbank-picker');
+  const fields = document.createElement('div');
+  const checks = rows.map(({value, label}) => {
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = value;
+    checkbox.checked = selected.has(value);
+    cnlLibraryField(fields, label, checkbox);
+    return checkbox;
+  });
+  dialog.append(fields);
+  cnlStudyButton(dialog, 'Done', () => {
+    dialog.close();
+    done(new Set(checks.filter(box => box.checked).map(box => box.value)));
+  }, true);
+}
+
+async function cnlPaintQbankSolve(setup, list, nav) {
+  cnlQbankHeader(setup, 'Solve Qbank', () => cnlQbankGo('choice'));
+  const links = document.createElement('div');
+  links.className = 'cnl-study-actions';
+  cnlStudyButton(links, 'Browse saved Qbanks', () => cnlQbankGo('saved'));
+  cnlStudyButton(links, 'Master Qbanks', () => cnlQbankGo('collection'));
+  setup.append(links);
+  const panel = document.createElement('div');
+  panel.className = 'cnl-qbank-settings';
+  list.append(panel);
+  panel.textContent = 'Loading saved Qbanks…';
+  const saved = await cnlStudyQuiz.load();
+  if (!panel.isConnected) return;
+  panel.replaceChildren();
+  if (!saved) { cnlListHint(panel, 'Could not load saved Qbanks. Reopen Solve Qbank to try again.'); return; }
+  const {rows} = saved;
+  const state = nav.solve ||= {exam:'', subjects:new Set(), topics:new Set(), count:'8'};
+  const byName = (a, b) => a.localeCompare(b, undefined, {numeric:true,sensitivity:'base'});
+  const examOf = (row, q) => String(q.exam || row.item.exam || '').trim().toUpperCase();
+  const exams = Array.from(new Set(rows.flatMap(row => row.item.questions.map(q => examOf(row,q))).filter(Boolean))).sort(byName);
+  if (state.exam && !exams.includes(state.exam)) state.exam = '';
+  const tabs = new Map();
+  const topicOf = row => JSON.stringify([row.folder, row.doc || row.label]);
+  for (const row of rows) {
+    const questions = row.item.questions.filter(q => !state.exam || examOf(row,q) === state.exam);
+    if (questions.length) tabs.set(row, questions);
+  }
+  const selectedSubjects = Array.from(new Set(Array.from(tabs.keys(), row => row.folder))).sort(byName);
+  const topics = new Map();
+  for (const [row, questions] of tabs) {
+    if (state.subjects.size && !state.subjects.has(row.folder)) continue;
+    const key = topicOf(row);
+    const choice = topics.get(key) || {value:key,title:row.doc || row.label, folder:row.folder, count:0};
+    choice.count += questions.length;
+    topics.set(key, choice);
+  }
+  const pool = [];
+  const seen = new Set();
+  if (state.subjects.size || state.exam) {
+    for (const [row, questions] of tabs) {
+      if ((state.subjects.size && !state.subjects.has(row.folder)) || (state.topics.size && !state.topics.has(topicOf(row)))) continue;
+      for (const q of questions) {
+        const index = row.item.questions.indexOf(q);
+        const identity = q.sourceId || JSON.stringify([q.question,q.options]);
+        if (seen.has(identity)) continue;
+        seen.add(identity);
+        pool.push({question:q, row:row.item, index});
+      }
+    }
+  }
+  cnlStudyField(panel, 'Exam', [['','All exams'], ...exams.map(exam => [exam,exam])], state.exam, exam => {
+    Object.assign(state,{exam,subjects:new Set(),topics:new Set()});
     cnlStudyRender(cnlStudyQuiz);
   });
-  setup.append(title);
+  const subjectButton = cnlStudyButton(panel, state.subjects.size ? 'Subjects · ' + [...state.subjects].join(', ') : 'Subjects', () =>
+    cnlQbankChooseMany('Subjects',selectedSubjects.map(name => ({value:name,label:name})),state.subjects, subjects => {
+      Object.assign(state,{subjects,topics:new Set()});
+      cnlStudyRender(cnlStudyQuiz);
+    }));
+  subjectButton.disabled = !selectedSubjects.length;
+  const choices = [...topics.values()].sort((a,b) => byName(a.folder,b.folder) || byName(a.title,b.title));
+  const topicButton = cnlStudyButton(panel, state.topics.size ? 'Topics · ' + state.topics.size + ' selected' : 'Topics · All', () =>
+    cnlQbankChooseMany('Topics',choices.map(topic => ({value:topic.value,label:topic.title+' · '+topic.folder+' ('+topic.count+')'})),
+      state.topics, picked => {state.topics=picked;cnlStudyRender(cnlStudyQuiz);}));
+  topicButton.disabled = !(state.subjects.size || state.exam) || !choices.length;
+  const countChoices = [['5','5 questions'],['8','8 questions'],['12','12 questions'],['20','20 questions'],
+    ['all','All questions (' + pool.length + ')']];
+  cnlStudyField(panel, 'Number of questions', countChoices, state.count, value => {state.count=value;});
+  const start = cnlStudyButton(panel, 'Start Qbank', () => {
+    const Q = window.cnlQbank;
+    const available = {questions:pool.map(entry => entry.question)};
+    let seed = parseInt(Q.signature(available).split(':').at(-1),16) || 1;
+    const chosen = pool.slice();
+    for (let i=chosen.length-1;i>0;i--) {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      const j = (seed >>> 0) % (i+1);
+      [chosen[i], chosen[j]] = [chosen[j], chosen[i]];
+    }
+    const selected = state.count === 'all' ? chosen : chosen.slice(0, Number(state.count));
+    const label = [state.exam,...state.subjects].filter(Boolean).join(' · ') || 'Solve Qbank';
+    const run = {folder:'Qbank',document:label,headingText:'Solve Qbank',readOnly:true,
+      questions:selected.map(entry => entry.question),questionOrigins:selected};
+    run.sourceBankId = 'solve:' + Q.signature(run);
+    cnlStudyOpen(cnlStudyQuiz,()=>cnlOpenSavedQuiz(run));
+  }, true);
+  start.disabled = !pool.length;
+  if (!pool.length) {
+    const hint = document.createElement('p');
+    hint.textContent = rows.length ? 'Choose a subject or an exam with saved questions.' : 'No saved Qbanks are available.';
+    panel.append(hint);
+  }
+  const latest = rows.map(row => ({row, attempt:window.cnlQbank.attempt(row.item)}))
+    .filter(entry => entry.attempt?.status === 'paused').sort((a,b)=>b.attempt.updatedAt-a.attempt.updatedAt)[0];
+  if (latest) cnlStudyButton(links, 'Resume paused Qbank', () => cnlStudyOpen(cnlStudyQuiz,()=>cnlOpenSavedQuiz(latest.row.item)));
+}
+
+function cnlPaintQbankCreate(setup, list, nav) {
+  cnlQbankHeader(setup, 'Create Qbank', () => cnlQbankGo('choice'));
+  const panel = document.createElement('div');
+  panel.className = 'cnl-qbank-settings';
+  list.append(panel);
+  const mode = cnlStudyField(panel, 'Qbank from', [['notes','My notes'],['topic','Anywhere — by keyword']],
+    nav.createSource || 'notes', value => {nav.createSource=value;cnlStudyRender(cnlStudyQuiz);});
+  mode.setAttribute('aria-label','Qbank from');
+  if (nav.createSource !== 'topic') {
+    cnlStudyButton(panel, 'Choose subject and chapter', () => cnlQbankGo('notes'), true);
+    return;
+  }
+  const keyword = document.createElement('input');
+  keyword.value = nav.keyword || '';
+  keyword.maxLength = 180;
+  cnlLibraryField(panel, 'Topic', keyword);
+  keyword.addEventListener('input',()=>{nav.keyword=keyword.value;});
+  cnlStudyQuiz.fields(panel, nav);
+  const generate = cnlStudyButton(panel, 'Create Qbank', async () => {
+    if (!keyword.value.trim()) { keyword.focus(); return; }
+    if (!cnlStudyHasKey(cnlStudyQuiz)) return;
+    generate.disabled=true;
+    generate.textContent='Creating Qbank…';
+    try {
+      const row = await window.cnlGenerateTopicQuiz(keyword.value.trim(), nav.count, nav.depth);
+      if (generate.isConnected && document.body.dataset.cnlTab === 'quiz') cnlStudyOpen(cnlStudyQuiz,()=>cnlOpenSavedQuiz(row));
+    } catch (error) {cnlToast(error.message || 'Could not create that Qbank.');}
+    finally {generate.disabled=false;generate.textContent='Create Qbank';}
+  }, true);
+}
+
+async function cnlPaintMasterBanks(setup, list, nav) {
+  const subject = nav.masterSubject;
+  const chapter = nav.masterChapter;
+  const collection = nav.collection;
+  const label = collection === 'pyq' ? 'PYQ' : collection === 'high-yield' ? 'High Yield Qbank' : 'Master Qbanks';
+  cnlQbankHeader(setup, [label,subject,chapter?.label].filter(Boolean).join(' › '), () => {
+    if (chapter) { delete nav.masterChapter; cnlStudyRender(cnlStudyQuiz); return; }
+    if (subject) nav.masterSubject = '';
+    else { cnlQbankGo(collection ? 'choice' : 'solve'); return; }
+    cnlStudyRender(cnlStudyQuiz);
+  });
   const content = document.createElement('div');
   content.className = subject ? 'chapter-grid' : 'subject-grid';
   list.append(content);
+  const open = async (tile, entry, startIndex) => {
+    tile.disabled = true;
+    try {
+      const [response] = await Promise.all([fetch('/api/master-qbank?' + new URLSearchParams({id:entry.id,index:entry.index})),window.cnlQbank.load()]);
+      if (!response.ok) throw new Error('This Qbank could not be opened.');
+      const row = await response.json();
+      if (Number.isInteger(startIndex) && !row.questions[startIndex]) throw new Error('This question is missing from the local bank.');
+      if (tile.isConnected && document.body.dataset.cnlTab==='quiz') {
+        cnlStudyOpen(cnlStudyQuiz,()=>cnlOpenSavedQuiz(row,{startIndex}));
+      }
+    } catch (error) { cnlToast(error.message); }
+    finally { tile.disabled=false; }
+  };
+  if (chapter) {
+    for (const question of chapter.questions) {
+      const tile = cnlStudyRow(question.label, question.year ? 'NEET SS ' + question.year : '',
+        () => open(tile, chapter, question.position));
+      content.append(tile);
+    }
+    return;
+  }
   try {
-    const response = await fetch('/api/master-qbanks?' + new URLSearchParams({subject}));
+    const response = await fetch('/api/master-qbanks?' + new URLSearchParams({subject,collection}));
     if (!response.ok) throw new Error('Could not load the Master Qbank library.');
     const data = await response.json();
     if (!content.isConnected) return;
@@ -541,15 +769,9 @@ async function cnlPaintMasterBanks(setup, list, nav) {
     }
     if (!data.banks.length) cnlListHint(list, 'No readable Qbanks were found in this subject.');
     for (const entry of data.banks) {
-      const tile = cnlStudyRow(entry.label, cnlCount(entry.count,'question'), async () => {
-        tile.disabled=true;
-        try {
-          const [response] = await Promise.all([fetch('/api/master-qbank?' + new URLSearchParams({id:entry.id,index:entry.index})),window.cnlQbank.load()]);
-          if (!response.ok) throw new Error('This Master Qbank could not be opened.');
-          const row = await response.json();
-          if (tile.isConnected && document.body.dataset.cnlTab==='quiz') cnlStudyOpen(cnlStudyQuiz,()=>cnlOpenSavedQuiz(row));
-        } catch (error) { cnlToast(error.message); }
-        finally { tile.disabled=false; }
+      const tile = cnlStudyRow(entry.label, cnlCount(entry.count,'question'), () => {
+        if (entry.questions) { nav.masterChapter=entry;cnlStudyRender(cnlStudyQuiz); }
+        else open(tile, entry);
       });
       content.append(tile);
     }
@@ -824,33 +1046,6 @@ const cnlStudyFlash = {
   }
 };
 
-function cnlStudyChapterQuestions(chapter) {
-  const rows = chapter.heads.filter(head => head.row).map(head => head.row).concat(chapter.others);
-  const seen = new Set();
-  const questions = [];
-  rows.forEach(row => (row.item.questions || []).forEach((question, index) => {
-    const id = question.sourceId || JSON.stringify([question.question, question.options]);
-    if (seen.has(id)) return;
-    seen.add(id);
-    questions.push(window.cnlSetQuizOrigin({
-      ...question,
-      chapter: question.chapter || row.label,
-      subject: question.subject || row.folder,
-      exam: String(question.exam || row.item.exam || '').trim()
-    }, row.item, index));
-  }));
-  return questions;
-}
-
-function cnlStudySample(questions, count) {
-  const copy = questions.slice();
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy.slice(0, Number(count) || 8);
-}
-
 const cnlStudyQuiz = {
   nav: 'quiz',
   pageId: 'cnlQuizPage',
@@ -863,9 +1058,9 @@ const cnlStudyQuiz = {
   load: () => cnlStudySaved('quizzes'),
   options: () => ({ count: cnlStudyNav.quiz.count, depth: cnlStudyNav.quiz.depth }),
   fields(host, nav) {
-    cnlStudyField(host, 'Questions per new quiz', [['5', '5'], ['8', '8'], ['12', '12'], ['20', '20']],
+    cnlStudyField(host, 'Number of questions', [['5', '5'], ['8', '8'], ['12', '12'], ['20', '20']],
       nav.count, value => { nav.count = value; });
-    cnlStudyField(host, 'New quiz depth', [['basic', 'Basic'], ['standard', 'Standard'],
+    cnlStudyField(host, 'Depth', [['basic', 'Basic'], ['standard', 'Standard'],
       ['advanced', 'Advanced'], ['ini_ss', 'INI-SS']], nav.depth, value => { nav.depth = value; });
   },
   savedRow(chapter, label, row) {
@@ -882,35 +1077,8 @@ const cnlStudyQuiz = {
     const nav = state.nav;
     if (!nav.creating) {
       if (state.level !== 0) return;
-      cnlStudyButton(host, 'Master Qbanks', () => {nav.masterSubject='';cnlStudyRender(cnlStudyQuiz);}, true);
-      const latest = state.saved.rows.map(row=>({row,attempt:window.cnlQbank.attempt(row.item)}))
-        .filter(entry=>entry.attempt?.status==='paused')
-        .sort((a,b)=>b.attempt.updatedAt-a.attempt.updatedAt)[0];
-      if (latest) cnlStudyButton(host, 'Resume paused Qbank', () =>
-        cnlStudyOpen(cnlStudyQuiz,()=>cnlOpenSavedQuiz(latest.row.item)));
-      cnlStudyButton(host, 'Create Qbank', () => {
-        nav.creating = true;
-        cnlStudyRender(cnlStudyQuiz);
-      }, true);
       cnlStudyButton(host, 'Convert to JSON', () => window.cnlConvertQbankHtml());
       cnlStudyButton(host, 'Import HTML Qbank', () => window.cnlImportQbankHtml(() => cnlStudyRender(cnlStudyQuiz)));
-      cnlStudyButton(host, 'Create a quiz from a topic', async () => {
-        if (!cnlStudyHasKey(cnlStudyQuiz)) return;
-        const keyword = String(window.prompt('What should the quiz be about?') || '').trim();
-        if (!keyword) return;
-        const button = host.lastElementChild;
-        button.disabled = true;
-        button.textContent = 'Creating quiz\u2026';
-        try {
-          const row = await window.cnlGenerateTopicQuiz(keyword, nav.count, nav.depth);
-          cnlStudyOpen(cnlStudyQuiz, () => cnlOpenSavedQuiz(row));
-        } catch (err) {
-          cnlToast(err.message || 'Could not create that quiz.');
-        } finally {
-          button.disabled = false;
-          button.textContent = 'Create a quiz from a topic';
-        }
-      }, true);
       return;
     }
     if (state.level === 1) {

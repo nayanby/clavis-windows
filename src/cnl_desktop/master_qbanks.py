@@ -32,16 +32,58 @@ def _summarize(path: Path, size: int, modified: int) -> tuple:
                   len(row['questions'])) for row in _rows(path))
 
 
-def catalog(data_root: Path, subject: str = '') -> dict:
+def _order(value: str) -> tuple:
+    number = re.match(r'^(\d+)', value)
+    return int(number[1]) if number else float('inf'), value.casefold()
+
+
+def _collection(root: Path, subject: str, collection: str) -> dict:
+    path = _resolve(root, f'{collection}/catalog.json')
+    payload = study_packs._read_json(path) if path else None
+    if collection == 'high-yield':
+        groups = payload if isinstance(payload, list) else []
+        groups = [group for group in groups if isinstance(group, dict) and isinstance(group.get('subject'), str)]
+        if not subject:
+            return {'subjects': [{'name': group['subject'], 'files': len(group.get('modules') or [])} for group in groups]}
+        banks = []
+        for group in groups:
+            if group['subject'] != subject:
+                continue
+            for row in group.get('modules') or []:
+                if not isinstance(row, dict) or not isinstance(row.get('file'), str) or '/' in row['file']:
+                    continue
+                identity = f'high-yield/{row["file"]}'
+                if _resolve(root, identity):
+                    banks.append({'id': identity, 'index': 0, 'label': row.get('title') or row['file'],
+                                  'count': row.get('count', 0)})
+        return {'banks': banks}
+    if not isinstance(payload, dict):
+        payload = {}
+    if not subject:
+        return {'subjects': [{'name': name, 'files': len(chapters)} for name, chapters in sorted(payload.items())
+                             if isinstance(chapters, dict) and _resolve(root, f'{name}/PYQ.json')]}
+    identity = f'{subject}/PYQ.json'
+    chapters = payload.get(subject)
+    if not isinstance(chapters, dict) or not _resolve(root, identity):
+        return {'banks': []}
+    return {'banks': [
+        {'id': identity, 'index': 0, 'label': chapter, 'count': len(questions),
+         'questions': [{'label': item[0], 'year': item[1], 'position': item[3]} for item in questions
+                       if isinstance(item, list) and len(item) >= 4 and type(item[3]) is int and item[3] >= 0]}
+        for chapter, questions in sorted(chapters.items(), key=lambda item: _order(item[0]))
+        if isinstance(questions, list)
+    ]}
+
+
+def catalog(data_root: Path, subject: str = '', collection: str = '') -> dict:
     root = (data_root / 'XQBANK').resolve()
     if not root.is_dir():
         return {'subjects': [], 'banks': []}
-    def order(path: Path):
-        number = re.match(r'^(\d+)', path.stem)
-        return (int(number[1]) if number else float('inf'), str(path).casefold())
+    if collection in {'pyq', 'high-yield'}:
+        return _collection(root, subject, collection)
     entries = {}
     for folder in sorted(root.iterdir(), key=lambda path: path.name.casefold()):
-        if not folder.is_dir() or folder.name.casefold() in {'figures', 'backups', 'pyq'} or not folder.resolve().is_relative_to(root):
+        if not folder.is_dir() or folder.name.casefold() in {'figures', 'backups', 'pyq', 'high-yield'} or not folder.resolve().is_relative_to(root):
             continue
         files = [path for path in folder.rglob('*.json') if _resolve(root, path.relative_to(root).as_posix())]
         if files:
@@ -49,7 +91,7 @@ def catalog(data_root: Path, subject: str = '') -> dict:
     if not subject:
         return {'subjects': [{'name': name, 'files': len(files)} for name, files in entries.items()]}
     banks = []
-    for path in sorted(entries.get(subject, []), key=order):
+    for path in sorted(entries.get(subject, []), key=lambda path: _order(path.stem)):
         try:
             metadata = path.stat()
         except OSError:

@@ -1,4 +1,4 @@
-/* Saved Qbank attempts: original order, explicit persistence, independent bookmarks. */
+/* Saved Qbank attempts use original answer indices and independent bookmarks. */
 (() => {
  'use strict';
  const Q=window.cnlQbank={banks:{},active:null};let queue=Promise.resolve();
@@ -182,8 +182,9 @@
  window.cnlRenderSavedQbank=async(row,options={})=>{
    const area=document.getElementById('aiResultArea');if(!area)return;
    const attempt=Q.attempt(row),questions=row.questions,signature=Q.signature(row);
+   const startIndex=Number.isInteger(options.startIndex)&&questions[options.startIndex]?options.startIndex:null;
    const session={row,review:!!options.review||attempt?.status==='submitted',dirty:false,
-     answers:attempt?[...attempt.answers]:questions.map(()=>null),index:attempt?.index||0,
+     answers:attempt?[...attempt.answers]:questions.map(()=>null),index:startIndex??attempt?.index??0,
      id:attempt?.id||crypto.randomUUID(),signature};
    Q.active=session;
    const wrap=el('div',null,'ai-quiz cnl-qbank-session');area.replaceChildren(wrap);
@@ -198,17 +199,22 @@
    function renderQuestionCard(index,review){
      const q=questions[index],chosen=session.answers[index],card=el('section',null,review?'cnl-qbank-review-card':'cnl-qbank-question-card');
      const group=el('div',null,'cnl-qbank-question-group');group.append(card);
-     const tools=el('div',null,'cnl-qbank-tools');tools.append(el('span','Question '+(index+1)+' of '+questions.length));markButton(tools,row,index);
+     const tools=el('div',null,'cnl-qbank-tools');tools.append(el('span','Question '+(index+1)+' of '+questions.length));
+     const origin=row.questionOrigins?.[index];markButton(tools,origin?.row||row,origin?.index??index);
      button(tools,'Question PNG',()=>Q.exportQuestionPng(row,index,false));
      if(review||chosen!==null)button(tools,'Answer PNG',()=>Q.exportQuestionPng(row,index,true));
      card.append(tools);
      card.append(el('div',q.question,'ai-quiz-question'));
-     if(review)card.append(el('p',chosen===null?'Your answer: Not answered':chosen===-1?'Reviewed as recall':'Your answer: '+String.fromCharCode(65+chosen)+'. '+q.options[chosen],'cnl-qbank-your-answer'));
+     const order=q.options.map((_,i)=>i);
+     let seed=2166136261;
+     for(const char of (session.id+':'+index))seed=Math.imul(seed^char.charCodeAt(0),16777619);
+     for(let i=order.length-1;i>0;i--){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;const j=(seed>>>0)%(i+1);[order[i],order[j]]=[order[j],order[i]];}
+     if(review)card.append(el('p',chosen===null?'Your answer: Not answered':chosen===-1?'Reviewed as recall':'Your answer: '+String.fromCharCode(65+order.indexOf(chosen))+'. '+q.options[chosen],'cnl-qbank-your-answer'));
      const opts=el('div',null,'ai-quiz-options');
-     (q.options||[]).forEach((text,i)=>{const b=el('button',String.fromCharCode(65+i)+'. '+text,'ai-quiz-opt');b.type='button';b.dataset.optionIndex=String(i);b.disabled=review||chosen!==null||!gradable(q);
+     order.forEach((i,position)=>{const b=el('button',String.fromCharCode(65+position)+'. '+q.options[i],'ai-quiz-opt');b.type='button';b.dataset.optionIndex=String(i);b.disabled=review||chosen!==null||!gradable(q);
        if(chosen!==null||review){if(gradable(q)&&i===q.correctIndex)b.classList.add('correct');else if(i===chosen)b.classList.add('incorrect');if(i===chosen)b.dataset.candidateAnswer='true';}
        b.onclick=()=>{if(session.answers[index]!==null)return;session.answers[index]=i;session.dirty=true;render();};opts.append(b);});card.append(opts);
-     if(review||chosen!==null){const explanation=el('section',null,'ai-quiz-explain');explanation.setAttribute('aria-label','Explanation');window.cnlRenderQbankExplanation(explanation,q,gradable(q));group.append(explanation);}
+     if(review||chosen!==null){const explanation=el('section',null,'ai-quiz-explain');explanation.setAttribute('aria-label','Explanation');window.cnlRenderQbankExplanation(explanation,{...q,options:order.map(i=>q.options[i]),correctIndex:order.indexOf(q.correctIndex)},gradable(q));group.append(explanation);}
      if(!review&&!gradable(q)&&chosen===null)button(card,'Show answer and mark reviewed',()=>{session.answers[index]=-1;session.dirty=true;render();});
      if(!review&&!row.readOnly)window.cnlAddSavedQuizEditor?.(card,q,row,index,()=>{session.signature=Q.signature(row);session.answers[index]=null;session.id=crypto.randomUUID();session.dirty=true;render();});
      return group;
@@ -219,7 +225,7 @@
      button(toolbar,'Export offline HTML',()=>Q.exportHtml(row));
      const stored=Q.attempt(row);
      if(stored?.status==='submitted'&&!options.bookmarksOnly)wrap.append(el('h2',`Result: ${stored.score} / ${stored.total}`));
-     (options.questionIndices||questions.map((_,i)=>i)).forEach(i=>wrap.append(renderQuestionCard(i,true)));
+     (options.questionIndices||(startIndex===null?questions.map((_,i)=>i):[startIndex])).forEach(i=>wrap.append(renderQuestionCard(i,true)));
      requestAnimationFrame(()=>wrap.scrollIntoView({block:'start',behavior:'instant'}));
    }
    function final(){
@@ -234,7 +240,15 @@
      wrap.dataset.solving='';
      wrap.replaceChildren();const actions=el('div',null,'cnl-qbank-tools');
      const pause=button(actions,'Pause',async()=>{pause.disabled=true;try{await session.save('paused');exit();}catch(e){error(e.message);pause.disabled=false;}});
-     button(actions,'Exit without saving',()=>{if(!session.saving)exit();});wrap.append(actions,renderQuestionCard(session.index,false));
+     button(actions,'Exit without saving',()=>{if(!session.saving)exit();});wrap.append(actions);
+     const progress=el('nav',null,'cnl-qbank-progress-strip');progress.setAttribute('aria-label','Question progress');
+     for(let i=Math.max(0,session.index-12);i<Math.min(questions.length,session.index+13);i++){
+       const dot=button(progress,String(i+1),()=>{session.index=i;session.dirty=true;render();});
+       dot.setAttribute('aria-label','Go to question '+(i+1));
+       if(i===session.index)dot.setAttribute('aria-current','step');
+       if(session.answers[i]!==null)dot.dataset.answered='';
+     }
+     wrap.append(progress,renderQuestionCard(session.index,false));
      button(actions,'Export offline HTML',()=>Q.exportHtml(row));
      const nav=el('div',null,'ai-quiz-nav');const previous=button(nav,'Previous',()=>{session.index--;session.dirty=true;render();});previous.disabled=session.index===0;
      if(session.index<questions.length-1){const next=button(nav,'Next',()=>{session.index++;session.dirty=true;render();},true);next.disabled=session.answers[session.index]===null;}

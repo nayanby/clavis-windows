@@ -329,9 +329,7 @@ body.view-reader #saveCurrentFormattedBtn{display:none!important}
 }
 #cnlSaveToast.cnl-on{opacity:1}
 
-/* Reader layout grips, added by save_js.py after a note renders. They are pure
-   affordance for two in-app overrides - table column widths and image position -
-   which the server stores per note, so the .docx is never written.
+/* Reader resize grips. The server stores sizes per note.
 
    The column handle sits wholly inside its cell. The reading view paints the table
    with overflow:hidden and a border-radius, which would clip anything hanging off
@@ -352,27 +350,24 @@ body.view-reader #saveCurrentFormattedBtn{display:none!important}
 }
 body.cnl-drag-col{cursor:col-resize!important}
 body.cnl-drag-col .cnl-col-grip::after{background:#fff;box-shadow:0 0 0 1px rgba(41,38,100,.6)}
-body.cnl-drag-col,body.cnl-drag-img{user-select:none!important}
+body.cnl-drag-col{user-select:none!important}
 
 /* The wrap is already display:inline-block; position:relative gives the handle
    something to sit against. The app's own .paper .doc-image-wrap rule sets
    overflow:hidden, so the handle has to stay inside the image's box. */
 .doc-image-wrap{position:relative}
-.cnl-img-grip{
-  position:absolute;top:1px;left:1px;width:15px;height:15px;z-index:5;
-  cursor:grab;touch-action:none;opacity:0;transition:opacity .12s ease;
-  border-radius:4px;background:rgba(111,61,93,.88);color:#fff;
-  font:700 10px/15px system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;
+.cnl-image-resize{
+  position:absolute;right:2px;bottom:2px;width:22px;height:22px;z-index:5;
+  border:1px solid #fff;border-radius:5px;background:#49516d;color:#fff;
+  cursor:nwse-resize;touch-action:none;opacity:0;
 }
-.doc-image-wrap:hover .cnl-img-grip,.doc-image-wrap.cnl-dragging .cnl-img-grip{opacity:1}
-.doc-image-wrap.cnl-dragging{opacity:.45}
-body.cnl-drag-img{cursor:grabbing!important}
+.cnl-image-resize::after{
+  content:'';display:block;position:absolute;right:4px;bottom:4px;
+  width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;
+}
+.cnl-image-resize:is(:hover,:focus-visible,.cnl-active){opacity:1}
+@media (hover:none){.cnl-image-resize{opacity:1}}
 
-/* A drop target is marked with an outline, never a border: .doc-block margins are
-   all zero, so a border would push the note's text down while it is being dragged
-   and the target would move out from under the pointer. */
-.doc-block.cnl-drop-target,table.cnl-drop-target{outline:2px solid #6f3d5d;outline-offset:2px}
-.doc-block.cnl-drop-end,table.cnl-drop-end{box-shadow:0 4px 0 -1px #6f3d5d}
 
 /* Page colour for the reading surfaces. Two tokens, and they stay two even though
    the values now sit one step apart: --cnl-sheet feeds .paper and nothing else,
