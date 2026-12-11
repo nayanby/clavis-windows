@@ -30,6 +30,7 @@ from . import (
     paper,
     pearls,
     master_qbanks,
+    media_bookmarks,
     qbank_progress,
     paths,
     pdf_engine,
@@ -414,6 +415,14 @@ class Handler(BaseHTTPRequestHandler):
                 self._serve_library()
             elif route == "/api/pearls":
                 self._send_json(200, pearls.catalog(self.app.data_root))
+            elif route == "/api/media-bookmarks":
+                self._send_json(200, media_bookmarks.catalog(self.app.data_root))
+            elif route == "/api/media-bookmark-image":
+                content = media_bookmarks.image(self.app.data_root, (query.get('id') or [''])[0])
+                if content is None:
+                    self._send_json(404, {'error': 'Media bookmark not found.'})
+                else:
+                    self._send(200, content, 'image/png')
             elif route == "/api/pearls/bookmarks":
                 self._send_json(200, pearls.bookmarks(self.app.data_root))
             elif route == "/api/qbank-progress":
@@ -532,6 +541,14 @@ class Handler(BaseHTTPRequestHandler):
                         qbank_progress.save_chapter_job(self.app.data_root, body.get('key'), body['job'])
                         self._send_json(200, {'saved': True})
                     except (KeyError, ValueError, OSError) as err:
+                        self._send_json(400, {'error': str(err)})
+            elif parsed.path == "/api/media-bookmarks":
+                body = self._read_json(8_100_000)
+                if body is not None:
+                    try:
+                        media_bookmarks.update(self.app.data_root, body)
+                        self._send_json(200, {'saved': True})
+                    except (ValueError, OSError) as err:
                         self._send_json(400, {'error': str(err)})
             elif parsed.path == "/api/pearls/bookmarks":
                 body = self._read_json(16384)

@@ -7329,6 +7329,67 @@ function cnlDrawerOpen(open) {
   if (!backdrop) return;
   backdrop.classList.toggle('show', !!open);
 }
+function cnlMediaDialog(title) {
+  const dialog=document.createElement('dialog');
+  dialog.className='cnl-study-editor';
+  dialog.setAttribute('aria-label',title);
+  const heading=document.createElement('h2');heading.textContent=title;dialog.append(heading);
+  cnlStudyButton(dialog,'Close',()=>dialog.close());
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+  return dialog;
+}
+
+async function cnlOpenMediaBookmarks(){
+  const dialog=cnlMediaDialog('Media bookmarks');
+  try {
+    const response=await fetch('/api/media-bookmarks');
+    if(!response.ok)throw new Error('Could not load media bookmarks.');
+    const bookmarks=await response.json();
+    if(!bookmarks.length)cnlListHint(dialog,'No saved figures. Right-click a reader or Snapshot image to bookmark it.');
+    for(const item of bookmarks){
+      const card=document.createElement('figure');
+      const image=document.createElement('img');
+      image.loading='lazy';image.alt=item.caption||'Bookmarked figure';
+      image.src='/api/media-bookmark-image?'+new URLSearchParams({id:item.id});
+      image.style.cssText='max-width:100%;max-height:55vh;object-fit:contain';
+      const label=document.createElement('figcaption');
+      label.textContent=[item.source,item.caption].filter(Boolean).join(' · ');
+      cnlStudyButton(card,'Remove bookmark',async()=>{
+        try{
+          await cnlPostJson('/api/media-bookmarks',{op:'remove',id:item.id});
+          card.remove();
+        }catch(error){cnlToast(error.message);}
+      });
+      card.prepend(image,label);dialog.append(card);
+    }
+  }catch(error){cnlListHint(dialog,error.message);}
+}
+
+document.addEventListener('contextmenu',event=>{
+  const img=event.target.closest?.('#paper .doc-image-wrap img,#aiPosterPage img');
+  if(!img?.naturalWidth||!img.naturalHeight)return;
+  event.preventDefault();
+  const dialog=cnlMediaDialog('Figure');
+  const caption=img.closest('figure')?.querySelector('figcaption')?.textContent.trim()||img.alt||'';
+  const preview=document.createElement('img');
+  preview.src=img.currentSrc||img.src;preview.alt=caption;preview.style.cssText='display:block;max-width:100%;max-height:55vh';
+  dialog.append(preview);
+  const save=cnlStudyButton(dialog,'Bookmark image',async()=>{
+    save.disabled=true;
+    try{
+      const canvas=document.createElement('canvas');
+      const scale=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight));
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+      canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+      const source=img.closest('#aiPosterPage')?.querySelector('.ai-poster-title')?.textContent.trim()||cnlNoteName();
+      await cnlPostJson('/api/media-bookmarks',{op:'save',source,caption,png:canvas.toDataURL('image/png').split(',')[1]});
+      dialog.close();cnlToast('Figure bookmarked.');
+    }catch(error){cnlToast(error.message||'Could not bookmark this figure.');save.disabled=false;}
+  },true);
+});
 window.cnlDrawerOpen = cnlDrawerOpen;
 
 function cnlSetTab(tab) {
@@ -7436,6 +7497,7 @@ function cnlInstallChrome() {
     row('\ud83d\udcca', 'Performance', () => cnlGoHomeCategory(CNL_HOME_PERFORMANCE)),
     row('\u23f1', 'Flashcard settings', () => cnlOpenFsrsPanel()),
     row('\ud83d\uddc4', 'Storage', () => cnlOpenStoragePanel()),
+    row('\u2605', 'Media bookmarks', cnlOpenMediaBookmarks),
     row('\u2699', 'Appearance', cnlOpenAppearance),
     row('\u2699', 'AI Settings', () => cnl$('#aiSettingsHomeBtn')?.click())
   );

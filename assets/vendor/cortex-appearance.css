@@ -10,10 +10,29 @@
     --cnl-dark-plum: #e8bcd7;
   }
   html.cnl-dark, html.cnl-dark body,
-  html.cnl-dark :is(.screen-area,#homeScreen,#subjectScreen,.cnl-tab-page,.cnl-original-pearl) {
+  html.cnl-dark :is(.app-shell,.screen-area,#homeScreen,#subjectScreen,.cnl-tab-page,.cnl-original-pearl) {
     background: var(--cnl-dark-background) !important;
     color: var(--cnl-dark-text) !important;
   }
+  html.cnl-dark body #homeScreen :is(#cnlHomeDeepDive,#cnlHomeRapidRevision,#cnlHomePdfs,#cnlHomeNotebooks,.cnl-h1-stat,.cnl-home-activity-panel) {
+    background: #292d3b !important;
+    color: var(--cnl-dark-text) !important;
+    border-color: var(--cnl-dark-line) !important;
+  }
+  html.cnl-dark body #homeScreen :is(#cnlHomeRapidRevision,.cnl-h1-stat-snapshot) { background:#352d3d !important; }
+  html.cnl-dark body #homeScreen #cnlHomePdfs { background:#283733 !important; }
+  html.cnl-dark body #homeScreen #cnlHomeNotebooks { background:#383328 !important; }
+  html.cnl-dark body #homeScreen :is(.cnl-home-mode-name,.cnl-h1-stat-label,.cnl-h1-stat-count,.cnl-home-activity-title,.cnl-home-activity-topic) {
+    color: #f0eff9 !important;
+  }
+  html.cnl-dark body #homeScreen :is(.cnl-home-mode-sub,.cnl-h1-stat-count-h2,.cnl-home-activity-empty,.cnl-home-activity-meta) {
+    color: #c2c9df !important;
+  }
+  html.cnl-dark body #homeScreen :is(.cnl-h1-stat-create,.cnl-home-activity-item) {
+    background:#39435d !important;
+    color:#edf1ff !important;
+  }
+  html.cnl-dark body #homeScreen .cnl-h1-stat-create:disabled {opacity:.72}
   html.cnl-dark body :is(header,#cnlTabBar,#cnlDrawer,.folder-modal,dialog,#aiPosterPage,
     .subject-card,.chapter-card,.cnl-study-row,.cnl-pearls-topic,.cnl-pearls-bar,
     .cnl-qbank-question-card,.cnl-qbank-review-card,.ai-quiz .ai-quiz-explain) {
