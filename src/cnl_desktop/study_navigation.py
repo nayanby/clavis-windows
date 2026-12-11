@@ -436,6 +436,10 @@ async function cnlStudyRender(spec) {
   list.hidden = false;
   setup.textContent = '';
   list.textContent = '';
+  if (spec.nav === 'quiz' && nav.masterSubject !== undefined) {
+    await cnlPaintMasterBanks(setup, list, nav);
+    return;
+  }
 
   const saved = nav.creating ? {rows: []} : await spec.load();
   if (!saved) {
@@ -504,6 +508,54 @@ async function cnlStudyRender(spec) {
   else if (level === 1) cnlStudyPaintChapters(list, group, spec);
   else if (browsingQbank) cnlStudyPaintQuizModules(list, {chapters:[chapter]}, spec);
   else cnlStudyPaintHeadings(list, chapter, spec);
+}
+
+async function cnlPaintMasterBanks(setup, list, nav) {
+  const subject = nav.masterSubject;
+  const title = document.createElement('h3');
+  title.textContent = subject ? 'Master Qbanks · ' + subject : 'Master Qbanks';
+  cnlStudyButton(setup, subject ? 'Back to Master subjects' : 'Back to Qbank', () => {
+    if (subject) nav.masterSubject = '';
+    else delete nav.masterSubject;
+    cnlStudyRender(cnlStudyQuiz);
+  });
+  setup.append(title);
+  const content = document.createElement('div');
+  content.className = subject ? 'chapter-grid' : 'subject-grid';
+  list.append(content);
+  try {
+    const response = await fetch('/api/master-qbanks?' + new URLSearchParams({subject}));
+    if (!response.ok) throw new Error('Could not load the Master Qbank library.');
+    const data = await response.json();
+    if (!content.isConnected) return;
+    if (!subject) {
+      if (!data.subjects.length) cnlListHint(list, 'No local Master Qbanks were found.');
+      data.subjects.forEach(entry => {
+        const tile = cnlStudyRow(entry.name, cnlCount(entry.files,'chapter file'), () => {
+          nav.masterSubject = entry.name;
+          cnlStudyRender(cnlStudyQuiz);
+        });
+        content.append(tile);
+      });
+      return;
+    }
+    if (!data.banks.length) cnlListHint(list, 'No readable Qbanks were found in this subject.');
+    for (const entry of data.banks) {
+      const tile = cnlStudyRow(entry.label, cnlCount(entry.count,'question'), async () => {
+        tile.disabled=true;
+        try {
+          const [response] = await Promise.all([fetch('/api/master-qbank?' + new URLSearchParams({id:entry.id,index:entry.index})),window.cnlQbank.load()]);
+          if (!response.ok) throw new Error('This Master Qbank could not be opened.');
+          const row = await response.json();
+          if (tile.isConnected && document.body.dataset.cnlTab==='quiz') cnlStudyOpen(cnlStudyQuiz,()=>cnlOpenSavedQuiz(row));
+        } catch (error) { cnlToast(error.message); }
+        finally { tile.disabled=false; }
+      });
+      content.append(tile);
+    }
+  } catch (error) {
+    if (content.isConnected) cnlListHint(content,error.message);
+  }
 }
 
 function cnlStudyPaintSubjects(host, tree, spec) {
@@ -830,6 +882,7 @@ const cnlStudyQuiz = {
     const nav = state.nav;
     if (!nav.creating) {
       if (state.level !== 0) return;
+      cnlStudyButton(host, 'Master Qbanks', () => {nav.masterSubject='';cnlStudyRender(cnlStudyQuiz);}, true);
       const latest = state.saved.rows.map(row=>({row,attempt:window.cnlQbank.attempt(row.item)}))
         .filter(entry=>entry.attempt?.status==='paused')
         .sort((a,b)=>b.attempt.updatedAt-a.attempt.updatedAt)[0];

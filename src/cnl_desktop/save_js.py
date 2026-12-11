@@ -4485,6 +4485,12 @@ function cnlSetHomeMode(mode) {
   if (!home) return;
   home.dataset.cnlHome = mode;
   document.body.dataset.cnlHome = mode;
+  const homeTab = cnl$('#cnlTabBar [data-cnl-tab="home"]');
+  if (document.body.dataset.cnlTab==='home' && homeTab) {
+    homeTab.classList.toggle('cnl-active', mode===CNL_HOME_LANDING);
+    if (mode===CNL_HOME_LANDING) homeTab.setAttribute('aria-current','page');
+    else homeTab.removeAttribute('aria-current');
+  }
 
   // The three option buttons stay on screen as a compact switcher once a mode is
   // chosen, so each one has to say whether it is the current mode.

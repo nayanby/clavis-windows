@@ -2482,11 +2482,15 @@ body.view-home[data-cnl-home="landing"] #breadcrumb{display:none!important}
 .cnl-drawer-row:hover{background:#F5F4FA}
 .cnl-drawer-row span{opacity:.7;width:22px;text-align:center}
 #cnlTabBar{
-  display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;
-  height:58px;background:#fff;
-  border-top:1px solid var(--cnl-line,#dde1ef);
+  display:none;position:fixed;left:50%;bottom:12px;z-index:40;transform:translateX(-50%);
+  width:min(540px,calc(100% - 24px));height:58px;padding:4px;
+  background:#fff;border:1px solid var(--cnl-line,#dde1ef);border-radius:999px;
+  box-shadow:0 5px 18px #29266424;
 }
 body.view-home[data-cnl-home="landing"][data-cnl-tab="home"] #cnlTabBar,
+body.view-home[data-cnl-home="rapid"][data-cnl-tab="home"] #cnlTabBar,
+body.view-home[data-cnl-home="pdf"][data-cnl-tab="home"] #cnlTabBar,
+body.view-home[data-cnl-home="notebook"][data-cnl-tab="home"] #cnlTabBar,
 body.view-home[data-cnl-tab="notes"] #cnlTabBar,
 body.view-subject[data-cnl-tab="notes"] #cnlTabBar,
 body.view-home[data-cnl-tab="flash"] #cnlTabBar,
@@ -2494,11 +2498,16 @@ body.view-home[data-cnl-tab="quiz"] #cnlTabBar,
 body.view-home[data-cnl-tab="create"] #cnlTabBar{display:flex}
 .cnl-tab{
   flex:1;border:0;background:transparent;cursor:pointer;
+  border-radius:999px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   color:#667395;font:600 11px/1.1 system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 .cnl-tab .cnl-tab-icon{font-size:18px;line-height:1}
-.cnl-tab.cnl-active{color:var(--cnl-ink,#292664)}
+.cnl-tab.cnl-active{color:var(--cnl-ink,#292664);background:#e8ecfa}
+body[data-cnl-tab="quiz"] #cnlTabBar{background:#fcf1f6}
+body[data-cnl-tab="quiz"] #cnlTabBar .cnl-tab.cnl-active{background:#efdce8}
+body[data-cnl-tab="quiz"]:has(.cnl-qbank-session[data-solving]) #cnlTabBar{display:none}
+body.view-subject[data-cnl-tab="notes"] #subjectScreen{padding-bottom:96px}
 /* The tab pages are fixed overlays, so they sit outside .screen-area and inherit
    neither its 1000px column nor its centring. Their background still has to cover
    the window edge to edge, so the column is made with padding rather than width:

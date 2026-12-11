@@ -29,6 +29,7 @@ from . import (
     listen,
     paper,
     pearls,
+    master_qbanks,
     qbank_progress,
     paths,
     pdf_engine,
@@ -417,6 +418,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(200, pearls.bookmarks(self.app.data_root))
             elif route == "/api/qbank-progress":
                 self._send_json(200, qbank_progress.read(self.app.data_root))
+            elif route == "/api/master-qbanks":
+                self._send_json(200, master_qbanks.catalog(self.app.data_root, (query.get('subject') or [''])[0]))
+            elif route == "/api/master-qbank":
+                identity = (query.get('id') or [''])[0]
+                index = (query.get('index') or ['0'])[0]
+                row = master_qbanks.bank(self.app.data_root, identity, int(index)) if index.isascii() and index.isdecimal() and len(index) < 5 else None
+                self._send_json(200 if row else 404, row or {'error': 'Master Qbank not found.'})
             elif route == "/api/chapter-qbank-job":
                 try:
                     self._send_json(200, qbank_progress.chapter_job(self.app.data_root, (query.get('key') or [''])[0]))

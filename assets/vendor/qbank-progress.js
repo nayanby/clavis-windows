@@ -5,7 +5,7 @@
  const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;};
  const button=(host,label,run,primary=false)=>{const b=el('button',label,'folder-btn'+(primary?' primary':''));b.type='button';b.onclick=run;host.append(b);return b;};
  const error=message=>window.cnlToast?.(message)||console.warn(message);
- Q.key=row=>JSON.stringify([row.folder||'',row.document||'',row.headingText||'']);
+ Q.key=row=>JSON.stringify(row.sourceBankId?['master',row.sourceBankId]:[row.folder||'',row.document||'',row.headingText||'']);
  Q.questionKey=(row,index)=>String(row.questions[index]?.id||row.questions[index]?.sourceId||'index:'+index);
  Q.signature=row=>{let hash=2166136261;const value=JSON.stringify((row.questions||[]).map(q=>[q.question,q.options,q.correctIndex,q.answerReviewRequired]));for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}return 'v1:'+row.questions.length+':'+(hash>>>0).toString(16);};
  Q.entry=row=>Q.banks[Q.key(row)]||{bookmarks:[],attempt:null};
@@ -42,6 +42,63 @@
    tile.addEventListener('keydown',event=>{if(event.target!==tile)return;if(event.key==='Enter'||event.key===' '){event.preventDefault();open({review:attempt?.status==='submitted'});}if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){event.preventDefault();retry();}});
  };
  const gradable=q=>!q.answerReviewRequired&&Number.isInteger(q.correctIndex)&&q.correctIndex>=0&&q.correctIndex<(q.options||[]).length;
+ Q.exportQuestionPng=(row,index,answer)=>{
+   const question=row.questions[index], width=1080, padding=54;
+   const canvas=document.createElement('canvas');
+   const ctx=canvas.getContext('2d');
+   if(!ctx){error('PNG export is unavailable.');return;}
+   const blocks=[];
+   const add=(text,size,color,gap,bold=false)=>{
+     const font=(bold?'700 ':'400 ')+size+'px Arial, sans-serif';
+     ctx.font=font;
+     const lines=[];
+     for(const paragraph of String(text||'').split('\n')){
+       let line='';
+       for(const word of paragraph.trim().split(/\s+/)){
+         const candidate=line?line+' '+word:word;
+         if(line&&ctx.measureText(candidate).width>width-2*padding){lines.push(line);line=word;}
+         else line=candidate;
+       }
+       if(line)lines.push(line);
+     }
+     if(lines.length)blocks.push({lines,font,size,color,gap});
+   };
+   add(row.document||row.headingText||'Qbank',32,'#292664',24,true);
+   add('Question '+(index+1)+' of '+row.questions.length,23,'#536284',25);
+   add(question.question,30,'#22242e',24,true);
+   question.options.forEach((option,i)=>add(String.fromCharCode(65+i)+'. '+option,27,
+     answer&&gradable(question)&&i===question.correctIndex?'#175537':'#22242e',12,
+     answer&&gradable(question)&&i===question.correctIndex));
+   if(answer){
+     const explanation=document.createElement('div');
+     window.cnlRenderQbankExplanation(explanation,question,gradable(question));
+     add('Answer and explanation',28,'#292664',18,true);
+     const text=Array.from(explanation.querySelectorAll('h1,h2,h3,h4,p,li,tr'))
+       .filter(node=>!node.querySelector('h1,h2,h3,h4,p,li,tr'))
+       .map(node=>node.matches('tr')?Array.from(node.cells,cell=>cell.textContent.trim()).join(' | '):
+         (node.matches('li')?'• ':'')+node.textContent.trim()).join('\n');
+     add(text||question.explanation||question.answerText,25,'#22242e',16);
+   }
+   const height=2*padding+blocks.reduce((sum,block)=>sum+block.lines.length*Math.ceil(block.size*1.42)+block.gap,0);
+   if(height>16000){error('This question is too long for one PNG.');return;}
+   canvas.width=width;canvas.height=height;
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);
+   ctx.fillStyle='#292664';ctx.fillRect(0,0,width,14);
+   let y=padding;
+   ctx.textBaseline='top';
+   for(const block of blocks){
+     ctx.font=block.font;ctx.fillStyle=block.color;
+     for(const line of block.lines){ctx.fillText(line,padding,y,width-2*padding);y+=Math.ceil(block.size*1.42);}
+     y+=block.gap;
+   }
+   canvas.toBlob(blob=>{
+     if(!blob){error('Could not create the question image.');return;}
+     const url=URL.createObjectURL(blob),link=document.createElement('a');
+     link.href=url;link.download='Cortex-Qbank-'+(index+1)+(answer?'-Answer.png':'-Question.png');
+     document.body.append(link);link.click();link.remove();
+     setTimeout(()=>URL.revokeObjectURL(url),30000);
+   },'image/png');
+ };
  function offlineQuiz(){
    const {title,questions}=JSON.parse(document.getElementById('qbank-data').textContent);
    const heading=document.querySelector('h1'), body=document.querySelector('main');
@@ -141,7 +198,10 @@
    function renderQuestionCard(index,review){
      const q=questions[index],chosen=session.answers[index],card=el('section',null,review?'cnl-qbank-review-card':'cnl-qbank-question-card');
      const group=el('div',null,'cnl-qbank-question-group');group.append(card);
-     const tools=el('div',null,'cnl-qbank-tools');tools.append(el('span','Question '+(index+1)+' of '+questions.length));markButton(tools,row,index);card.append(tools);
+     const tools=el('div',null,'cnl-qbank-tools');tools.append(el('span','Question '+(index+1)+' of '+questions.length));markButton(tools,row,index);
+     button(tools,'Question PNG',()=>Q.exportQuestionPng(row,index,false));
+     if(review||chosen!==null)button(tools,'Answer PNG',()=>Q.exportQuestionPng(row,index,true));
+     card.append(tools);
      card.append(el('div',q.question,'ai-quiz-question'));
      if(review)card.append(el('p',chosen===null?'Your answer: Not answered':chosen===-1?'Reviewed as recall':'Your answer: '+String.fromCharCode(65+chosen)+'. '+q.options[chosen],'cnl-qbank-your-answer'));
      const opts=el('div',null,'ai-quiz-options');
@@ -150,10 +210,11 @@
        b.onclick=()=>{if(session.answers[index]!==null)return;session.answers[index]=i;session.dirty=true;render();};opts.append(b);});card.append(opts);
      if(review||chosen!==null){const explanation=el('section',null,'ai-quiz-explain');explanation.setAttribute('aria-label','Explanation');window.cnlRenderQbankExplanation(explanation,q,gradable(q));group.append(explanation);}
      if(!review&&!gradable(q)&&chosen===null)button(card,'Show answer and mark reviewed',()=>{session.answers[index]=-1;session.dirty=true;render();});
-     if(!review)window.cnlAddSavedQuizEditor?.(card,q,row,index,()=>{session.signature=Q.signature(row);session.answers[index]=null;session.id=crypto.randomUUID();session.dirty=true;render();});
+     if(!review&&!row.readOnly)window.cnlAddSavedQuizEditor?.(card,q,row,index,()=>{session.signature=Q.signature(row);session.answers[index]=null;session.id=crypto.randomUUID();session.dirty=true;render();});
      return group;
    }
    function review(){
+     delete wrap.dataset.solving;
      wrap.replaceChildren();const toolbar=el('div',null,'cnl-qbank-tools');button(toolbar,options.bookmarksOnly?'Back to bookmarks':'Back to Qbank',exit);wrap.append(toolbar);
      button(toolbar,'Export offline HTML',()=>Q.exportHtml(row));
      const stored=Q.attempt(row);
@@ -162,6 +223,7 @@
      requestAnimationFrame(()=>wrap.scrollIntoView({block:'start',behavior:'instant'}));
    }
    function final(){
+     delete wrap.dataset.solving;
      wrap.replaceChildren();session.review=true;const stats=result();wrap.append(el('h2',`Result: ${stats.score} / ${stats.total}`,'ai-quiz-final-score'));
      wrap.append(el('p',stats.total?Math.round(100*stats.score/stats.total)+'% correct':'Recall review complete'));
      button(wrap,'Review answers',review,true);button(wrap,'Back to Qbank',exit);
@@ -169,6 +231,7 @@
      requestAnimationFrame(()=>wrap.scrollIntoView({block:'start',behavior:'instant'}));
    }
    function render(){
+     wrap.dataset.solving='';
      wrap.replaceChildren();const actions=el('div',null,'cnl-qbank-tools');
      const pause=button(actions,'Pause',async()=>{pause.disabled=true;try{await session.save('paused');exit();}catch(e){error(e.message);pause.disabled=false;}});
      button(actions,'Exit without saving',()=>{if(!session.saving)exit();});wrap.append(actions,renderQuestionCard(session.index,false));

@@ -23,6 +23,25 @@
   }
   html.cnl-dark body :is(.subject-name,.subject-count,.chapter-name,.chapter-meta,.chapter-number,
     .cnl-tab,.cnl-tab-blurb,.cnl-qbank-status,.cnl-study-row small,#breadcrumb) { color: var(--cnl-dark-text) !important; }
+  html.cnl-dark body :is(.cnl-study-path,.cnl-study-field,.cnl-pearls-path,.cnl-rapid-path,
+    .cnl-drawer-row,.cnl-study-row b,.cnl-qbank-your-answer,.ai-quiz-question) {
+    color: var(--cnl-dark-text) !important;
+  }
+  html.cnl-dark body :is(.chapter-card:hover,.subject-card:hover,.cnl-study-row:hover,.cnl-pearls-topic:hover) {
+    background: #333749 !important;
+    border-color: #767b98 !important;
+  }
+  html.cnl-dark body :is(.cnl-library-number,.cnl-pearls-number,.cnl-pearls-format) {
+    background: #39435d !important;
+    color: #e4ecff !important;
+  }
+  html.cnl-dark body :is(.cnl-study-select,.folder-modal input,.folder-modal textarea,dialog input,dialog select) {
+    background: var(--cnl-dark-control) !important;
+  }
+  html.cnl-dark body :is(button,a,select,input):focus-visible {
+    outline: 2px solid #b9c7ff;
+    outline-offset: 2px;
+  }
   html.cnl-dark body :is(button,input,select,textarea) {
     color: var(--cnl-dark-text) !important;
     border-color: var(--cnl-dark-line) !important;
@@ -46,6 +65,18 @@
   html.cnl-dark body #paper#paper .doc-root :is(strong,b),
   html.cnl-dark body #aiPosterPage#aiPosterPage .ai-poster-subsection { color: var(--cnl-dark-blue) !important; }
   html.cnl-dark body #paper#paper .doc-root :is(em,i) { color: var(--cnl-dark-plum) !important; }
+  html.cnl-dark body .ai-quiz .ai-quiz-explain.cnl-qbank-explanation {
+    background: var(--cnl-dark-surface) !important;
+    color: var(--cnl-dark-text) !important;
+    border-color: var(--cnl-dark-line) !important;
+  }
+  html.cnl-dark body .cnl-qbank-explanation :is(.cnl-notes-explanation,p,li,td,th,strong,a) {
+    color: var(--cnl-dark-text) !important;
+  }
+  html.cnl-dark body .cnl-qbank-explanation :is(th,td,table) {
+    background: #303243 !important;
+    border-color: var(--cnl-dark-line) !important;
+  }
 }
 
 #cnlAppearanceDialog { max-width: 420px; }
