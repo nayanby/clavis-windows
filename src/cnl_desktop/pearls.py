@@ -236,11 +236,6 @@ async function cnlPaintPearlsPage(){
 
 function cnlInstallPearls(){
   const tabs=cnl$('#cnlTabBar');if(!tabs||cnl$('#cnlPearlsPage'))return;
-  const tab=document.createElement('button');tab.type='button';tab.className='cnl-tab';tab.dataset.cnlTab='pearls';
-  const icon=document.createElement('span');icon.className='cnl-tab-icon';icon.innerHTML=cnlPngIcon('book');
-  const label=document.createElement('span');label.textContent='Pearls';tab.append(icon,label);
-  tab.addEventListener('click',()=>cnlSetTab('pearls'));
-  tabs.insertBefore(tab,tabs.querySelector('[data-cnl-tab="quiz"]'));
   const drawer=cnl$('#cnlDrawer');
   if(drawer){
     const row=document.createElement('button');row.type='button';row.className='cnl-drawer-row';

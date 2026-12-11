@@ -8,6 +8,11 @@
     --cnl-dark-text: #e2e1ef;
     --cnl-dark-blue: #bcd1f6;
     --cnl-dark-plum: #e8bcd7;
+    --cnl-page: #1b1c26;
+    --cnl-ink: #e2e1ef;
+    --cnl-line: #51546b;
+    --ui-line: #51546b;
+    --poster-secondary: #c2c9df;
   }
   html.cnl-dark, html.cnl-dark body,
   html.cnl-dark :is(.app-shell,.screen-area,#homeScreen,#subjectScreen,.cnl-tab-page,.cnl-original-pearl) {
@@ -42,6 +47,13 @@
   }
   html.cnl-dark body :is(.subject-name,.subject-count,.chapter-name,.chapter-meta,.chapter-number,
     .cnl-tab,.cnl-tab-blurb,.cnl-qbank-status,.cnl-study-row small,#breadcrumb) { color: var(--cnl-dark-text) !important; }
+  html.cnl-dark body #subjectScreen#subjectScreen #chapterGrid :is(.chapter-card,.cnl-study-row) {
+    background: var(--cnl-dark-surface) !important;
+    border-color: var(--cnl-dark-line) !important;
+  }
+  html.cnl-dark body #subjectScreen#subjectScreen #chapterGrid :is(.chapter-name,.chapter-meta,.chapter-number,.cnl-study-row b,.cnl-study-row small) {
+    color: var(--cnl-dark-text) !important;
+  }
   html.cnl-dark body :is(.cnl-study-path,.cnl-study-field,.cnl-pearls-path,.cnl-rapid-path,
     .cnl-drawer-row,.cnl-study-row b,.cnl-qbank-your-answer,.ai-quiz-question) {
     color: var(--cnl-dark-text) !important;
@@ -70,7 +82,8 @@
   html.cnl-dark body .ai-quiz-opt.correct { background:#234534 !important; color:#d7ffe6 !important; }
   html.cnl-dark body .ai-quiz-opt.incorrect { background:#492e3b !important; color:#ffd8df !important; }
   html.cnl-dark body.view-reader #paper#paper#paper,
-  html.cnl-dark body.view-reader #paper .doc-root,
+  html.cnl-dark body.view-reader #paper#paper#paper#paper .doc-root,
+  html.cnl-dark body.cnl-pearls-viewer #paper#paper .cnl-pearl-card,
   html.cnl-dark body #aiPosterPage#aiPosterPage#aiPosterPage .ai-poster-section,
   html.cnl-dark body #aiPosterPage#aiPosterPage#aiPosterPage .ai-poster-section:nth-child(even) {
     background: var(--cnl-dark-surface) !important;
@@ -95,6 +108,75 @@
   html.cnl-dark body .cnl-qbank-explanation :is(th,td,table) {
     background: #303243 !important;
     border-color: var(--cnl-dark-line) !important;
+  }
+  html.cnl-dark body :is(.cnl-rapid-bar,.cnl-rapid-item,.cnl-rapid-row,.cnl-pdf-outline,
+    .cnl-pdf-zoom,.cnl-pdf-page-pills,.cnl-home-stat,.cnl-perf-list,.cnl-perf-table,
+    .reader-sidebar,.cnl-save-menu,.ai-modal,.ai-flash-front,.ai-flash-back,
+    .ai-poster-toolbar,.ai-poster-chat-panel,.cnl-storage-modal,.cnl-fsrs-modal,
+    .cnl-study-mount,.cnl-study-editor,#cnlAppearanceDialog) {
+    background: var(--cnl-dark-surface) !important;
+    color: var(--cnl-dark-text) !important;
+    border-color: var(--cnl-dark-line) !important;
+  }
+  html.cnl-dark body :is(.cnl-rapid-item-name,.cnl-pdf-outline-item,.cnl-pdf-zoom-level,
+    .cnl-perf-path,.cnl-perf-heading,.cnl-perf-subhead,.cnl-perf-what,.cnl-perf-score,
+    .reader-sidebar-title,.reader-sidebar button,.cnl-save-menu button,.ai-modal-title,
+    .folder-modal h2,.folder-modal label,.ai-modal label,.cnl-nb-count) {
+    color: var(--cnl-dark-text) !important;
+  }
+  html.cnl-dark body :is(.cnl-nb-stage,.cnl-pdf-column) { background: var(--cnl-dark-background) !important; }
+  html.cnl-dark body :is(.cnl-nb-new,.cnl-pdf-outline-item:hover,.cnl-save-menu button:hover:not(:disabled)) {
+    background: var(--cnl-dark-control) !important;
+    color: var(--cnl-dark-text) !important;
+  }
+  html.cnl-dark body :is(.cnl-rapid-item-meta,.cnl-perf-note,.cnl-perf-hint,.cnl-perf-stamp,
+    .cnl-perf-when,.cnl-perf-day-label,.cnl-perf-chip,.cnl-storage-row p,
+    .folder-modal p,.ai-modal p,.ai-poster-credit,.ai-poster-credit .brand) {
+    color: #c2c9df !important;
+  }
+  html.cnl-dark body :is(.cnl-perf-table th,.cnl-perf-table td,.cnl-perf-bar,.cnl-perf-split-bar,
+    .cnl-pdf-page:not(.cnl-on),.cnl-pdf-number,.cnl-study-field select) {
+    background: var(--cnl-dark-control) !important;
+    color: var(--cnl-dark-text) !important;
+    border-color: var(--cnl-dark-line) !important;
+  }
+  html.cnl-dark body :is(.folder-modal,.ai-modal,.ai-poster-chat-panel) :is(input:not([type="radio"]):not([type="checkbox"]),textarea,select) {
+    background: var(--cnl-dark-control) !important;
+    color: var(--cnl-dark-text) !important;
+    border-color: var(--cnl-dark-line) !important;
+  }
+  html.cnl-dark body #aiPosterPage#aiPosterPage#aiPosterPage :is(.ai-poster-section-body,.ai-poster-section-body p,.ai-poster-section-body li,.ai-poster-tldr p,td) {
+    color: var(--cnl-dark-text) !important;
+  }
+  html.cnl-dark body #aiPosterPage#aiPosterPage#aiPosterPage :is(table,td,.ai-poster-tldr) {
+    background: var(--cnl-dark-control) !important;
+    border-color: var(--cnl-dark-line) !important;
+  }
+  html.cnl-dark body #aiPosterPage#aiPosterPage#aiPosterPage th {
+    background: #49394b !important;
+    color: #f2d5e8 !important;
+  }
+  html.cnl-dark body #cnlAppearanceDialog input[type="radio"] { accent-color:#b9c7ff; }
+  html.cnl-dark body .cnl-tab-page > h2 {
+    color: var(--cnl-dark-text) !important;
+  }
+  html.cnl-dark body .cnl-tab-page > .cnl-tab-blurb,
+  html.cnl-dark body :is(#cnlQuizPage,#cnlFlashPage) :is(.subject-card,.chapter-card),
+  html.cnl-dark body :is(#cnlMenuBtn,.top-left-nav .icon-btn,.cnl-study-bar .icon-btn) {
+    background: var(--cnl-dark-surface) !important;
+    color: var(--cnl-dark-text) !important;
+    border-color: var(--cnl-dark-line) !important;
+  }
+  html.cnl-dark body :is(#cnlQuizPage,#cnlFlashPage) :is(.subject-card,.chapter-card):is(:hover,:focus-within) {
+    background: var(--cnl-dark-control) !important;
+  }
+  html.cnl-dark body :is(#cnlQuizPage,#cnlFlashPage) :is(.subject-name,.chapter-name,.chapter-meta) {
+    color: var(--cnl-dark-text) !important;
+  }
+  html.cnl-dark body #cnlAppearanceDialog label:has(input:checked) {
+    color: #fff;
+    background: #404663;
+    border-radius: 8px;
   }
 }
 

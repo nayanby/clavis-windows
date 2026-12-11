@@ -7509,6 +7509,7 @@ function cnlInstallChrome() {
   [
     ['home', '\u2302', 'Home'],
     ['notes', '\ud83d\udcd6', 'Notes'],
+    ['create', '\u2728', 'Create with AI'],
     ['quiz', '\u2753', 'Qbank']
   ].forEach(item => {
     const btn = document.createElement('button');
@@ -7517,7 +7518,7 @@ function cnlInstallChrome() {
     btn.dataset.cnlTab = item[0];
     const icon = document.createElement('span');
     icon.className = 'cnl-tab-icon';
-    icon.innerHTML = cnlPngIcon(({home:'home',notes:'book',quiz:'quiz'})[item[0]]);
+    icon.innerHTML = cnlPngIcon(({home:'home',notes:'book',create:'create',quiz:'quiz'})[item[0]]);
     const label = document.createElement('span');
     label.textContent = item[2];
     btn.append(icon, label);
