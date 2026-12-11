@@ -7329,6 +7329,269 @@ function cnlDrawerOpen(open) {
   if (!backdrop) return;
   backdrop.classList.toggle('show', !!open);
 }
+
+function cnlLibraryField(parent, name, control) {
+  const label = document.createElement('label');
+  control.setAttribute('aria-label', name);
+  label.append(name, control);
+  parent.append(label);
+  return control;
+}
+
+function cnlLibrarySelect(parent, name, choices) {
+  const select = document.createElement('select');
+  choices.forEach(([value, label]) => select.add(new Option(label, value)));
+  return cnlLibraryField(parent, name, select);
+}
+
+async function cnlOpenLibrarySearch() {
+  const dialog = cnlMediaDialog('Search library');
+  dialog.classList.add('cnl-library-dialog');
+  const query = document.createElement('input');
+  query.type = 'search';
+  query.maxLength = 180;
+  cnlLibraryField(dialog, 'Search titles, headings and document names', query);
+  const filters = document.createElement('div');
+  filters.className = 'cnl-library-fields';
+  dialog.append(filters);
+  const types = [['', 'Everything'], ['notes', 'Notes'], ['snapshots', 'Snapshots'], ['pdfs', 'PDFs'], ['notebooks', 'Notebooks']];
+  const type = cnlLibrarySelect(filters, 'Library', types);
+  const folder = cnlLibrarySelect(filters, 'Folder', [['', 'All folders']]);
+  const mode = cnlLibrarySelect(filters, 'Match', [['all', 'All words'], ['any', 'Any word'], ['phrase', 'Phrase']]);
+  const level = cnlLibrarySelect(filters, 'Heading level', [['', 'Any'], ['1', 'Heading 1'], ['2', 'Heading 2']]);
+  const sort = cnlLibrarySelect(filters, 'Sort', [['relevance', 'Relevance'], ['title', 'Title']]);
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  const list = document.createElement('div');
+  dialog.append(status, list);
+  const historyKey = 'cnl-library-search-history';
+  const fold = text => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const nameOrder = (a, b) => a.localeCompare(b, undefined, {numeric:true, sensitivity:'base'});
+  let history = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(historyKey) || '[]');
+    if (Array.isArray(saved)) history = saved.filter(value => typeof value === 'string').slice(0, 10);
+  } catch (_) {}
+  const saveHistory = () => {
+    try { localStorage.setItem(historyKey, JSON.stringify(history)); } catch (_) {}
+  };
+  const remember = () => {
+    const value = query.value.trim();
+    if (!value) return;
+    history = [value, ...history.filter(item => fold(item) !== fold(value))].slice(0, 10);
+    saveHistory();
+  };
+  const entries = [];
+  for (const doc of allCurrentDocuments()) {
+    const add = (title, heading, occurrence) => entries.push({
+      title, folder:doc.folderName, kind:'notes', level:heading?.level,
+      detail:heading ? doc.displayName : doc.fileName,
+      open:async () => {
+        cnlSetTab('notes');
+        currentSubject = doc.folderName;
+        currentReaderDocKey = doc.storageKey;
+        if (doc._pending) await openPendingDocument(doc.pendingKey);
+        else await openStoredDocument(doc.storageKey);
+        setAppView('reader');
+        renderReaderSidebar(getCurrentReaderDocument() || doc);
+        if (heading) {
+          const heads = headingElements();
+          const matching = heads.filter(node => node.matches('.h' + heading.level)
+            && fold(node.dataset.headingText || node.textContent) === fold(title));
+          if (matching[occurrence]) navigateToHeadingInCurrentDocument(heads.indexOf(matching[occurrence]), heading.level);
+          else cnlToast('Opened the chapter. The saved heading could not be located.');
+        }
+      }
+    });
+    add(doc.displayName || doc.fileName);
+    const seen = new Map();
+    for (const head of doc.headings || []) {
+      if (!head?.text || ![1, 2].includes(head.level)) continue;
+      const key = head.level + ':' + fold(head.text);
+      const occurrence = seen.get(key) || 0;
+      add(head.text, head, occurrence);
+      seen.set(key, occurrence + 1);
+    }
+  }
+  let loading = true, missing = false;
+  function paint() {
+    if (!dialog.open) return;
+    list.replaceChildren();
+    const needle = fold(query.value);
+    const headingFilter = !type.value || type.value === 'notes';
+    level.disabled = !headingFilter;
+    if (!needle) {
+      status.textContent = history.length ? 'Recent searches' : 'Enter a search term.';
+      history.forEach(item => cnlStudyButton(list, item, () => { query.value = item; paint(); }));
+      if (history.length) cnlStudyButton(list, 'Clear history', () => { history = []; saveHistory(); paint(); });
+      return;
+    }
+    const words = needle.split(' ');
+    const matches = [];
+    for (const entry of entries) {
+      if ((type.value && entry.kind !== type.value) || (folder.value && entry.folder !== folder.value)
+          || (headingFilter && level.value && entry.level !== Number(level.value))) continue;
+      const title = fold(entry.title);
+      const value = fold([entry.title, entry.detail, entry.folder].join(' '));
+      const match = mode.value === 'phrase' ? value.includes(needle)
+        : mode.value === 'any' ? words.some(word => value.includes(word)) : words.every(word => value.includes(word));
+      if (match) matches.push({entry, rank:title === needle ? 0 : title.startsWith(needle) ? 1 : title.includes(needle) ? 2 : 3});
+    }
+    matches.sort((a, b) => (sort.value === 'title' ? 0 : a.rank - b.rank) || nameOrder(a.entry.title, b.entry.title));
+    status.textContent = cnlCount(matches.length, 'result') + (matches.length > 100 ? ' · showing first 100' : '')
+      + (loading ? ' · loading shelves…' : missing ? ' · some shelves could not be loaded' : '');
+    matches.slice(0, 100).forEach(({entry}) => {
+      const detail = [types.find(([key]) => key === entry.kind)?.[1], entry.folder, entry.detail].filter(Boolean).join(' · ');
+      list.append(cnlStudyRow(entry.title, detail, async () => {
+        remember();
+        dialog.close();
+        try { await entry.open(); } catch (error) { cnlToast(error.message || 'Could not open search result.'); }
+      }));
+    });
+  }
+  query.addEventListener('input', paint);
+  query.addEventListener('keydown', event => { if (event.key === 'Enter') { remember(); paint(); } });
+  filters.addEventListener('change', paint);
+  query.focus();
+  paint();
+  const controller = new AbortController();
+  dialog.addEventListener('close', () => controller.abort(), {once:true});
+  const read = async path => {
+    const response = await fetch(path, {signal:controller.signal});
+    if (!response.ok) throw new Error('Could not load shelf.');
+    return response.json();
+  };
+  const [paper, snapshots] = await Promise.allSettled([read('/api/paper'), read('/api/posters')]);
+  if (!dialog.open) return;
+  if (paper.status === 'fulfilled') {
+    for (const [kind, category, open] of [['pdfs', CNL_HOME_PDF, cnlPdfOpen], ['notebooks', CNL_HOME_NOTEBOOK, cnlNbOpen]]) {
+      for (const row of paper.value[kind] || []) entries.push({
+        kind, title:row.name, folder:row.folder,
+        open:() => { cnlGoHomeCategory(category); open(row); }
+      });
+    }
+  }
+  if (snapshots.status === 'fulfilled') {
+    for (const group of snapshots.value.subjects || []) {
+      for (const chapter of group.documents) {
+        for (const ref of chapter.posters) entries.push({
+          kind:'snapshots', title:ref.title || ref.scopeLabel, folder:group.subject, detail:chapter.displayName,
+          open:() => {
+            cnlGoHomeCategory(CNL_HOME_RAPID);
+            cnlRapidSubject = group.subject;
+            cnlRapidDoc = chapter.doc;
+            return cnlRapidOpen(ref);
+          }
+        });
+      }
+    }
+  }
+  const folders = [...new Set(entries.map(entry => entry.folder).filter(Boolean))].sort(nameOrder);
+  folders.forEach(value => folder.add(new Option(value, value)));
+  loading = false;
+  missing = [paper, snapshots].some(result => result.status === 'rejected');
+  paint();
+}
+
+function cnlOpenHtmlImport() {
+  const dialog = cnlMediaDialog('Import HTML');
+  dialog.classList.add('cnl-library-dialog');
+  const fields = document.createElement('div');
+  fields.className = 'cnl-library-fields';
+  dialog.append(fields);
+  const kind = cnlLibrarySelect(fields, 'Destination', [['pearls', 'Pearls'], ['notes', 'Notes']]);
+  const subject = cnlLibraryField(fields, 'Subject', document.createElement('input'));
+  subject.maxLength = 120;
+  const files = document.createElement('input');
+  files.type = 'file';
+  files.accept = '.html,.htm,.xhtml,text/html,application/xhtml+xml';
+  files.multiple = true;
+  cnlLibraryField(dialog, 'Choose HTML files', files);
+  const report = document.createElement('div');
+  report.setAttribute('aria-live', 'polite');
+  dialog.append(report);
+  let pending = [], busy = false;
+  const save = cnlStudyButton(dialog, 'Import', async () => {
+    if (!subject.value.trim()) {
+      subject.focus();
+      subject.reportValidity();
+      return;
+    }
+    let noteAdded = false;
+    setBusy(true);
+    try {
+      for (const row of pending.filter(item => !item.saved)) {
+        try {
+          const result = await cnlPostJson('/api/html-import', {
+            op:'save', kind:kind.value, subject:subject.value, filename:row.name, source:row.source
+          });
+          row.saved = true;
+          row.report.textContent = ['Saved ' + result.path, result.warning].filter(Boolean).join(' · ');
+          if (kind.value === 'notes') noteAdded = true;
+        } catch (error) {
+          row.report.textContent = row.name + ' · ' + error.message;
+        }
+      }
+      if (noteAdded) {
+        const response = await fetch('/api/library');
+        if (!response.ok) throw new Error('Notes were saved. Refresh the library to open them.');
+        const data = await response.json();
+        const existing = new Set(pendingDocuments.map(doc => doc.serverRelativePath));
+        const added = data.documents.filter(doc => !existing.has(doc.path));
+        for (const doc of added) {
+          const key = 'server:' + doc.path;
+          pendingDocuments.push({pendingKey:key, id:key, key, folderName:doc.subject, displayName:doc.displayName,
+            fileName:doc.fileName, mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            headings:doc.headings, sortOrder:pendingDocuments.length, serverPath:doc.url, serverRelativePath:doc.path, serverFresh:true});
+        }
+        cnlSetTab('notes');
+        renderHomeScreen();
+      }
+    } catch (error) { cnlToast(error.message); }
+    finally { setBusy(false); }
+  }, true);
+  function setBusy(active) {
+    busy = active;
+    files.disabled = subject.disabled = kind.disabled = active;
+    save.disabled = active || !pending.some(row => !row.saved);
+    dialog.querySelector('button').disabled = active;
+  }
+  subject.required = true;
+  dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+  files.addEventListener('change', async () => {
+    pending = [];
+    report.replaceChildren();
+    const picked = [...files.files];
+    if (picked.reduce((sum, file) => sum + file.size, 0) > 50 * 1024 * 1024) {
+      report.textContent = 'Choose up to 50 MB of HTML per import.';
+      setBusy(false);
+      return;
+    }
+    setBusy(true);
+    try {
+      for (const file of picked) {
+        const line = document.createElement('p');
+        line.textContent = 'Reading ' + file.name + '…';
+        report.append(line);
+        try {
+          if (file.size > 10 * 1024 * 1024) throw new Error('Choose a file up to 10 MB.');
+          const bytes = await file.arrayBuffer();
+          const probe = new TextDecoder().decode(bytes.slice(0, 2048));
+          const prefix = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
+          const encoding = prefix[0] === 255 && prefix[1] === 254 ? 'utf-16le'
+            : prefix[0] === 254 && prefix[1] === 255 ? 'utf-16be'
+            : probe.match(/charset\s*=\s*["']?([a-z0-9_-]+)/i)?.[1] || 'utf-8';
+          const source = new TextDecoder(encoding).decode(bytes);
+          const preview = await cnlPostJson('/api/html-import', {op:'preview', source});
+          line.textContent = [file.name, cnlCount(preview.headingCount, 'heading'), ...preview.headings].join(' · ');
+          pending.push({name:file.name, source, report:line});
+        } catch (error) { line.textContent = file.name + ' · ' + error.message; }
+      }
+    } finally { setBusy(false); }
+  });
+  setBusy(false);
+}
+
 function cnlMediaDialog(title) {
   const dialog=document.createElement('dialog');
   dialog.className='cnl-study-editor';
@@ -7450,6 +7713,17 @@ function cnlInstallChrome() {
     cnlMarkPillIcon(menuBtn, CNL_MENU_ICON, 'Menu', 'Open menu');
     const nav = cnl$('#topLeftNav');
     if (nav && menuBtn.parentElement !== nav) nav.insertBefore(menuBtn, nav.firstChild);
+    if (nav && !cnl$('#cnlLibrarySearch')) {
+      const search = document.createElement('button');
+      search.id = 'cnlLibrarySearch';
+      search.type = 'button';
+      search.className = 'icon-btn';
+      search.setAttribute('aria-label', 'Search library');
+      search.title = 'Search library';
+      search.textContent = '⌕';
+      search.addEventListener('click', cnlOpenLibrarySearch);
+      menuBtn.after(search);
+    }
   }
   if (cnl$('#cnlTabBar')) return;
 
@@ -7481,7 +7755,7 @@ function cnlInstallChrome() {
     btn.type = 'button';
     btn.className = 'cnl-drawer-row';
     const mark = document.createElement('span');
-    mark.innerHTML = cnlPngIcon(({'Home':'home','Notes':'book','Snapshots':'snapshot','Flashcards':'flashcards','Create with AI':'create','Performance':'performance','Flashcard settings':'schedule','Storage':'storage','AI Settings':'settings'})[label] || 'settings');
+    mark.innerHTML = cnlPngIcon(({'Home':'home','Notes':'book','Snapshots':'snapshot','Flashcards':'flashcards','PDFs':'pdf','Notebooks':'notebook','Create with AI':'create','Performance':'performance','Flashcard settings':'schedule','Storage':'storage','Import HTML':'storage','AI Settings':'settings'})[label] || 'settings');
     btn.append(mark, document.createTextNode(label));
     btn.addEventListener('click', () => { cnlDrawerOpen(false); action(); });
     return btn;
@@ -7493,13 +7767,16 @@ function cnlInstallChrome() {
     row('\ud83d\udcd6', 'Notes', () => cnlSetTab('notes')),
     row('\u26a1', 'Snapshots', () => cnlGoHomeCategory(CNL_HOME_RAPID)),
     row('\u2605', 'Flashcards', () => cnlSetTab('flash')),
+    row('', 'PDFs', () => cnlGoHomeCategory(CNL_HOME_PDF)),
+    row('', 'Notebooks', () => cnlGoHomeCategory(CNL_HOME_NOTEBOOK)),
     row('\u2728', 'Create with AI', () => cnlSetTab('create')),
     row('\ud83d\udcca', 'Performance', () => cnlGoHomeCategory(CNL_HOME_PERFORMANCE)),
     row('\u23f1', 'Flashcard settings', () => cnlOpenFsrsPanel()),
     row('\ud83d\uddc4', 'Storage', () => cnlOpenStoragePanel()),
     row('\u2605', 'Media bookmarks', cnlOpenMediaBookmarks),
     row('\u2699', 'Appearance', cnlOpenAppearance),
-    row('\u2699', 'AI Settings', () => cnl$('#aiSettingsHomeBtn')?.click())
+    row('\u2699', 'AI Settings', () => cnl$('#aiSettingsHomeBtn')?.click()),
+    row('', 'Import HTML', cnlOpenHtmlImport)
   );
   backdrop.appendChild(drawer);
   document.body.appendChild(backdrop);

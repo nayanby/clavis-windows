@@ -24,6 +24,7 @@ from pathlib import Path
 from . import (
     ai_notes,
     html_transform,
+    html_import,
     ink,
     library,
     listen,
@@ -459,9 +460,10 @@ class Handler(BaseHTTPRequestHandler):
                 if target is None or target.suffix.lower() not in {'.html', '.htm'}:
                     self._send_json(404, {'error': 'HTML Pearl not found.'})
                 else:
+                    imported = target.parent.name == html_import.IMPORTED_PEARLS_FOLDER
                     self._send(200, target.read_bytes(), 'text/html; charset=utf-8',
-                               content_security_policy="sandbox allow-scripts; default-src 'none'; "
-                               "script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                               content_security_policy=("sandbox;" if imported else "sandbox allow-scripts; script-src 'unsafe-inline';") +
+                               " default-src 'none'; style-src 'unsafe-inline'; "
                                "img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'")
             elif route == "/api/posters":
                 self._serve_posters()
@@ -529,7 +531,34 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         parsed = urllib.parse.urlparse(self.path)
         try:
-            if parsed.path == "/api/qbank-progress":
+            if parsed.path == "/api/html-import":
+                if self.headers.get_content_type() != 'application/json':
+                    self._send_json(415, {'error': 'Send HTML imports as JSON.'})
+                    self.close_connection = True
+                    return
+                body = self._read_json(6 * html_import.MAX_SOURCE + 4096)
+                if body is not None:
+                    try:
+                        if not isinstance(body, dict):
+                            raise ValueError('Invalid HTML import request.')
+                        source = body.get('source')
+                        if body.get('op') == 'preview':
+                            result = html_import.preview(source)
+                        elif body.get('op') == 'save':
+                            result = html_import.save(self.app.data_root, body.get('kind'), body.get('subject'),
+                                                      body.get('filename'), source)
+                            if body['kind'] == 'notes':
+                                try:
+                                    self.app.refresh_catalog()
+                                except OSError:
+                                    log.exception('HTML note was saved but the library could not be refreshed')
+                                    result['warning'] = 'Refresh the library to open the new note.'
+                        else:
+                            raise ValueError('Choose Preview or Import.')
+                        self._send_json(200, result)
+                    except (ValueError, OSError) as err:
+                        self._send_json(400, {'error': str(err)})
+            elif parsed.path == "/api/qbank-progress":
                 body=self._read_json(1024*1024)
                 if body is not None:
                     try:self._send_json(200,qbank_progress.update(self.app.data_root,body))
@@ -1372,10 +1401,8 @@ class Handler(BaseHTTPRequestHandler):
     def _serve_ai_note_post(self) -> None:
         """Save, rename or delete inside one of the two writable note folders.
 
-        This is the only route that can write into the notes tree. Which folder it
-        may write to is decided here from a fixed allow-list, never from a path in
-        the request, and every file name goes through ai_notes, which sanitises and
-        containment-checks it, so the rest of data\\files stays read-only.
+        Existing notes can be modified only within the fixed allow-list here.
+        The separate HTML importer adds new files under its selected subject.
         """
         body = self._read_json(64 * 1024 * 1024)
         if body is None:

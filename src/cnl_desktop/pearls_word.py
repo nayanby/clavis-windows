@@ -18,6 +18,8 @@ def canonical(text):
 
 
 class Converter:
+    heading_styles = {'h1':'Title','h2':'Heading 1','h3':'Heading 2','h4':'Heading 3','summary':'Heading 2'}
+
     def __init__(self):
         self.doc=Document()
         self.num=200
@@ -159,7 +161,7 @@ class Converter:
         if node.tag in ('ul','ol'):self.listing(parent,node);return
         if node.tag=='table':self.table(parent,node);return
         if node.tag in ('h1','h2','h3','h4','p','summary'):
-            style={'h1':'Title','h2':'Heading 1','h3':'Heading 2','h4':'Heading 3','summary':'Heading 2'}.get(node.tag)
+            style=self.heading_styles.get(node.tag)
             p=parent.add_paragraph(style=style);self.inline(p,node);return
         if node.text and node.text.strip():
             self.text(parent.add_paragraph(),node.text)
@@ -168,7 +170,7 @@ class Converter:
             if child.tail and child.tail.strip():self.text(parent.add_paragraph(),child.tail)
 
 
-def to_docx(source):
+def to_docx(source, *, preserve_headings=False):
     """Build a Word document in memory; HTML scripts and navigation are omitted."""
     tree=html.fromstring(source,parser=html.HTMLParser(no_network=True))
     main=tree if tree.tag=='main' else tree.find('.//main')
@@ -176,9 +178,13 @@ def to_docx(source):
     if main is None:main=tree
     main=copy.deepcopy(main)
     for nav in main.xpath('.//nav|.//script|.//style|.//iframe|.//object'):nav.drop_tree()
-    for title in main.xpath('./h1[1]'):title.drop_tree()
-    for references in main.xpath('.//section[@id="references"]'):references.drop_tree()
-    builder=Converter();builder.blocks(builder.doc,main)
+    if not preserve_headings:
+        for title in main.xpath('./h1[1]'):title.drop_tree()
+        for references in main.xpath('.//section[@id="references"]'):references.drop_tree()
+    builder=Converter()
+    if preserve_headings:
+        builder.heading_styles = {**builder.heading_styles, **{f'h{i}':f'Heading {i}' for i in range(1, 5)}}
+    builder.blocks(builder.doc,main)
     expected=canonical(main.text_content())
     actual=canonical(''.join(builder.doc.element.body.xpath('.//w:t/text()')))
     if actual!=expected:raise ValueError('This HTML contains a structure that could not be preserved in Word.')
